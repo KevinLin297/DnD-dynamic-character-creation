@@ -1,0 +1,94 @@
+.create_header {
+  display: flex;
+  flex-direction: column;
+}
+
+.create_form {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 35px;
+}
+
+.create_appearance {
+  display: flex;
+  flex-direction: column;
+  height: 400px;
+  gap: 5px;
+}
+
+.appearance_display {
+  flex: 1;
+  border: 1px solid var(--border);
+}
+
+.Background_display {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+}
+
+.form{
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+}
+
+.character_form_grid {
+  display: grid;
+  grid-template-columns: max-content 180px max-content 180px;
+  gap: 18px 24px;
+  margin-top: 10px;
+  padding: 10px;
+  width: fit-content;
+}
+
+.character_form_grid label {
+  text-align: right;
+  white-space: nowrap;
+  align-self: center;
+}
+
+.character_form_grid input {
+  width: 180px;
+  height: 25px;
+  font-size: medium;
+}
+
+.character_form_grid select {
+  width: 188px;
+  height: 32px;
+  font-size: medium;
+}
+
+.form_input {
+  border-radius: 6px;
+}
+
+.long_input_display {
+  width: 100%;
+  padding-bottom: 10px;
+  border-radius: 6px;
+}
+
+.button {
+  width: 200px;
+  height: 32px;
+  font-size: medium;
+  border-radius: 6px;
+  background-color: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  color: var(--text);
+  align-self: center;
+}
+
+.button :hover {
+  background-color: var(--accent-hover-bg);
+  border: 1px solid var(--accent-hover-border);
+}
+
+.button:active {
+  background-color: var(--accent-active-bg);
+  border: 1px solid var(--accent-active-border);
+}
