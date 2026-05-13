@@ -11,33 +11,63 @@ body,
 }
 
 .sidebar {
-  width: 10vw;
+  width: 64px;
+  min-height: 100vh;
   color: var(--text);
-  padding: 24px;
+  padding: 24px 12px;
   border-inline: 1px solid var(--border);
-}
-
-.sidebar nav {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  overflow: hidden;
+  transition: width 0.25s ease;
+  box-sizing: border-box;
+}
+
+.sidebar:hover {
+  width: 260px;
+}
+
+.sidebar .icon {
+  width: 40px;
+  min-width: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.sidebar .linktext {
+  position: absolute;
+  left: 52px;
+  opacity: 0;
+  white-space: normal;
+  transition: opacity 0.5s ease;
+}
+
+.sidebar:hover .linktext {
+  opacity: 1;
+}
+
+.sidebar .active {
+  font-weight: bold;
+  color: var(--accent-text);
+}
+
+.sidebar .tabdisplay {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
 }
 
 .sidebar a {
   color: var(--text);
   text-decoration: none;
-  padding: 10px 12px;
+  margin: 0;
+  padding: 10px 0;
   border-radius: 6px;
-}
-
-.sidebar a:hover {
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
-}
-
-.sidebar a.active {
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
+  width: 100%;
 }
 
 .page-content {
@@ -46,5 +76,14 @@ body,
   display: flex;
   flex-direction: column;
   text-align: center;
- 
+  padding: 24px;
+}
+
+.menu-button {
+  margin: 15px;
+  padding: 10px 12px;
+  font-size: medium;
+  background-color: transparent;
+  border: transparent;
+  color: var(--text);
 }

@@ -1,93 +1,287 @@
 import './Create.css';
-import React from 'react';
+import React, { useState, useEffect} from 'react';
+import { BiX } from 'react-icons/bi';
+import ListAttr from '../components/list_attr.tsx';
+import validChar from '../hooks/validChar.tsx';
 
 // dnd character creation
-// generate str, dex, con, int, wis, cha
+// generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
+// level +1 to AS 4,8,12,16,19
+// hp gain per level = hit die,4 + con mod, hit die based on class, con mod based on con score, hp at level 1 = hit die + con mod 
 // race, class/level, alignement, background, personality traits, ideals, bonds, flaws
-// traits 
-// speed - 30 base + race modifiers
+// traits - idk
+// speed - 30 base + race modifiers - idk
 // saving throws - prof bonus + d20 + ability modifier // fow just ability mod for now or maybe not now
 // prof bonus = 2 at level 1, +  1 per every 4 levels, capped at 17 // for now no 
 // skills = ability mod +  prof bonus if proficient // for now just based off ability mod
 
-export default function Create() {
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    console.log('Form submitted');
-    console.log('Form data:', new FormData(event.currentTarget));
+
+export default function Create() {  
+  
+  // localStorage.removeItem('currChar');
+
+  const [charInfo, setCharInfo] = useState({
+    name: '',
+    gender: '',
+    type: '',
+    AS:{
+      strength: 0,
+      dexterity: 0,
+      constitution: 0,
+      intelligence: 0,
+      wisdom: 0,
+      charisma: 0,
+    },
+    hp: 0,
+    level: 0,
+    alignment: '',
+    classes: [''],
+    titles: [''],
+    races: [''],
+    locations: [
+      {
+        name: '',
+        relation: '',
+        background: '',
+      }
+    ],
+  });
+
+  const emptyChar = {
+    name: '',
+    gender: '',
+    type: '',
+    AS: {
+      strength: 0,
+      dexterity: 0,
+      constitution: 0,
+      intelligence: 0,
+      wisdom: 0,
+      charisma: 0,
+    },
+    hp: 0,
+    level: 0,
+    alignment: '',
+    classes: [],
+    titles: [],
+    races: [],
+    locations: [],
+  };
+
+  const classOptions = [
+    { value: "barbarian", label: "Barbarian" },
+    { value: "bard", label: "Bard" },
+    { value: "cleric", label: "Cleric" },
+    { value: "druid", label: "Druid" },
+    { value: "fighter", label: "Fighter" },
+    { value: "monk", label: "Monk" },
+    { value: "paladin", label: "Paladin" },
+    { value: "ranger", label: "Ranger" },
+    { value: "rogue", label: "Rogue" },
+    { value: "sorcerer", label: "Sorcerer" },
+    { value: "warlock", label: "Warlock" },
+    { value: "wizard", label: "Wizard" },
+  ];
+
+
+
+
+  const [locationName, setLocationName] = useState('');
+  const [locationRelation, setLocationRelation] = useState('');
+  const [locationBackground, setLocationBackground] = useState('');
+  const [physicalDescription, setPhysicalDescription] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [locationError, setLocationError] = useState('');
+
+  useEffect(() => {
+    const savedChar = localStorage.getItem("currChar");
+    if (!savedChar) {
+      setCharInfo(emptyChar);
+      } else {
+      // console.log("Saved character found in localStorage:", savedChar);
+      const curr_char = JSON.parse(savedChar);
+
+      setCharInfo(curr_char);
+    }
+  }, []);
+
+  const changeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let { name, value, type} = e.target;
+    if (name in charInfo.AS) {
+      if (parseInt(value) > 20) {
+        value = '20';
+      }
+      setCharInfo((prev) => ({
+        ...prev,
+        AS: {
+          ...prev.AS,
+          [name]: type === 'number' ? parseInt(value) : value,
+        },
+      }));
+    } else {
+      setCharInfo((prev) => ({ ...prev, [name]: value }));
+    }
+    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
   }
+  const selectChangeHandler = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setCharInfo((prev) => ({ ...prev, [name]: value }));
+    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
+  }
+  function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addLocation();
+    }
+  }
+
+  const addLocation = () => {
+    console.log("Adding location:", { name: locationName, relation: locationRelation, background: locationBackground });
+    if (locationName.trim() === '' || locationRelation.trim() === '' || locationBackground.trim() === '') {
+      setLocationError('All location fields are required.');
+      return; // Don't add empty locations
+    }
+    setLocationError('');
+    charInfo.locations.push({ name: locationName, relation: locationRelation, background: locationBackground });
+    localStorage.setItem('currChar', JSON.stringify(charInfo));
+    console.log("Updated character info with new location:", charInfo);
+    setLocationName('');
+    setLocationRelation('');
+    setLocationBackground('');
+  };
+
+  const removeLocation = (index: number) => {
+    const newLocations = [...charInfo.locations];
+    newLocations.splice(index, 1);
+    const updatedCharInfo = { ...charInfo, locations: newLocations };
+    setCharInfo(updatedCharInfo);
+    localStorage.setItem('currChar', JSON.stringify(updatedCharInfo));
+  }
+
+  function addToList(field: "classes" | "races" | "titles", value: string) {
+    if (charInfo[field].includes(value)) {
+      return;
+    }
+    setCharInfo((prev) => ({
+      ...prev,
+      [field]: [...prev[field], value],
+    }));
+    localStorage.setItem('currChar', JSON.stringify({
+      ...charInfo,
+      [field]: [...charInfo[field], value],
+    }));
+  }
+
+  function removeFromList(field: "classes" | "races" | "titles", indexToRemove: number) {
+    setCharInfo((prev) => ({
+      ...prev,
+      [field]: prev[field].filter((_, index) => index !== indexToRemove),
+    }));
+    localStorage.setItem('currChar', JSON.stringify({
+      ...charInfo,
+      [field]: charInfo[field].filter((_, index) => index !== indexToRemove),
+    }));
+  }
+
+  const reset = () => {
+    localStorage.removeItem('currChar');
+    setCharInfo({
+      name: '',
+      type: '',
+      gender: '',
+      AS: {
+        strength: 0,
+        dexterity: 0,
+        constitution: 0,
+        intelligence: 0,
+        wisdom: 0,
+        charisma: 0,
+      },
+      hp: 0,
+      level: 0,
+      alignment: '',
+      classes: [],
+      titles: [],
+      races: [],
+      locations: [],
+    });
+  }
+
+  const generate = async () => {
+    // generate character based on filled out fields, any empty fields will be generated as befitting of the filled out fields, any invalidations will issue a warning and ask for confirmation prior to generation
+    // validate if ability score and hp values are valid for character level
+    let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
+    if (validationResult != "valid") {
+      setErrorMessage(validationResult);
+      return;
+    }
+    setErrorMessage('');
+    console.log("Generating character with info:", charInfo);
+    return;
+  }
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    localStorage.setItem('currChar', JSON.stringify(charInfo));
+  }
+
+  const save = () => {
+    // save character to local storage and db, only local storage for now
+    let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
+    if (validationResult != "valid") {
+      setErrorMessage(validationResult);
+      return;
+    }
+    localStorage.setItem('currChar', JSON.stringify(charInfo));
+    localStorage.setItem('characters', JSON.stringify(charInfo));
+    return; 
+  }
+
+
 
   return (
     <>
       <section className="create_header">
         <h2>Character Creation</h2>
-        <p>
+        <p style = {{ width: '65vw'}}>
           Welcome to the character creation page! Here, you can create and customize your own unique character for your Dungeons & Dragons adventures. Whether you're a seasoned player or new to the game, our character creation tool will guide you through the process step by step.
         </p>
-        <p>
+        <p style = {{ width: '65vw'}}>
           Start by choosing your character
           and class, then customize their appearance, background, and abilities. You can also select equipment and spells to make your character truly your own. Once you're satisfied with your creation, you can save it and use it in your next D&D campaign!
         </p>
       </section>
       
       <section className="create_form">
-        <div className="create_appearance">
-          <h3>Appearance</h3>
-          <p>
-            Customize your character's appearance by selecting their race, class, and background. You can also choose their physical features, such as hair color, eye color, and height.
-          </p>
-          <div className="appearance_display">
-            <p> Character Appearance Display - can use gpt image generation/ might be removed</p>
-          </div>
-        </div>
-
-
         <div className="Background_display">
           <h3>Character Info</h3>
-          <p>
+          <p style = {{ width: '65vw'}}>
             Fill out the form below to create your character's information. Any non-filled fields will be auto generated as befitting any present fields.
           </p>
-          <p>
+          <p style = {{ width: '65vw'}}>
             Any invalidations in character level in relation to hp or ability modifiers will issue a warning prior to generation.
           </p>
+
           <form onSubmit={handleSubmit} className="form">
+            <div className="top_form_row">
               <div className='character_form_grid'>
-                <label style={{alignContent: 'center'}}>Character Name:</label>
-                <input className='form_input' type="text" id="name" name="name"/>
-  
-                <label style={{alignContent: 'center'}}>Character Race 1:</label>
-                <input className='form_input' type="text" id="race1" name="race1"/>
-
-
-                <label style={{alignContent: 'center'}}>Character Strength:</label>
-                <input className='form_input' type="number" id="strength" name="strength"/>
-
-                <label style={{alignContent: 'center'}}>Character Race 2:</label>
-                <input className='form_input' type="text" id="race2" name="race2"/>
-
-                <label style={{alignContent: 'center'}}>Character Dexterity:</label>
-                <input className='form_input' type="number" id="dexterity" name="dexterity"/>
-
-                <label style={{alignContent: 'center'}}>Character Title:</label>
-                <input className='form_input' type="text" id="title" name="title"/>
-
-                <label style={{alignContent: 'center'}}>Character Constitution:</label>
-                <input className='form_input' type="number" id="constitution" name="constitution"/>
-
-                <label style={{alignContent: 'center'}}>Character Class:</label>
-                <select className='form_input' id="class" name="class">
-                  <option value="" defaultChecked>Randomize</option>
-                  <option value="fighter">Fighter</option>
-                  <option value="wizard">Wizard</option>
-                  <option value="rogue">Rogue</option>
+                <label >Character Name:</label>
+                <input className='form_input' type="text" id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
+                <label >Character Type:</label>
+                <select className='form_input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
+                  <option value="Player">Player</option>
+                  <option value="Non-Player">Non-Player</option>
                 </select>
-
-                <label style={{alignContent: 'center'}}>Character Intelligence:</label>
-                <input className='form_input' type="number" id="intelligence" name="intelligence"/>
-
-                <label style={{alignContent: 'center'}}>Character Alignment:</label>
-                <select className='form_input' name="alignment" id="alignment">
+                <label >Character Gender:</label>
+                <select className='form_input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
+                  <option value="" defaultChecked>Randomize</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="non-binary">Non-Binary</option>
+                </select>
+                <label >Character Alignment:</label>
+                <select className='form_input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
                   <option value="lawful_good">Lawful Good</option>
                   <option value="neutral_good">Neutral Good</option>
@@ -99,34 +293,147 @@ export default function Create() {
                   <option value="neutral_evil">Neutral Evil</option>
                   <option value="chaotic_evil">Chaotic Evil</option>
                 </select>
+                <label >Character Level:</label>
+                <input className='form_input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
 
-                <label style={{alignContent: 'center'}}>Character Wisdom:</label>
-                <input className='form_input' type="number" id="wisdom" name="wisdom"/>
-
-                <label style={{alignContent: 'center'}}>Character HP:</label>
-                <input className='form_input' type="number" id="hp" name="hp"/>
-
-                <label style={{alignContent: 'center'}}>Character Charisma:</label>
-                <input className='form_input' type="number" id="charisma" name="charisma"/>
-
-                <label style={{alignContent: 'center'}}>Character Level:</label>
-                <input className='form_input' type="number" id="level" name="level"/>
+                <label >Character HP:</label>
+                <input className='form_input' type="number" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
+                <label >Character Strength:</label>
+                <input className='form_input' type="number" id="strength" name="strength" value={String(charInfo.AS.strength)} onChange={changeHandler}/>  
+                <label >Character Dexterity:</label>
+                <input className='form_input' type="number" id="dexterity" name="dexterity" value={String(charInfo.AS.dexterity)} onChange={changeHandler}/>
+                <label >Character Constitution:</label>
+                <input className='form_input' type="number" id="constitution" name="constitution" value={String(charInfo.AS.constitution)} onChange={changeHandler}/>
+                <label >Character Intelligence:</label>
+                <input className='form_input' type="number" id="intelligence" name="intelligence" value={String(charInfo.AS.intelligence)} onChange={changeHandler}/>
+                <label >Character Wisdom:</label>
+                <input className='form_input' type="number" id="wisdom" name="wisdom" value={String(charInfo.AS.wisdom)} onChange={changeHandler}/>
+                <label >Character Charisma:</label>
+                <input className='form_input' type="number" id="charisma" name="charisma" value={String(charInfo.AS.charisma)} onChange={changeHandler}/>
+                {errorMessage && <p className="error_message_grid">{errorMessage}</p>}
               </div>
+
+                <div className='create_appearance'>
+                  <h3>Appearance</h3>
+                  <div className="appearance_display">
+                    <p>Character will be generated based of your character info, even without description. File upload without description will not cause generation, the file will be saved as your sole appeareance.</p>
+                  </div>
+                  
+                  <textarea 
+                    className='appearance_input' 
+                    value={physicalDescription}
+                    onChange={(e) => setPhysicalDescription(e.target.value)}
+                    placeholder="Describe your character's appearance, character limit 500"
+                  />
+                  <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*"/>
+                </div>
+            </div>
+
+            <div className="list_attr_group">
+              <ListAttr
+                label="Class"
+                inputType="select"
+                options={classOptions}
+                values={charInfo.classes}
+                onAdd={(value) => addToList("classes", value)}
+                onRemove={(index) => removeFromList("classes", index)}
+              />
+
+              <ListAttr
+                label="Race"
+                inputType="text"
+                placeholder="Race"
+                values={charInfo.races}
+                onAdd={(value) => addToList("races", value)}
+                onRemove={(index) => removeFromList("races", index)}
+              />
+
+              <ListAttr
+                label="Title"
+                inputType="text"
+                placeholder="Title"
+                values={charInfo.titles}
+                onAdd={(value) => addToList("titles", value)}
+                onRemove={(index) => removeFromList("titles", index)}
+              />
+            </div>
+
+            <section className="locations_section">
+            <h3>Locations</h3>
+            {locationError && <p className="error_message">{locationError}</p>}
+            <table className="locations_table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Relation</th>
+                  <th>Background</th>
+                  <th>Remove</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                <tr className="location_input_row">
+                  <td>
+                    <input
+                      name="locationName"
+                      value={locationName}
+                      onChange={(e) => setLocationName(e.target.value)}
+                      onKeyDown={handleEnterKey}
+                      placeholder="Name"
+                    />
+                  </td>
+
+                  <td>
+                    <textarea
+                      name="locationRelation"
+                      value={locationRelation}
+                      onChange={(e) => setLocationRelation(e.target.value)}
+                      placeholder="Relation, character limit 250"
+                    />
+                  </td>
+
+                  <td>
+                    <textarea
+                      name="locationBackground"
+                      value={locationBackground}
+                      onChange={(e) => setLocationBackground(e.target.value)}
+                      placeholder="Background, character limit 250"
+                    />
+                  </td>
+
+                  <td>
+                    <button type="button" onClick={addLocation}>
+                      Add
+                    </button>
+                  </td>
+
+                </tr>
+
+                {charInfo.locations.map((location, index) => (
+                  <tr key={index}>
+                    <td>{location.name}</td>
+                    <td>{location.relation}</td>
+                    <td>{location.background}</td>
+                    <td>
+                      <button type="button" className="remove_button" onClick={() => removeLocation(index)}>
+                        <BiX className='xicon'/>  
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
               <div style = {{display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: '20px', gap: '20px'}}>
-                <button type="submit" className='button'>submit</button>
-                <button type="reset" className='button'>reset</button>
+                <button type="submit" onClick={() => save()} className='button'>Save</button>
+                <button type="submit" onClick={() => generate()} className='button'>Generate</button>
+                <button type='reset' onClick={() => reset()} className='button'>Reset</button>
               </div>
 
-              <div className="long_input_display">
-                <h3>Context Building</h3>
-              </div>
           </form>
         </div>
-
-
-
       </section>
     </>
   )
-}   
-
+}
