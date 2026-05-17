@@ -3,6 +3,8 @@ import React, { useState, useEffect} from 'react';
 import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
+import LoadingModal from '../components/loading_modal.tsx';
+import  {generate_background, generate_stats} from '../hooks/generate.tsx';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -15,16 +17,16 @@ import validChar from '../hooks/validChar.tsx';
 // prof bonus = 2 at level 1, +  1 per every 4 levels, capped at 17 // for now no 
 // skills = ability mod +  prof bonus if proficient // for now just based off ability mod
 
-
-
 export default function Create() {  
   
   // localStorage.removeItem('currChar');
-
+  const [loading, setLoading] = useState(false);
   const [charInfo, setCharInfo] = useState({
     name: '',
     gender: '',
-    type: '',
+    type: 'Player',
+    physicalDescription: '',
+    background: '',
     AS:{
       strength: 0,
       dexterity: 0,
@@ -51,7 +53,9 @@ export default function Create() {
   const emptyChar = {
     name: '',
     gender: '',
-    type: '',
+    type: 'Player',
+    physicalDescription: '',
+    background: '',
     AS: {
       strength: 0,
       dexterity: 0,
@@ -70,18 +74,18 @@ export default function Create() {
   };
 
   const classOptions = [
-    { value: "barbarian", label: "Barbarian" },
-    { value: "bard", label: "Bard" },
-    { value: "cleric", label: "Cleric" },
-    { value: "druid", label: "Druid" },
-    { value: "fighter", label: "Fighter" },
-    { value: "monk", label: "Monk" },
-    { value: "paladin", label: "Paladin" },
-    { value: "ranger", label: "Ranger" },
-    { value: "rogue", label: "Rogue" },
-    { value: "sorcerer", label: "Sorcerer" },
-    { value: "warlock", label: "Warlock" },
-    { value: "wizard", label: "Wizard" },
+    { value: "Barbarian", label: "Barbarian" },
+    { value: "Bard", label: "Bard" },
+    { value: "Cleric", label: "Cleric" },
+    { value: "Druid", label: "Druid" },
+    { value: "Fighter", label: "Fighter" },
+    { value: "Monk", label: "Monk" },
+    { value: "Paladin", label: "Paladin" },
+    { value: "Ranger", label: "Ranger" },
+    { value: "Rogue", label: "Rogue" },
+    { value: "Sorcerer", label: "Sorcerer" },
+    { value: "Warlock", label: "Warlock" },
+    { value: "Wizard", label: "Wizard" },
   ];
 
 
@@ -90,7 +94,9 @@ export default function Create() {
   const [locationName, setLocationName] = useState('');
   const [locationRelation, setLocationRelation] = useState('');
   const [locationBackground, setLocationBackground] = useState('');
-  const [physicalDescription, setPhysicalDescription] = useState('');
+
+
+
   const [errorMessage, setErrorMessage] = useState('');
   const [locationError, setLocationError] = useState('');
 
@@ -104,6 +110,7 @@ export default function Create() {
 
       setCharInfo(curr_char);
     }
+    // console.log("Current character info on load:", charInfo);
   }, []);
 
   const changeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -112,6 +119,9 @@ export default function Create() {
       if (parseInt(value) > 20) {
         value = '20';
       }
+      else if (value === '') {
+        value = '0';
+      }
       setCharInfo((prev) => ({
         ...prev,
         AS: {
@@ -119,7 +129,16 @@ export default function Create() {
           [name]: type === 'number' ? parseInt(value) : value,
         },
       }));
-    } else {
+    } 
+    else {
+      if (name === 'level'|| name === 'hp') {
+        if (parseInt(value) > 20) {
+          value = '20';
+        }
+        else if (value === '') {
+          value = '0';
+        }
+      }
       setCharInfo((prev) => ({ ...prev, [name]: value }));
     }
     localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
@@ -129,6 +148,12 @@ export default function Create() {
     setCharInfo((prev) => ({ ...prev, [name]: value }));
     localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
   }
+  const  textareaChangeHandler = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setCharInfo((prev) => ({ ...prev, [name]: value }));
+    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
+  }
+  //might be removed
   function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -186,10 +211,14 @@ export default function Create() {
 
   const reset = () => {
     localStorage.removeItem('currChar');
+    setErrorMessage('');
+    setLocationError('');
     setCharInfo({
       name: '',
-      type: '',
+      type: 'Player',
       gender: '',
+      physicalDescription: '',
+      background: '',
       AS: {
         strength: 0,
         dexterity: 0,
@@ -208,19 +237,49 @@ export default function Create() {
     });
   }
 
-  const generate = async () => {
-    // generate character based on filled out fields, any empty fields will be generated as befitting of the filled out fields, any invalidations will issue a warning and ask for confirmation prior to generation
+  async function handlegenerate() {
+    setLoading(true);
+    // need to redo to be modular and update local curr char info correctly.
+
+    // generate characte based on filled out fields, any empty fields will be generated as befitting of the filled out fields, any invalidations will issue a warning and ask for confirmation prior to generation
     // validate if ability score and hp values are valid for character level
     let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
       setErrorMessage(validationResult);
       return;
     }
+
     setErrorMessage('');
     console.log("Generating character with info:", charInfo);
+    let updatedChar = { ...charInfo };
+
+    //generate background
+    if (updatedChar.name === '' || updatedChar.locations.length === 0 || updatedChar.background === ''|| updatedChar.titles.length === 0 || updatedChar.races.length === 0 || updatedChar.gender === '' ) {
+      try {
+        updatedChar = await generate_background(updatedChar);
+      }
+      catch (error) {
+        console.error('Error generating character:', error);
+      }
+      // console.log("local storage after generation:", localStorage.getItem('currChar'));
+    }
+
+    // create stats and classes
+    if(updatedChar.classes.length === 0|| updatedChar.AS.strength === 0 || updatedChar.AS.dexterity === 0 || updatedChar.AS.constitution === 0 || updatedChar.AS.intelligence === 0 || updatedChar.AS.wisdom === 0 || updatedChar.AS.charisma === 0) {
+      try {
+        updatedChar = await generate_stats(updatedChar);
+      }
+      catch (error) {
+        console.error('Error generating character:', error);
+      }
+    }
+    setCharInfo(updatedChar);
+    localStorage.setItem('currChar', JSON.stringify(updatedChar));
+    
+    console.log ("Character generation complete. Updated character info:", updatedChar);
+    setLoading(false);
     return;
   }
-
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     localStorage.setItem('currChar', JSON.stringify(charInfo));
@@ -235,6 +294,8 @@ export default function Create() {
     }
     localStorage.setItem('currChar', JSON.stringify(charInfo));
     localStorage.setItem('characters', JSON.stringify(charInfo));
+    setErrorMessage('');
+    setLocationError('');
     return; 
   }
 
@@ -261,17 +322,20 @@ export default function Create() {
           </p>
           <p style = {{ width: '65vw'}}>
             Any invalidations in character level in relation to hp or ability modifiers will issue a warning prior to generation.
+            Character's level will not be modified or generated, but stat rolls and hp will be affected by level.
           </p>
 
           <form onSubmit={handleSubmit} className="form">
             <div className="top_form_row">
               <div className='character_form_grid'>
                 <label >Character Name:</label>
-                <input className='form_input' type="text" id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
+                <input className='form_input' type="text" autoCorrect='off' id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
                 <label >Character Type:</label>
                 <select className='form_input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
                   <option value="Player">Player</option>
-                  <option value="Non-Player">Non-Player</option>
+                  <option value="Non-Player Enemy">Non-Player Enemy</option>
+                  <option value="Non-Player Neutral">Non-Player Neutral</option>
+                  <option value="Non-Player Ally">Non-Player Ally</option>
                 </select>
                 <label >Character Gender:</label>
                 <select className='form_input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
@@ -320,15 +384,28 @@ export default function Create() {
                   </div>
                   
                   <textarea 
-                    className='appearance_input' 
-                    value={physicalDescription}
-                    onChange={(e) => setPhysicalDescription(e.target.value)}
+                    className='appearance_input'
+                    name="physicalDescription"
+                    value={charInfo.physicalDescription}
+                    onChange={(e) => textareaChangeHandler(e)}
                     placeholder="Describe your character's appearance, character limit 500"
                   />
                   <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*"/>
                 </div>
             </div>
 
+            <div className="background_group">
+              <h3>Background</h3>
+              <textarea                
+                className='background_input'
+                name="background"
+                value={charInfo.background}
+                onChange={(e) => {
+                  textareaChangeHandler(e);
+                }}
+                placeholder="Describe your character's background, character limit 500"
+              />
+            </div>
             <div className="list_attr_group">
               <ListAttr
                 label="Class"
@@ -427,13 +504,14 @@ export default function Create() {
 
               <div style = {{display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: '20px', gap: '20px'}}>
                 <button type="submit" onClick={() => save()} className='button'>Save</button>
-                <button type="submit" onClick={() => generate()} className='button'>Generate</button>
+                <button type="submit" onClick={() => handlegenerate()} className='button'>Generate</button>
                 <button type='reset' onClick={() => reset()} className='button'>Reset</button>
               </div>
 
           </form>
         </div>
       </section>
+      <LoadingModal isOpen={loading}/>
     </>
   )
 }

@@ -84,7 +84,27 @@ export default function validChar(
   }
 
   // Validate HP based on class and level (simplified)
+  let constitutionBonus = Math.floor((AS.constitution - 10) / 2);
+  let maxHP = 0;
+  if (classes.includes("barbarian")) {
+    maxHP = level * (12 + constitutionBonus);
+  }
+  else if (classes.includes("fighter") || classes.includes("paladin") || classes.includes("ranger")) {
+    maxHP = level * (10 + constitutionBonus);
+  }
+  else if (classes.includes("cleric") || classes.includes("druid") || classes.includes("monk") || classes.includes("rogue") || classes.includes("bard") || classes.includes("warlock")) {
+    maxHP = level * (8 + constitutionBonus);
+  }
+  else if (classes.includes("wizard") || classes.includes("sorcerer")) {
+    maxHP = level * (6 + constitutionBonus);
+  }
+  else{
+    maxHP = level * (12 + constitutionBonus);
+  }
 
+  if (hp > maxHP && maxHP > 0) {
+    return `HP exceeds the maximum allowed for the character's class and level. Please adjust your HP, level, or constitution score.`;
+  }
 
   return "valid";
 }
