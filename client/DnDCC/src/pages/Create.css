@@ -33,14 +33,28 @@
   align-items: center;
   justify-content: center;
   flex:1;
+  overflow: hidden;
   height: auto;
   width: 95%;
   border-radius: 8px;
   border: 1px solid var(--border);
 }
 
+.character_image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
 .appearance_file {
   margin: 12px;
+}
+
+.placeholder_image {
+  text-align: center;
+  color: var(--text);
+  padding: 12px;
 }
 
 .appearance_input {

@@ -4,7 +4,8 @@ import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
-import  {generate_background, generate_stats} from '../hooks/generate.tsx';
+import  {generate_background, generate_stats,generate_appearance} from '../hooks/generate.tsx';
+import api from '../../api.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -20,10 +21,12 @@ import  {generate_background, generate_stats} from '../hooks/generate.tsx';
 export default function Create() {  
   
   // localStorage.removeItem('currChar');
+
   const [loading, setLoading] = useState(false);
   const [charInfo, setCharInfo] = useState({
     name: '',
     gender: '',
+    image_url: '',
     type: 'Player',
     physicalDescription: '',
     background: '',
@@ -53,6 +56,7 @@ export default function Create() {
   const emptyChar = {
     name: '',
     gender: '',
+    image_url: '',
     type: 'Player',
     physicalDescription: '',
     background: '',
@@ -160,6 +164,28 @@ export default function Create() {
       addLocation();
     }
   }
+  async function fileChangeHandler(e: React.ChangeEvent<HTMLInputElement>) {
+    setLoading(true);
+    // save to db and get public url
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    try {
+      const response = await api.post('/api/generate/submitImage', formData, {});
+
+      const data = await response.data;
+
+      setCharInfo((prev) => ({ ...prev, image_url: data.imageUrl }));
+      localStorage.setItem('currChar', JSON.stringify({ ...charInfo, image_url: data.imageUrl }));
+    } catch (error) {
+      console.error('Error uploading image:', error);
+    }
+    setLoading(false);
+  }
 
   const addLocation = () => {
     console.log("Adding location:", { name: locationName, relation: locationRelation, background: locationBackground });
@@ -219,6 +245,7 @@ export default function Create() {
       gender: '',
       physicalDescription: '',
       background: '',
+      image_url: '',
       AS: {
         strength: 0,
         dexterity: 0,
@@ -237,6 +264,13 @@ export default function Create() {
     });
   }
 
+  function removeall() {
+    setCharInfo(emptyChar);
+    localStorage.removeItem('currChar');
+    localStorage.removeItem('characters');
+    return;
+  }
+
   async function handlegenerate() {
     setLoading(true);
     // need to redo to be modular and update local curr char info correctly.
@@ -246,6 +280,7 @@ export default function Create() {
     let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
       setErrorMessage(validationResult);
+      setLoading(false); 
       return;
     }
 
@@ -273,6 +308,17 @@ export default function Create() {
         console.error('Error generating character:', error);
       }
     }
+
+    // lwok cant work rn since image gen costs money but should owrk otherwise
+    if (updatedChar.image_url === '' && false) {
+      console.log("attemping image generation");
+      try {
+        updatedChar = await generate_appearance(updatedChar);
+      } catch (error) {
+        console.error('Error generating character:', error);
+      }
+    }
+
     setCharInfo(updatedChar);
     localStorage.setItem('currChar', JSON.stringify(updatedChar));
     
@@ -292,8 +338,13 @@ export default function Create() {
       setErrorMessage(validationResult);
       return;
     }
+    console.log("Saving character");
     localStorage.setItem('currChar', JSON.stringify(charInfo));
-    localStorage.setItem('characters', JSON.stringify(charInfo));
+
+    let characters = JSON.parse(localStorage.getItem('characters') || '[]');
+    const updatedCharacters = Array.isArray(characters) ? [...characters, charInfo] : [charInfo];
+
+    localStorage.setItem('characters', JSON.stringify(updatedCharacters));
     setErrorMessage('');
     setLocationError('');
     return; 
@@ -380,7 +431,12 @@ export default function Create() {
                 <div className='create_appearance'>
                   <h3>Appearance</h3>
                   <div className="appearance_display">
-                    <p>Character will be generated based of your character info, even without description. File upload without description will not cause generation, the file will be saved as your sole appeareance.</p>
+                    {charInfo.image_url !== '' ? (
+                      <img src={charInfo.image_url} alt="Character" className="character_image" />
+                    ) : (
+                      <div className="placeholder_image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
+                    )
+                    }
                   </div>
                   
                   <textarea 
@@ -390,7 +446,10 @@ export default function Create() {
                     onChange={(e) => textareaChangeHandler(e)}
                     placeholder="Describe your character's appearance, character limit 500"
                   />
-                  <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*"/>
+                  <div style = {{display: 'flex', flexDirection: 'row', alignItems: 'center'}}>
+                  <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
+                  <button type="button" onClick={() => setCharInfo((prev) => ({ ...prev, image_url: '' }))} className='button'>Remove Image</button>
+                  </div>
                 </div>
             </div>
 
@@ -506,6 +565,7 @@ export default function Create() {
                 <button type="submit" onClick={() => save()} className='button'>Save</button>
                 <button type="submit" onClick={() => handlegenerate()} className='button'>Generate</button>
                 <button type='reset' onClick={() => reset()} className='button'>Reset</button>
+                {/* <button type='reset' onClick={() => removeall()} className='button'>Remove all</button> */}
               </div>
 
           </form>

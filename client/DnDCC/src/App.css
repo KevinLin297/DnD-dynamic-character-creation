@@ -87,3 +87,18 @@ body,
   border: transparent;
   color: var(--text);
 }
+
+.auth_layout {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--background);
+}
+
+.auth {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

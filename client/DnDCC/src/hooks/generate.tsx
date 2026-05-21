@@ -10,7 +10,8 @@ type characterInfo = {
     gender: string,
     type: string,
     physicalDescription: string,
-    background: string, 
+    background: string,
+    image_url: string,
     AS:{
         strength: number,
         dexterity: number,
@@ -41,7 +42,16 @@ export async function generate_stats(
         if (updatedChar.AS[stat as keyof typeof updatedChar.AS] <= 3) {
             updatedChar.AS[stat as keyof typeof updatedChar.AS] = Math.floor(Math.random() * 14) + 4;
         }
-    }  
+    }
+
+    if (updatedChar.level === 0 && updatedChar.classes.length ===1) {
+        updatedChar.level = 1;
+    }
+    else if (updatedChar.level === 0 && updatedChar.classes.length > 1) {
+        updatedChar.level = 2;
+    }
+
+
     const ASbonuses =
         updatedChar.level > 19 ? 5 :
         updatedChar.level > 16 ? 4 :
@@ -50,20 +60,22 @@ export async function generate_stats(
         updatedChar.level > 4 ? 1 :
         0
 
+
+    const constbonus = Math.floor((updatedChar.AS.constitution - 10) / 2);
     //need to do hp too if less than max hp for level and class
     //class shouldnt be empty since gen background will run first
     if (updatedChar.hp === 0 && updatedChar.level > 0) {
-        if (updatedChar.classes.includes("barbarian")) {
-            updatedChar.hp = 12 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 11) + 1) + updatedChar.AS.constitution);
+        if (updatedChar.classes.includes("Barbarian")) {
+            updatedChar.hp = 12 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 11) + 1) + constbonus);
         }
-        else if (updatedChar.classes.includes("fighter") || updatedChar.classes.includes("paladin") || updatedChar.classes.includes("ranger")) {
-            updatedChar.hp = 10 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 9) + 1) + updatedChar.AS.constitution);
+        else if (updatedChar.classes.includes("Fighter") || updatedChar.classes.includes("Paladin") || updatedChar.classes.includes("Ranger")) {
+            updatedChar.hp = 10 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 9) + 1) + constbonus);
         }
-        else if (updatedChar.classes.includes("cleric") || updatedChar.classes.includes("druid") || updatedChar.classes.includes("monk") || updatedChar.classes.includes("rogue") || updatedChar.classes.includes("warlock")) {
-            updatedChar.hp = 8 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 7) + 1) + updatedChar.AS.constitution);
+        else if (updatedChar.classes.includes("Cleric") || updatedChar.classes.includes("Druid") || updatedChar.classes.includes("Monk") || updatedChar.classes.includes("Rogue") || updatedChar.classes.includes("Warlock")) {
+            updatedChar.hp = 8 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 7) + 1) + constbonus);
         }
-        else if (updatedChar.classes.includes("bard") || updatedChar.classes.includes("sorcerer") || updatedChar.classes.includes("wizard")) {
-            updatedChar.hp = 6 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 5) + 1) + updatedChar.AS.constitution);
+        else if (updatedChar.classes.includes("Bard") || updatedChar.classes.includes("Sorcerer") || updatedChar.classes.includes("Wizard")) {
+            updatedChar.hp = 6 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 5) + 1) + constbonus);
         }
     }
 
@@ -93,6 +105,7 @@ export async function generate_background(
     
     try {
         const response = await api.post('/api/generate/background', {
+            AS: char.AS,
             background: char.background,
             locations: char.locations,
             name: char.name,
@@ -120,9 +133,28 @@ export async function generate_background(
     }
 }
 
-export function generate_appearance(
+export async function generate_appearance(
     char: characterInfo
 ) {
     const updatedChar = { ...char };
-    //front end will handle appearance generation for now, backend can be added later if needed for more complex generation or to add more details to the description
+    try {
+        const response = await api.post('/api/generate/appearance', {
+            physicalDescription: char.physicalDescription,
+            background: char.background,
+            locations: char.locations,
+            name: char.name,
+            classes: char.classes,
+            gender: char.gender,
+            titles: char.titles,
+            races: char.races,
+            type: char.type,
+            alignment: char.alignment,
+        });
+        updatedChar.image_url = response.data.image_url;
+        console.log("Image generated:", updatedChar.image_url);
+    } catch (error) {
+        console.error('Error generating character:', error);
+        throw error;
+    }
+    return updatedChar;
 }

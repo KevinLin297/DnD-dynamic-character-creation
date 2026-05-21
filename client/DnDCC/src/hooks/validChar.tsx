@@ -86,16 +86,16 @@ export default function validChar(
   // Validate HP based on class and level (simplified)
   let constitutionBonus = Math.floor((AS.constitution - 10) / 2);
   let maxHP = 0;
-  if (classes.includes("barbarian")) {
+  if (classes.includes("Barbarian")) {
     maxHP = level * (12 + constitutionBonus);
   }
-  else if (classes.includes("fighter") || classes.includes("paladin") || classes.includes("ranger")) {
+  else if (classes.includes("Fighter") || classes.includes("Paladin") || classes.includes("Ranger")) {
     maxHP = level * (10 + constitutionBonus);
   }
-  else if (classes.includes("cleric") || classes.includes("druid") || classes.includes("monk") || classes.includes("rogue") || classes.includes("bard") || classes.includes("warlock")) {
+  else if (classes.includes("Cleric") || classes.includes("Druid") || classes.includes("Monk") || classes.includes("Rogue") || classes.includes("Bard") || classes.includes("Warlock")) {
     maxHP = level * (8 + constitutionBonus);
   }
-  else if (classes.includes("wizard") || classes.includes("sorcerer")) {
+  else if (classes.includes("Wizard") || classes.includes("Sorcerer")) {
     maxHP = level * (6 + constitutionBonus);
   }
   else{
@@ -103,6 +103,7 @@ export default function validChar(
   }
 
   if (hp > maxHP && maxHP > 0) {
+    console.log( `HP: ${hp}, Max HP: ${maxHP}, Constitution Bonus: ${constitutionBonus}, Level: ${level}, Classes: ${classes}` );
     return `HP exceeds the maximum allowed for the character's class and level. Please adjust your HP, level, or constitution score.`;
   }
 
