@@ -1,6 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
+import dotenv from 'dotenv';
 
-export const supabaseAdmin = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+dotenv.config();
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SECRET_KEY;
+
+
+export const supabase = createClient(
+  supabaseUrl!,
+  supabaseKey!,
+  { auth: { persistSession: false } }
 );

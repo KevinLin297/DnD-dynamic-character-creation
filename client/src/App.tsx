@@ -6,11 +6,9 @@ import Login from './pages/Login.tsx'
 import Sign_In from './pages/Sign_In.tsx'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
-import { BrowserRouter, Route, Routes, Link, useLocation, NavLink} from 'react-router-dom'
+import {Route, Routes, useLocation, NavLink} from 'react-router-dom'
 
 function App() {
-	const [active, setActive] = useState(true)
-
   const location = useLocation();
 
   const hidesidebar = location.pathname === "/" || location.pathname === "/sign_in";
@@ -35,6 +33,14 @@ function App() {
             <span> <SiGooglehome className='icon'/> </span>
             <span className='linktext'>Character List </span>
           </NavLink>
+          <NavLink to="/" className='tabdisplay' onClick={() => {
+            localStorage.removeItem('user');
+            localStorage.removeItem('currChar');
+            localStorage.removeItem('characters');
+          }}>
+            <span> <SiGooglehome className='icon'/> </span>
+            <span className='linktext'>Logout </span>
+          </NavLink>
 				</aside>
       )}
       <main className={hidesidebar ? 'auth' : 'page-content'}>
@@ -47,6 +53,8 @@ function App() {
         </Routes>
       </main>
     </div>
+
+
 	)
 }
 

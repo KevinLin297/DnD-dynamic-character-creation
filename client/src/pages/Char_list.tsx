@@ -1,64 +1,82 @@
 import { useEffect, useState } from "react";
+import { supabase } from "../supabaseClient";
+import api from "../../api.ts";
+import type { characterInfo } from "../components/character_info.ts";
+import LoadingModal from "../components/loading_modal.tsx";
+import { emptyChar } from "../components/character_info.ts";
+const {
+    data: {session},
+} = await supabase.auth.getSession();   
 
-type characterInfo = {
-    name: string,
-    gender: string,
-    type: string,
-    physicalDescription: string,
-    background: string,
-    image_url: string,
-    AS:{
-        strength: number,
-        dexterity: number,
-        constitution: number,
-        intelligence: number,
-        wisdom: number,
-        charisma: number,
-    },
-    hp: number,
-    level: number,
-    alignment: string,
-    classes: string[],
-    titles: string[],
-    races: string[],
-    locations: {
-        name: string,
-        relation: string,
-        background: string,
-    }[],
+async function getCharacters(): Promise<characterInfo[]> {
+    try {
+        const response = await api.get('/api/getCharacters', 
+        {
+            headers: {
+                Authorization: `Bearer ${session?.access_token}`,
+            }
+        });
+
+        const characters = await response.data.characters;
+        console.log("Characters fetched from API:", characters);
+
+        return characters;
+    } catch (error) {
+        console.error("Failed to fetch characters from API:", error);
+        return [];
+    }
 }
 
-function getCharacters(): characterInfo[] {
-  try {
-    const stored = localStorage.getItem("characters");
+async function handleEdit(character: characterInfo) {
+    try {
+        const response = await api.post('/api/getCharLocations', { char_id: character.id }, {
+            headers: {
+                Authorization: `Bearer ${session?.access_token}`,
+            }
+        });
 
-    if (!stored) return [];
+        let charWithLocations = { ...character, locations: response.data.locations };
 
-    const parsed = JSON.parse(stored);
-
-    if (Array.isArray(parsed)) {
-      return parsed;
+        localStorage.setItem('currChar', JSON.stringify(charWithLocations));
+        window.location.href = '/create';
     }
-
-    if (parsed && typeof parsed === "object") {
-      return [parsed];
+    catch (error) {
+        console.error("Failed to fetch character locations:", error);
     }
-
-    return [];
-  } catch (error) {
-    console.error("Failed to parse characters from localStorage:", error);
-    return [];
-  }
 }
 
+async function handleRemove(character: characterInfo) {
+    // send char id and backend will do the rest
+    try {
+        await api.post('/api/deleteCharacter', { char_id: character.id }, {
+            headers: {
+                Authorization: `Bearer ${session?.access_token}`,
+            }
+        });
+        let create_screen_char = localStorage.getItem('currChar');
+        if (create_screen_char && JSON.parse(create_screen_char).id === character.id) {
+            localStorage.setItem('currChar', JSON.stringify(emptyChar));
+        }
+        window.location.reload();
+    } catch (error) {
+        console.error("Failed to delete character:", error);
+    }
+}
 
 export default function Char_list() {
-    const [charlist, setCharlist] = useState<characterInfo[]>(getCharacters());
+    const [loading, setLoading] = useState(false);
+    const [charlist, setCharlist] = useState<characterInfo[]>([]);
 
     useEffect(() => {
-    setCharlist(getCharacters());
+        setLoading(true);
+        const fetchCharacters = async () => {
+            const characters = await getCharacters();
+            setCharlist(characters);
+            setLoading(false);
+        };
+        fetchCharacters();
     }, []);
-    console.log(charlist);
+
     return (
         <div className="char_list">  
         <section id="char_list">
@@ -92,6 +110,7 @@ export default function Char_list() {
 
                     <div className="char_info">
                     <h3>{character.name || "Unnamed Character"}</h3>
+                    {/* <h2> {character.id || "Unknown ID"}</h2> */}
 
                     <p>
                         <strong>Race:</strong>{" "}
@@ -119,12 +138,16 @@ export default function Char_list() {
                         {character.background.slice(0, 120)}...
                         </p>
                     )}
+
+                    <button className="edit_button" onClick={() => handleEdit(character)}>Edit</button>
+                    <button className="remove_button" onClick={() => handleRemove(character)}>Remove</button>
                     </div>
                 </div>
                 ))}
             </div>
             )}
         </section>
+        <LoadingModal isOpen={loading} description="Loading characters..." />
         </div>
     )
 }

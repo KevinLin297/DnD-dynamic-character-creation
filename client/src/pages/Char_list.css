@@ -76,3 +76,12 @@
   line-height: 1.4;
   opacity: 0.85;
 }
+
+.char_card .edit_button,
+.char_card .remove_button {
+  margin-top: auto;
+  padding: 8px 12px;
+  border: red 1px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+}

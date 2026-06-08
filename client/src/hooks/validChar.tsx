@@ -87,19 +87,19 @@ export default function validChar(
   let constitutionBonus = Math.floor((AS.constitution - 10) / 2);
   let maxHP = 0;
   if (classes.includes("Barbarian")) {
-    maxHP = level * (12 + constitutionBonus);
+    maxHP = 12 + constitutionBonus + (level - 1) * (12 + constitutionBonus);
   }
   else if (classes.includes("Fighter") || classes.includes("Paladin") || classes.includes("Ranger")) {
-    maxHP = level * (10 + constitutionBonus);
+    maxHP = 10 + constitutionBonus + (level - 1) * (10 + constitutionBonus);
   }
   else if (classes.includes("Cleric") || classes.includes("Druid") || classes.includes("Monk") || classes.includes("Rogue") || classes.includes("Bard") || classes.includes("Warlock")) {
-    maxHP = level * (8 + constitutionBonus);
+    maxHP = 8 + constitutionBonus + (level - 1) * (8 + constitutionBonus);
   }
   else if (classes.includes("Wizard") || classes.includes("Sorcerer")) {
-    maxHP = level * (6 + constitutionBonus);
+    maxHP = 6 + constitutionBonus + (level - 1) * (6 + constitutionBonus);
   }
   else{
-    maxHP = level * (12 + constitutionBonus);
+    maxHP = 12 + constitutionBonus + (level - 1) * (12 + constitutionBonus);
   }
 
   if (hp > maxHP && maxHP > 0) {

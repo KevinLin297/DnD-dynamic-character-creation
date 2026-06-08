@@ -1,12 +1,12 @@
 import './loading_modal.css';
 
 
-export default function LoadingModal({isOpen}: {isOpen: boolean}) {
+export default function LoadingModal({isOpen, description}: {isOpen: boolean, description: string}) {
     return (
         <div className={`modal ${isOpen ? 'modal-open' : ''}`}>
             <div className="modal-content">
                 <div className="spinner"></div>
-                <p>Generating character...</p>
+                <p>{description}</p>
             </div>
         </div>
     );

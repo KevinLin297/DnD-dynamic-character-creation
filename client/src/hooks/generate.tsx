@@ -1,37 +1,15 @@
 import api from '../../api';
+import { supabase } from '../supabaseClient';
+import type { characterInfo } from "../components/character_info";
 
 //backend will handle all generation
 //seperate generatioin for different fields
 
 //front end will determine if its neccesary to generate a field based on user input and send that to the backend
 
-type characterInfo = {
-    name: string,
-    gender: string,
-    type: string,
-    physicalDescription: string,
-    background: string,
-    image_url: string,
-    AS:{
-        strength: number,
-        dexterity: number,
-        constitution: number,
-        intelligence: number,
-        wisdom: number,
-        charisma: number,
-    },
-    hp: number,
-    level: number,
-    alignment: string,
-    classes: string[],
-    titles: string[],
-    races: string[],
-    locations: {
-        name: string,
-        relation: string,
-        background: string,
-    }[],
-}
+const {
+    data: {session},
+} = await supabase.auth.getSession();
 
 export async function generate_stats(
     char: characterInfo
@@ -66,16 +44,28 @@ export async function generate_stats(
     //class shouldnt be empty since gen background will run first
     if (updatedChar.hp === 0 && updatedChar.level > 0) {
         if (updatedChar.classes.includes("Barbarian")) {
-            updatedChar.hp = 12 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 11) + 1) + constbonus);
+            updatedChar.hp = 12 + constbonus;
+            for (let i = 1; i < updatedChar.level; i++) {
+                updatedChar.hp += (Math.floor(Math.random() * 12) + 1) + constbonus;
+            }
         }
         else if (updatedChar.classes.includes("Fighter") || updatedChar.classes.includes("Paladin") || updatedChar.classes.includes("Ranger")) {
-            updatedChar.hp = 10 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 9) + 1) + constbonus);
+            updatedChar.hp = 10 + constbonus;
+            for (let i = 1; i < updatedChar.level; i++) {
+                updatedChar.hp += (Math.floor(Math.random() * 10) + 1) + constbonus;
+            }
         }
         else if (updatedChar.classes.includes("Cleric") || updatedChar.classes.includes("Druid") || updatedChar.classes.includes("Monk") || updatedChar.classes.includes("Rogue") || updatedChar.classes.includes("Warlock")) {
-            updatedChar.hp = 8 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 7) + 1) + constbonus);
+            updatedChar.hp = 8 + constbonus;
+            for (let i = 1; i < updatedChar.level; i++) {
+                updatedChar.hp += (Math.floor(Math.random() * 8) + 1) + constbonus;
+            }
         }
         else if (updatedChar.classes.includes("Bard") || updatedChar.classes.includes("Sorcerer") || updatedChar.classes.includes("Wizard")) {
-            updatedChar.hp = 6 + (updatedChar.level - 1) * ((Math.floor(Math.random() * 5) + 1) + constbonus);
+            updatedChar.hp = 6 + constbonus;
+            for (let i = 1; i < updatedChar.level; i++) {
+                updatedChar.hp += (Math.floor(Math.random() * 6) + 1) + constbonus;
+            }
         }
     }
 
@@ -85,9 +75,15 @@ export async function generate_stats(
                 stats: char.AS,
                 ASbonuses: ASbonuses,
                 classes: char.classes,
-            });
+            },
+            {   
+                headers: {
+                    Authorization: `Bearer ${session?.access_token}`,
+                }
+            }
+            );
             updatedChar.AS = response.data.AS;
-            console.log("Character update after stats generation:", updatedChar);
+            // console.log("Character update after stats generation:", updatedChar);
             return updatedChar;
         } catch (error) {
             console.error('Error generating character:', error);
@@ -115,6 +111,11 @@ export async function generate_background(
             type: char.type,
             classes: char.classes,
             alignment: char.alignment,
+        }, 
+        {
+            headers: {
+                Authorization: `Bearer ${session?.access_token}`,
+            }
         });
         updatedChar.gender = response.data.gender;
         updatedChar.background = response.data.background;

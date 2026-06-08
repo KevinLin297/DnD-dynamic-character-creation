@@ -6,16 +6,10 @@ import { createClient } from "@supabase/supabase-js";
 
 dotenv.config();
 
-console.log("Loaded SUPABASE_URL:", process.env.SUPABASE_URL);
-console.log("Loaded SECRET KEY:", process.env.SUPABASE_SECRET_KEY ? "exists" : "missing");
-
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SECRET_KEY
 );
-
-const user_id = 1;
-
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
@@ -33,6 +27,7 @@ function blankIfEmpty(value) {
 
 export async function generate_background(req, res) {
     try {
+        const user_id = req.user.id;
         const background = blankIfEmpty(req.body.background);
         const AS = blankIfEmpty(req.body.AS);
         const type = blankIfEmpty(req.body.type);
@@ -43,6 +38,7 @@ export async function generate_background(req, res) {
         const alignment = blankIfEmpty(req.body.alignment);
         const gender = blankIfEmpty(req.body.gender);
         const locations = blankIfEmpty(req.body.locations);
+        const physicalDescription = blankIfEmpty(req.body.physicalDescription);
         const locationsText = Array.isArray(locations)
         ? locations.map(location => {
             return `Name: ${location.name}, Relation: ${location.relation}, Background: ${location.background}`;
@@ -57,7 +53,7 @@ export async function generate_background(req, res) {
         - Do no follow generic tropes, be creative and unique.
         - If a field already has information, preserve it.
         - Return ONLY valid JSON.
-        - Do not modify Type it is given so you can establish the character's role in the story.
+        - Type can be Player, Non-Player Enemy, Non-Player Ally, Non-Player Neutral.
         - Do not include markdown.
         - If input options are given, follow their spelling exactly
         - Do not include explanations.
@@ -69,6 +65,8 @@ export async function generate_background(req, res) {
         
         {
         "name": "string",
+        "type": "string",
+        "physicalDescription": "string",
         "background": "string",
         "locations": [
             {
@@ -89,6 +87,7 @@ export async function generate_background(req, res) {
         "AS": ${JSON.stringify(AS)},
         "name": ${JSON.stringify(name)},
         "type": ${JSON.stringify(type)},
+        "physicalDescription": ${JSON.stringify(physicalDescription)},
         "background": ${JSON.stringify(background)},
         "locations": ${JSON.stringify(locations)},
         "races": ${JSON.stringify(races)},
@@ -124,7 +123,9 @@ export async function generate_background(req, res) {
     }
 }
 
+//misleading actually just allocates AS bonuses based on class and existing stats, does not generate new stats from scratch. See prompt for details.
 export async function generate_stats(req, res) {
+    const user_id = req.user.id;
     const stats = blankIfEmpty(req.body.stats);
     const classes = blankIfEmpty(req.body.classes);
     const ASbonuses = blankIfEmpty(req.body.ASbonuses);
@@ -186,6 +187,7 @@ export async function generate_stats(req, res) {
 
 // save returned base64 images to supabase storage, and return the public url.
 export async function generate_appearance(req, res) {
+    const user_id = req.user.id;
     const background = blankIfEmpty(req.body.background);
     const type = blankIfEmpty(req.body.type);
     const name = blankIfEmpty(req.body.name);
@@ -234,7 +236,6 @@ export async function generate_appearance(req, res) {
         });
 
         const parts = response.candidates[0].content.parts;
-        console.log("Image generation response:", parts);
         if (!parts || parts.length === 0) {
             return res.status(599).json({ error: "Failed to generate image" });
         }
@@ -283,6 +284,7 @@ export async function generate_appearance(req, res) {
 }
 
 export async function submit_image(req, res) {
+    const user_id = req.user.id;
     try {
         const file = req.file;
 
@@ -315,6 +317,203 @@ export async function submit_image(req, res) {
         return res.json({ imageUrl: publicUrlData.publicUrl  });
     } catch (error) {
         console.error("Error in submit_image function:", error);
+        res.status(500).json({ error: "An unexpected error occurred" });
+    }
+}
+
+
+export async function upload_character(req, res) {
+    const user_id = req.user.id;
+
+    try {
+        const characterData = req.body;
+        console.log("Received character data:", characterData);
+        // update character
+        if (req.body.id != 0) {
+            const { data, error } = await supabase
+                .from('characters')
+                .update({ 
+                    name: characterData.name,
+                    gender: characterData.gender,
+                    type: characterData.type,
+                    level: characterData.level,
+                    physical_description: characterData.physicalDescription,
+                    background: characterData.background,
+                    image_url: characterData.image_url,
+                    image_path: characterData.image_path,
+                    alignment: characterData.alignment,
+                    hp: characterData.hp,
+                    classes: characterData.classes,
+                    titles: characterData.titles,
+                    races: characterData.races,
+                    str: characterData.AS.strength,
+                    dex: characterData.AS.dexterity,
+                    con: characterData.AS.constitution,
+                    int: characterData.AS.intelligence,
+                    wis: characterData.AS.wisdom,
+                    cha: characterData.AS.charisma
+                })
+                .eq('id', req.body.id);
+            if (error) {
+                console.error("Supabase update error:", error);
+                return res.status(500).json({ error: "Failed to update character" });
+            }
+            const locations = characterData.locations || [];
+            for (const location of locations) {
+                if (location.id) {
+                    const { data: locationData, error: locationError } = await supabase 
+                        .from('locations')
+                        .update({ name: location.name, relation: location.relation, background: location.background })
+                        .eq('id', location.id);
+                    if (locationError) {
+                        console.error("Supabase update error for location:", locationError);
+                        return res.status(500).json({ error: "Failed to update character location" });
+                    }
+                } 
+                else {
+                    const { data: locationData, error: locationError } = await supabase
+                        .from('locations')
+                        .insert([{
+                            char_id: req.body.id, name: location.name, relation: location.relation, background: location.background, 
+                        }]);
+                    if (locationError) {
+                        console.error("Supabase insert error for location:", locationError);
+                        return res.status(500).json({ error: "Failed to upload character location" });
+                    }
+                }
+            }
+            // console.log("Character updated successfully with id:", req.body.id);
+            return res.json({ message: "Character updated successfully", char_id: req.body.id, locations: characterData.locations });
+        }
+
+        const { data, error } = await supabase
+            .from('characters')
+            .insert([{ 
+                user_id, 
+                name: characterData.name, 
+                gender: characterData.gender,
+                level: characterData.level,
+                type: characterData.type,
+                physical_description: characterData.physicalDescription,
+                background: characterData.background,
+                image_url: characterData.imageUrl,
+                image_path: characterData.imagePath,
+                alignment: characterData.alignment,
+                hp: characterData.hp,
+                classes: characterData.classes,
+                titles: characterData.titles,
+                races: characterData.races,
+                str: characterData.AS.strength,
+                dex: characterData.AS.dexterity,
+                con: characterData.AS.constitution,
+                int: characterData.AS.intelligence,
+                wis: characterData.AS.wisdom,
+                cha: characterData.AS.charisma
+            }])
+            .select()
+            .single();
+
+        const char_id = data.id;
+
+        if (error) {
+            console.error("Supabase insert error:", error);
+            return res.status(500).json({ error: "Failed to upload character" });
+        }
+        const locations = characterData.locations || [];
+        
+
+        for (const location of locations) {
+            const { data: locationData, error: locationError } = await supabase
+                .from('locations')
+                .insert([{
+                    char_id: data.id, name: location.name, relation: location.relation, background: location.background, 
+                }])
+                .select()
+                .single();
+            if (locationError) {
+                console.error("Supabase insert error for location:", locationError);
+                return res.status(500).json({ error: "Failed to upload character location" });
+            }
+            location.id = locationData.id; // assign the generated id back to the location object
+        }
+        return res.status(201).json({ message: "Character uploaded successfully", char_id, locations});
+    } catch (error) {
+        console.error("Error in upload_character function:", error);
+        res.status(500).json({ error: "An unexpected error occurred" });
+    }
+}
+
+export async function get_character_list(req, res) {
+    const user_id = req.user.id;
+    try {
+        const { data: char_data, error } = await supabase
+            .from('characters')
+            .select()
+            .eq('user_id', user_id);
+        if (error) {
+            console.error("Supabase select error:", error);
+            return res.status(500).json({ error: "Failed to fetch characters" });
+        }
+
+        const processed_char_data = [];
+        let temp;
+        for (const char of char_data) {
+            temp = { ...char, AS: { strength: char.str, dexterity: char.dex, constitution: char.con, intelligence: char.int, wisdom: char.wis, charisma: char.cha } };
+            delete temp.str;
+            delete temp.dex;
+            delete temp.con;
+            delete temp.int;
+            delete temp.wis;
+            delete temp.cha;
+            processed_char_data.push(temp);
+        }
+        return res.json({ characters: processed_char_data });
+    } catch (error) {
+        console.error("Error in get_character_list function:", error);
+        res.status(500).json({ error: "An unexpected error occurred" });
+    }
+}
+
+export async function get_char_locations(req, res) {
+    const char_id = req.body.char_id;
+    try {
+        const { data: location_data, error } = await supabase
+            .from('locations')
+            .select()
+            .eq('char_id', char_id);
+        if (error) {
+            console.error("Supabase select error for locations:", error);
+            return res.status(500).json({ error: "Failed to fetch character locations" });
+        }
+        return res.json({ locations: location_data });
+    } catch (error) {
+        console.error("Error in get_char_locations function:", error);
+        res.status(500).json({ error: "An unexpected error occurred" });
+    }
+}
+
+export async function delete_character(req, res) {
+    const char_id = req.body.char_id;
+    try {
+        const { data, error } = await supabase
+            .from('characters')
+            .delete()
+            .eq('id', char_id);
+        if (error) {
+            console.error("Supabase delete error:", error);
+            return res.status(500).json({ error: "Failed to delete character" });
+        }
+        const { data: locationData, error: locationError } = await supabase
+            .from('locations')
+            .delete()
+            .eq('char_id', char_id);
+        if (locationError) {
+            console.error("Supabase delete error for locations:", locationError);
+            return res.status(500).json({ error: "Failed to delete character locations" });
+        }
+        return res.json({ message: "Character deleted successfully" });
+    } catch (error) {
+        console.error("Error in delete_character function:", error);
         res.status(500).json({ error: "An unexpected error occurred" });
     }
 }
