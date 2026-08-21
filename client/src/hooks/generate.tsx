@@ -1,5 +1,4 @@
 import api from '../../api';
-import { supabase } from '../supabaseClient';
 import type { characterInfo } from "../components/character_info";
 
 //backend will handle all generation
@@ -7,18 +6,20 @@ import type { characterInfo } from "../components/character_info";
 
 //front end will determine if its neccesary to generate a field based on user input and send that to the backend
 
-const {
-    data: {session},
-} = await supabase.auth.getSession();
-
 export async function generate_stats(
     char: characterInfo
 ) {
-    const updatedChar = { ...char };
+    const updatedChar = { 
+        ...char,
+        classes: [...char.classes],
+        titles: [...char.titles],
+        races: [...char.races],
+        locations: [...char.locations],
+    };
     //front end will roll stats, backend will determine extra AS points
-    for (const stat in updatedChar.AS) {
-        if (updatedChar.AS[stat as keyof typeof updatedChar.AS] <= 3) {
-            updatedChar.AS[stat as keyof typeof updatedChar.AS] = Math.floor(Math.random() * 14) + 4;
+    for (const stat of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) {
+        if (updatedChar[stat] <= 3) {
+            updatedChar[stat] = Math.floor(Math.random() * 14) + 4;
         }
     }
 
@@ -39,7 +40,7 @@ export async function generate_stats(
         0
 
 
-    const constbonus = Math.floor((updatedChar.AS.constitution - 10) / 2);
+    const constbonus = Math.floor((updatedChar.con - 10) / 2);
     //need to do hp too if less than max hp for level and class
     //class shouldnt be empty since gen background will run first
     if (updatedChar.hp === 0 && updatedChar.level > 0) {
@@ -72,17 +73,18 @@ export async function generate_stats(
     if (ASbonuses > 0) {
         try {
             const response = await api.post('/api/generate/stats', {
-                stats: char.AS,
+                stats: {
+                    str: char.str,
+                    dex: char.dex,
+                    con: char.con,
+                    int: char.int,
+                    wis: char.wis,
+                    cha: char.cha,
+                },
                 ASbonuses: ASbonuses,
                 classes: char.classes,
-            },
-            {   
-                headers: {
-                    Authorization: `Bearer ${session?.access_token}`,
-                }
-            }
-            );
-            updatedChar.AS = response.data.AS;
+            });
+            Object.assign(updatedChar, response.data);
             // console.log("Character update after stats generation:", updatedChar);
             return updatedChar;
         } catch (error) {
@@ -101,7 +103,12 @@ export async function generate_background(
     
     try {
         const response = await api.post('/api/generate/background', {
-            AS: char.AS,
+            str: char.str,
+            dex: char.dex,
+            con: char.con,
+            int: char.int,
+            wis: char.wis,
+            cha: char.cha,
             background: char.background,
             locations: char.locations,
             name: char.name,
@@ -111,11 +118,6 @@ export async function generate_background(
             type: char.type,
             classes: char.classes,
             alignment: char.alignment,
-        }, 
-        {
-            headers: {
-                Authorization: `Bearer ${session?.access_token}`,
-            }
         });
         updatedChar.gender = response.data.gender;
         updatedChar.background = response.data.background;
@@ -140,7 +142,7 @@ export async function generate_appearance(
     const updatedChar = { ...char };
     try {
         const response = await api.post('/api/generate/appearance', {
-            physicalDescription: char.physicalDescription,
+            physical_description: char.physical_description,
             background: char.background,
             locations: char.locations,
             name: char.name,

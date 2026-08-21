@@ -1,9 +1,11 @@
 import useProfile from '../hooks/useProfile'
+import LoadingModal from '../components/loading_modal.tsx';
 
 export default function Home() {
-   const { username, loading } = useProfile();
+    const { username, loading } = useProfile();
 
     return (
+        <div>
         <section id="home">
             <h2>Welcome to DnD Character Creator!</h2>
             <h2>{username}</h2>
@@ -14,5 +16,7 @@ export default function Home() {
                 This site will allow you to generate and create dnd characters with dynamic backstories and stats based off desired attributes.
             </p>
         </section> 
+        <LoadingModal isOpen={loading} description="Loading profile..." />
+        </div>
     )
 }

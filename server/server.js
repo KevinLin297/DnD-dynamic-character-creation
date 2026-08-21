@@ -6,7 +6,12 @@ dotenv.config();
 
 const app = express();
 
-app.use(cors({accessControlAllowOrigin: "localhost:3001"}));
+const corsOptions = {
+    origin: 'http://localhost:5173',
+    optionsSuccessStatus: 200
+}
+
+app.use(cors(corsOptions));
 
 app.use(express.json());
 

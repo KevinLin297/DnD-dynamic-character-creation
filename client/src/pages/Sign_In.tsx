@@ -1,15 +1,22 @@
 import './Sign_In.css'
 import { useState } from 'react';
 import { supabase } from '../supabaseClient';
+import  LoadingModal  from '../components/loading_modal.tsx';
+import { useNavigate } from 'react-router-dom';
+
 export default function Sign_In () {
+  const navigate = useNavigate();
 	const [credentials, setCredentials] = useState({ username: '', email: '', password: '' , confirmPassword: '' });
   const [errors, setErrors] = useState("");
+  const [loading, setLoading] = useState(false);
 
 	async function handleSignUp() {
 		if (credentials.password !== credentials.confirmPassword) {
       setErrors("Passwords do not match");
 			return;
 		}
+
+    setLoading(true);
 
     const { data, error } = await supabase.auth.signUp({
 			email: credentials.email,
@@ -28,10 +35,11 @@ export default function Sign_In () {
       else {
         setErrors(error.message);
       }
+      setLoading(false);
       return;
     }
     localStorage.setItem('user', JSON.stringify(data.user));
-    window.location.href = '/home';
+		 navigate('/home');
 	}
 
 	function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -45,13 +53,14 @@ export default function Sign_In () {
         <h2> Sign In </h2>
         {errors && <p className="error_message">{errors}</p>}
         <input type="text" name="username" onChange={handleInputChange} placeholder=" Username" />
-        <input type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
-        <input type="password" name="password" onChange={handleInputChange} placeholder="Password" />
-        <input type="password" name="confirmPassword" onChange={handleInputChange} placeholder="Confirm Password" />
+        <input disabled={loading} type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
+        <input disabled={loading} type="password" name="password" onChange={handleInputChange} placeholder="Password" />
+        <input disabled={loading} type="password" name="confirmPassword" onChange={handleInputChange} placeholder="Confirm Password" />
         <p>Already have an account? <a href="/">Login</a></p>
         <div className='button_row'>
-            <button onClick={handleSignUp}>Sign Up</button>
+            <button disabled={loading} onClick={handleSignUp}>Sign Up</button>
         </div>
+        <LoadingModal isOpen={loading} description="Signing up..." />
     </div>
   );
 }

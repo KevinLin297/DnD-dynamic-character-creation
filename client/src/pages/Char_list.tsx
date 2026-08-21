@@ -1,21 +1,13 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../supabaseClient";
 import api from "../../api.ts";
 import type { characterInfo } from "../components/character_info.ts";
 import LoadingModal from "../components/loading_modal.tsx";
-import { emptyChar } from "../components/character_info.ts";
-const {
-    data: {session},
-} = await supabase.auth.getSession();   
-
+import { createEmptyChar } from "../components/character_info.ts";
+import { useNavigate } from "react-router-dom";
+import "./Char_list.css";
 async function getCharacters(): Promise<characterInfo[]> {
     try {
-        const response = await api.get('/api/getCharacters', 
-        {
-            headers: {
-                Authorization: `Bearer ${session?.access_token}`,
-            }
-        });
+        const response = await api.get('/api/getCharacters');
 
         const characters = await response.data.characters;
         console.log("Characters fetched from API:", characters);
@@ -27,37 +19,29 @@ async function getCharacters(): Promise<characterInfo[]> {
     }
 }
 
-async function handleEdit(character: characterInfo) {
+async function handleEdit(character: characterInfo, navigate: ReturnType<typeof useNavigate>) {
     try {
-        const response = await api.post('/api/getCharLocations', { char_id: character.id }, {
-            headers: {
-                Authorization: `Bearer ${session?.access_token}`,
-            }
-        });
+        const response = await api.post('/api/getCharLocations', { char_id: character.id });
 
         let charWithLocations = { ...character, locations: response.data.locations };
 
         localStorage.setItem('currChar', JSON.stringify(charWithLocations));
-        window.location.href = '/create';
+        navigate('/create');
     }
     catch (error) {
         console.error("Failed to fetch character locations:", error);
     }
 }
 
-async function handleRemove(character: characterInfo) {
+async function handleRemove(character: characterInfo, navigate: ReturnType<typeof useNavigate>) {
     // send char id and backend will do the rest
     try {
-        await api.post('/api/deleteCharacter', { char_id: character.id }, {
-            headers: {
-                Authorization: `Bearer ${session?.access_token}`,
-            }
-        });
+        await api.post('/api/deleteCharacter', { char_id: character.id });
         let create_screen_char = localStorage.getItem('currChar');
         if (create_screen_char && JSON.parse(create_screen_char).id === character.id) {
-            localStorage.setItem('currChar', JSON.stringify(emptyChar));
+            localStorage.setItem('currChar', JSON.stringify(createEmptyChar()));
         }
-        window.location.reload();
+        navigate(0);
     } catch (error) {
         console.error("Failed to delete character:", error);
     }
@@ -66,6 +50,7 @@ async function handleRemove(character: characterInfo) {
 export default function Char_list() {
     const [loading, setLoading] = useState(false);
     const [charlist, setCharlist] = useState<characterInfo[]>([]);
+    const navigate = useNavigate();
 
     useEffect(() => {
         setLoading(true);
@@ -95,52 +80,69 @@ export default function Char_list() {
             ) : (
             <div className="char_grid">
                 {charlist.map((character, index) => (
-                <div className="char_card" key={index}>
-                    <div className="char_image_box">
-                    {character.image_url ? (
-                        <img
-                        src={character.image_url}
-                        alt={character.name}
-                        className="char_image"
-                        />
-                    ) : (
-                        <div className="char_placeholder">No Image</div>
-                    )}
+                    <div className="char_card" key={index}>
+                        <div className="char_card_top">
+                            <div className="char_image_box">
+                            {character.image_url ? (
+                                <img
+                                src={character.image_url}
+                                alt={character.name}
+                                className="char_image"
+                                />
+                            ) : (
+                                <div className="char_placeholder">No Image</div>
+                            )}
+                            </div>
+
+                            <div className="char_info">
+                            <h3>{character.name || "Unnamed Character"}</h3>
+
+                            <p>
+                                <strong>Race:</strong>{" "}
+                                {character.races?.length ? character.races.join(", ") : "Unknown"}
+                            </p>
+
+                            <p>
+                                <strong>Class:</strong>{" "}
+                                {character.classes?.length
+                                ? character.classes.join(", ")
+                                : "Unknown"}
+                            </p>
+
+                            <p>
+                                <strong>Level:</strong> {character.level || 1}
+                            </p>
+
+                            <p>
+                                <strong>Alignment:</strong>{" "}
+                                {character.alignment || "Unknown"}
+                            </p>
+
+                            <div className="char_actions">
+                                <button
+                                className="edit_button"
+                                onClick={() => handleEdit(character, navigate)}
+                                >
+                                Edit
+                                </button>
+
+                                <button
+                                className="remove_button"
+                                onClick={() => handleRemove(character, navigate)}
+                                >
+                                Remove
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
-                    <div className="char_info">
-                    <h3>{character.name || "Unnamed Character"}</h3>
-                    {/* <h2> {character.id || "Unknown ID"}</h2> */}
-
-                    <p>
-                        <strong>Race:</strong>{" "}
-                        {character.races?.length ? character.races.join(", ") : "Unknown"}
-                    </p>
-
-                    <p>
-                        <strong>Class:</strong>{" "}
-                        {character.classes?.length
-                        ? character.classes.join(", ")
-                        : "Unknown"}
-                    </p>
-
-                    <p>
-                        <strong>Level:</strong> {character.level || 1}
-                    </p>
-
-                    <p>
-                        <strong>Alignment:</strong>{" "}
-                        {character.alignment || "Unknown"}
-                    </p>
-
-                    {character.background && (
-                        <p className="char_background">
-                        {character.background.slice(0, 120)}...
+                    <div className="char_background_section">
+                        <h4>Background</h4>
+                        <p>
+                        {character.background
+                            ? character.background
+                            : "No background provided."}
                         </p>
-                    )}
-
-                    <button className="edit_button" onClick={() => handleEdit(character)}>Edit</button>
-                    <button className="remove_button" onClick={() => handleRemove(character)}>Remove</button>
                     </div>
                 </div>
                 ))}

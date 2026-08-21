@@ -1,14 +1,14 @@
 import './Create.css';
-import React, { useState, useEffect} from 'react';
+import React, { useState } from 'react';
 import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
 import  {generate_background, generate_stats,generate_appearance} from '../hooks/generate.tsx';
 import api from '../../api.ts';
-import { supabase } from '../supabaseClient.ts';
 import type { characterInfo } from "../components/character_info.ts";
-import { emptyChar, classOptions } from '../components/character_info.ts';
+import { createEmptyChar, classOptions } from '../components/character_info.ts';
+import PopupModal from '../components/popup_modal.tsx';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -22,64 +22,40 @@ import { emptyChar, classOptions } from '../components/character_info.ts';
 // skills = ability mod +  prof bonus if proficient // for now just based off ability mod
 
 
-  const {
-    data: {session},
-  } = await supabase.auth.getSession();
-
 export default function Create() {  
-  
   // localStorage.removeItem('currChar');
-
+  const [saveloading, setSaveLoading] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [charInfo, setCharInfo] = useState<characterInfo>({
-    id: '0',
-    name: '',
-    gender: '',
-    type: 'Player',
-    physicalDescription: '',
-    background: '',
-    image_url: '',
-    AS: {
-      strength: 0,
-      dexterity: 0,
-      constitution: 0,
-      intelligence: 0,
-      wisdom: 0,
-      charisma: 0,
-    },
-    hp: 0,
-    level: 0,
-    alignment: '',
-    classes: [],
-    titles: [],
-    races: [],
-    locations: [],
-  } as characterInfo)
+  const [success, setSuccess] = useState(false);
+  const [popup, setpopup] = useState(false);
+  const [popupMessage, setpopupMessage] = useState('');
+  const [charInfo, setCharInfo] = useState<characterInfo>(() => {
+    const storedChar = localStorage.getItem('currChar');
+    if (storedChar) {
+      try {
+        const parsedChar = JSON.parse(storedChar);
+        if (parsedChar && typeof parsedChar === 'object') {
+          return parsedChar as characterInfo;
+        }
+      } catch (error) {
+        console.error("Error parsing stored character:", error);
+      }
+    }
+    return createEmptyChar();
+  });
 
   const [locationId, setLocationId] = useState('');
   const [locationName, setLocationName] = useState('');
   const [locationRelation, setLocationRelation] = useState('');
   const [locationBackground, setLocationBackground] = useState('');
 
-
-
-  const [errorMessage, setErrorMessage] = useState('');
   const [locationError, setLocationError] = useState(''); 
 
-  useEffect(() => {
-    const savedChar = localStorage.getItem("currChar");
-    if (!savedChar) {
-      setCharInfo(emptyChar);
-      } else {
-      const curr_char = JSON.parse(savedChar);
-
-      setCharInfo(curr_char);
-    }
-  }, []);
+  const[imageFile, setImageFile] = useState<File | null>(null);
 
   const changeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     let { name, value, type} = e.target;
-    if (name in charInfo.AS) {
+    if (['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(name)) {
       if (parseInt(value) > 20) {
         value = '20';
       }
@@ -88,10 +64,7 @@ export default function Create() {
       }
       setCharInfo((prev) => ({
         ...prev,
-        AS: {
-          ...prev.AS,
-          [name]: type === 'number' ? parseInt(value) : value,
-        },
+        [name]: type === 'number' ? parseInt(value) : value,
       }));
     } 
     else {
@@ -105,18 +78,15 @@ export default function Create() {
       }
       setCharInfo((prev) => ({ ...prev, [name]: value }));
     }
-    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
   }
   const selectChangeHandler = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.target;
     setCharInfo((prev) => ({ ...prev, [name]: value }));
     console.log ("Updated character info after select change:", { ...charInfo, [name]: value });
-    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
   }
   const  textareaChangeHandler = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setCharInfo((prev) => ({ ...prev, [name]: value }));
-    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, [name]: value }));
   }
   //might be removed
   function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -125,43 +95,39 @@ export default function Create() {
       addLocation();
     }
   }
-  async function fileChangeHandler(e: React.ChangeEvent<HTMLInputElement>) {
-    setLoading(true);
-    // save to db and get public url
-    const file = e.target.files?.[0];
 
+  function failPop( msg: string) {
+    setSuccess(false);
+    setpopup(true);
+    setpopupMessage(msg);
+  }
+
+  function successPop( msg: string) {
+    setSuccess(true);
+    setpopup(true);
+    setpopupMessage(msg);
+  }
+
+  // local storage will save 1 image, then save will upload to db
+  async function fileChangeHandler(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files ? e.target.files[0] : null;
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('image', file);
+    setImageFile(file);
 
-    try {
-      const response = await api.post('/api/generate/submitImage', formData, 
-        {
-          headers: {
-            Authorization: `Bearer ${session?.access_token}`,
-          }
-      });
-
-      const data = await response.data;
-
-      setCharInfo((prev) => ({ ...prev, image_url: data.imageUrl }));
-      localStorage.setItem('currChar', JSON.stringify({ ...charInfo, image_url: data.imageUrl }));
-    } catch (error) {
-      console.error('Error uploading image:', error);
-    }
-    setLoading(false);
+    const preview = URL.createObjectURL(file);
+    setCharInfo((prev) => ({ ...prev, image_url: preview }));
   }
 
   const addLocation = () => {
     console.log("Adding location:", { id: locationId, name: locationName, relation: locationRelation, background: locationBackground });
     if (locationName.trim() === '' || locationRelation.trim() === '' || locationBackground.trim() === '') {
       setLocationError('All location fields are required.');
+      setpopupMessage('All location fields are required.');
       return; // Don't add empty locations
     }
     setLocationError('');
     charInfo.locations.push({id: locationId || '0', name: locationName, relation: locationRelation, background: locationBackground });
-    localStorage.setItem('currChar', JSON.stringify(charInfo));
     console.log("Updated character info with new location:", charInfo);
     setLocationId('');
     setLocationName('');
@@ -174,7 +140,6 @@ export default function Create() {
     newLocations.splice(index, 1);
     const updatedCharInfo = { ...charInfo, locations: newLocations };
     setCharInfo(updatedCharInfo);
-    localStorage.setItem('currChar', JSON.stringify(updatedCharInfo));
   }
 
   function addToList(field: "classes" | "races" | "titles", value: string) {
@@ -185,10 +150,6 @@ export default function Create() {
       ...prev,
       [field]: [...prev[field], value],
     }));
-    localStorage.setItem('currChar', JSON.stringify({
-      ...charInfo,
-      [field]: [...charInfo[field], value],
-    }));
   }
 
   function removeFromList(field: "classes" | "races" | "titles", indexToRemove: number) {
@@ -196,17 +157,14 @@ export default function Create() {
       ...prev,
       [field]: prev[field].filter((_, index) => index !== indexToRemove),
     }));
-    localStorage.setItem('currChar', JSON.stringify({
-      ...charInfo,
-      [field]: charInfo[field].filter((_, index) => index !== indexToRemove),
-    }));
   }
 
   const reset = () => {
+    console.log("character info before reset:", charInfo);
     localStorage.removeItem('currChar');
-    setErrorMessage('');
     setLocationError('');
-    setCharInfo(emptyChar);
+    setpopupMessage('');
+    setCharInfo(createEmptyChar());
   }
 
   async function handlegenerate() {
@@ -214,14 +172,13 @@ export default function Create() {
 
     // generate characte based on filled out fields, any empty fields will be generated as befitting of the filled out fields, any invalidations will issue a warning and ask for confirmation prior to generation
     // validate if ability score and hp values are valid for character level
-    let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
+    let validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
-      setErrorMessage(validationResult);
+      failPop(`Character generation failed: ${validationResult}. Please fix the errors and try again.`);
       setLoading(false); 
       return;
     }
 
-    setErrorMessage('');
     console.log("Generating character with info:", charInfo);
     let updatedChar = { ...charInfo };
 
@@ -232,17 +189,23 @@ export default function Create() {
       }
       catch (error) {
         console.error('Error generating character:', error);
+        failPop('Failed to generate character. Please try again.');
+        setLoading(false);
+        return;
       }
       // console.log("local storage after generation:", localStorage.getItem('currChar'));
     }
 
     // create stats and classes
-    if(updatedChar.AS.strength === 0 || updatedChar.AS.dexterity === 0 || updatedChar.AS.constitution === 0 || updatedChar.AS.intelligence === 0 || updatedChar.AS.wisdom === 0 || updatedChar.AS.charisma === 0 || updatedChar.hp === 0) {
+    if(updatedChar.str === 0 || updatedChar.dex === 0 || updatedChar.con === 0 || updatedChar.int === 0 || updatedChar.wis === 0 || updatedChar.cha === 0 || updatedChar.hp === 0) {
       try {
         updatedChar = await generate_stats(updatedChar);
       }
       catch (error) {
         console.error('Error generating character:', error);
+        failPop('Failed to generate character. Please try again.');
+        setLoading(false);
+        return;
       }
     }
 
@@ -253,12 +216,14 @@ export default function Create() {
         updatedChar = await generate_appearance(updatedChar);
       } catch (error) {
         console.error('Error generating character:', error);
+        failPop('Failed to generate character appearance. Please try again.');
+        setLoading(false);
+        return;
       }
     }
 
     setCharInfo(updatedChar);
-    localStorage.setItem('currChar', JSON.stringify(updatedChar));
-    
+    successPop('Character generation complete!');
     console.log ("Character generation complete. Updated character info:", updatedChar);
     setLoading(false);
     return;
@@ -270,30 +235,39 @@ export default function Create() {
 
   async function save(){
     // save has to return the characters char id to update in the future
-    let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
+    let validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
-      setErrorMessage(validationResult);
+      failPop(`Failed to save character: ${validationResult}. Please fix the errors and try again.`);
       return;
     }
+
     console.log("Saving character");
+    setSaveLoading(true);
     // console.log("session info at time of save:", session);
+    
     try {
-      const response = await api.post('/api/uploadCharacter', charInfo,
-        {
-          headers: {
-            Authorization: `Bearer ${session?.access_token}`,
-          }
-        }
-      );
+      const updatedCharInfo = { ...charInfo };
+      if (imageFile) {
+        const formData = new FormData();
+        formData.append('image', imageFile as Blob);
+        const imageUrlFromResponse = await api.post('/api/generate/submitImage', formData);
+        updatedCharInfo.image_url = imageUrlFromResponse.data.imageUrl;
+        updatedCharInfo.image_path = imageUrlFromResponse.data.imagePath;
+      }
+
+      const response = await api.post('/api/uploadCharacter', updatedCharInfo);
       setCharInfo(prev => ({ ...prev, id: response.data.char_id, locations: response.data.locations }));
-      localStorage.setItem('currChar', JSON.stringify(charInfo));
-      setErrorMessage('');
+      localStorage.setItem('currChar', JSON.stringify({ ...updatedCharInfo, id: response.data.char_id }));
+      setSaveLoading(false);
       setLocationError('');
       console.log(response.data.message, response.data.char_id);
-    } catch (error) {
-      console.error('Error saving character to database:', error);
-      setErrorMessage('Failed to save character. Please try again.');
+      successPop('Character saved successfully!');
     }
+    catch (error) {
+      failPop('Failed to save character. Please try again.');
+      console.error('Error saving character to database:', error);
+    }
+    setSaveLoading(false);
     return;
   }
 
@@ -345,15 +319,15 @@ export default function Create() {
                 <label >Character Alignment:</label>
                 <select className='form_input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
-                  <option value="lawful_good">Lawful Good</option>
-                  <option value="neutral_good">Neutral Good</option>
-                  <option value="chaotic_good">Chaotic Good</option>
-                  <option value="lawful_neutral">Lawful Neutral</option>
-                  <option value="true_neutral">True Neutral</option>
-                  <option value="chaotic_neutral">Chaotic Neutral</option>
-                  <option value="lawful_evil">Lawful Evil</option>
-                  <option value="neutral_evil">Neutral Evil</option>
-                  <option value="chaotic_evil">Chaotic Evil</option>
+                  <option value="lawful good">Lawful Good</option>
+                  <option value="neutral good">Neutral Good</option>
+                  <option value="chaotic good">Chaotic Good</option>
+                  <option value="lawful neutral">Lawful Neutral</option>
+                  <option value="true neutral">True Neutral</option>
+                  <option value="chaotic neutral">Chaotic Neutral</option>
+                  <option value="lawful evil">Lawful Evil</option>
+                  <option value="neutral evil">Neutral Evil</option>
+                  <option value="Chaotic Evil">Chaotic Evil</option>
                 </select>
                 <label >Character Level:</label>
                 <input className='form_input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
@@ -361,18 +335,17 @@ export default function Create() {
                 <label >Character HP:</label>
                 <input className='form_input' type="number" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
                 <label >Character Strength:</label>
-                <input className='form_input' type="number" id="strength" name="strength" value={String(charInfo.AS.strength)} onChange={changeHandler}/>  
+                <input className='form_input' type="number" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>  
                 <label >Character Dexterity:</label>
-                <input className='form_input' type="number" id="dexterity" name="dexterity" value={String(charInfo.AS.dexterity)} onChange={changeHandler}/>
+                <input className='form_input' type="number" id="dex" name="dex" value={String(charInfo.dex)} onChange={changeHandler}/>
                 <label >Character Constitution:</label>
-                <input className='form_input' type="number" id="constitution" name="constitution" value={String(charInfo.AS.constitution)} onChange={changeHandler}/>
+                <input className='form_input' type="number" id="con" name="con" value={String(charInfo.con)} onChange={changeHandler}/>
                 <label >Character Intelligence:</label>
-                <input className='form_input' type="number" id="intelligence" name="intelligence" value={String(charInfo.AS.intelligence)} onChange={changeHandler}/>
+                <input className='form_input' type="number" id="int" name="int" value={String(charInfo.int)} onChange={changeHandler}/>
                 <label >Character Wisdom:</label>
-                <input className='form_input' type="number" id="wisdom" name="wisdom" value={String(charInfo.AS.wisdom)} onChange={changeHandler}/>
+                <input className='form_input' type="number" id="wis" name="wis" value={String(charInfo.wis)} onChange={changeHandler}/>
                 <label >Character Charisma:</label>
-                <input className='form_input' type="number" id="charisma" name="charisma" value={String(charInfo.AS.charisma)} onChange={changeHandler}/>
-                {errorMessage && <p className="error_message_grid">{errorMessage}</p>}
+                <input className='form_input' type="number" id="cha" name="cha" value={String(charInfo.cha)} onChange={changeHandler}/>
               </div>
 
                 <div className='create_appearance'>
@@ -388,14 +361,14 @@ export default function Create() {
                   
                   <textarea 
                     className='appearance_input'
-                    name="physicalDescription"
-                    value={charInfo.physicalDescription}
+                    name="physical_description"
+                    value={charInfo.physical_description}
                     onChange={(e) => textareaChangeHandler(e)}
                     placeholder="Describe your character's appearance, character limit 500"
                   />
                   <div style = {{display: 'flex', flexDirection: 'row', alignItems: 'center'}}>
                   <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
-                  <button type="button" onClick={() => setCharInfo((prev) => ({ ...prev, image_url: '' }))} className='button'>Remove Image</button>
+                  <button disabled={saveloading || loading} type="button" onClick={() => setCharInfo((prev) => ({ ...prev, image_url: '' }))} className='button'>Remove Image</button>
                   </div>
                 </div>
             </div>
@@ -476,7 +449,7 @@ export default function Create() {
                   </td>
 
                   <td>
-                    <button type="button" onClick={addLocation}>
+                    <button disabled={saveloading || loading} type="button" onClick={addLocation}>
                       Add
                     </button>
                   </td>
@@ -499,7 +472,7 @@ export default function Create() {
                     <td>{location.relation}</td>
                     <td>{location.background}</td>
                     <td>
-                      <button type="button" className="remove_button" onClick={() => removeLocation(index)}>
+                      <button disabled={saveloading || loading} type="button" className="remove_button" onClick={() => removeLocation(index)}>
                         <BiX className='xicon'/>  
                       </button>
                     </td>
@@ -521,15 +494,17 @@ export default function Create() {
           </section>
 
               <div style = {{display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: '20px', gap: '20px'}}>
-                <button type="submit" onClick={() => save()} className='button'>Save</button>
-                <button type="submit" onClick={() => handlegenerate()} className='button'>Generate</button>
-                <button type='reset' onClick={() => reset()} className='button'>Reset</button>
+                <button disabled={saveloading || loading} type="submit" onClick={() => save()} className='button'>{saveloading ? "Saving..." : "Save"}</button>
+                <button disabled={saveloading || loading} type="submit" onClick={() => handlegenerate()} className='button'>{loading ? "Generating..." : "Generate"}</button>
+                <button disabled={saveloading || loading} type='reset' onClick={() => reset()} className='button'>Reset</button>
               </div>
 
           </form>
         </div>
       </section>
       <LoadingModal isOpen={loading} description="Generating character..." />
+      <LoadingModal isOpen={saveloading} description="Saving character..." />
+      <PopupModal isOpen={popup} isSuccess={success} message={popupMessage} onClose={() => setpopup(false)} />
     </>
   )
 }
