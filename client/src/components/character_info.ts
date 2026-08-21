@@ -1,33 +1,99 @@
-export type characterInfo = {
-    id: string,
-    name: string,
-    gender: string,
-    type: string,
-    physical_description: string,
-    background: string,
-    image_url: string,
-    image_path: string,
-    str: number,
-    dex: number,
-    con: number,
-    int: number,
-    wis: number,
-    cha: number,
-    hp: number,
-    level: number,
-    alignment: string,
-    classes: string[],
-    titles: string[],
-    races: string[],
-    locations: {
-        id: string,
-        name: string,
-        relation: string,
-        background: string,
-    }[],
-}
+export type AbilityName =
+  | "str"
+  | "dex"
+  | "con"
+  | "int"
+  | "wis"
+  | "cha";
 
-export function createEmptyChar(): characterInfo {
+export type CharacterLocation = {
+  id: string;
+  clientId: string;
+  name: string;
+  relation: string;
+  background: string;
+};
+
+export type CharacterInfo = {
+  id: string;
+  name: string;
+  gender: string;
+  type: string;
+  physical_description: string;
+  background: string;
+  image_url: string;
+  image_path: string;
+  str: number;
+  dex: number;
+  con: number;
+  int: number;
+  wis: number;
+  cha: number;
+  hp: number;
+  level: number;
+  alignment: string;
+  classes: string[];
+  titles: string[];
+  races: string[];
+  locations: CharacterLocation[];
+};
+
+export type characterInfo = CharacterInfo;
+
+export type CharacterField =
+  | "name"
+  | "gender"
+  | "type"
+  | "physical_description"
+  | "background"
+  | "image_url"
+  | "image_path"
+  | "hp"
+  | "level"
+  | "alignment";
+
+export type CharacterAction =
+  | {
+      type: "SET_FIELD";
+      field: CharacterField;
+      value: string | number;
+    }
+  | {
+      type: "SET_ABILITY";
+      ability: AbilityName;
+      value: number;
+    }
+  | {
+      type: "ADD_LIST_ITEM";
+      field: "classes" | "races" | "titles";
+      value: string;
+    }
+  | {
+      type: "REMOVE_LIST_ITEM";
+      field: "classes" | "races" | "titles";
+      index: number;
+    }
+  | {
+      type: "ADD_LOCATION";
+      location: CharacterLocation;
+    }
+  | {
+      type: "UPDATE_LOCATION";
+      location: CharacterLocation;
+    }
+  | {
+      type: "REMOVE_LOCATION";
+      clientId: string;
+    }
+  | {
+      type: "REPLACE";
+      character: CharacterInfo;
+    }
+  | {
+      type: "RESET";
+    };
+
+export function createEmptyChar(): CharacterInfo {
   return {
     id: "0",
     name: "",

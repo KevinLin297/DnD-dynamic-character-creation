@@ -354,36 +354,101 @@ export async function upload_character(req, res) {
                 return res.status(500).json({ error: "Failed to update character" });
             }
 
-                if (data.length === 0) {
-                    console.error("No character found to update with the given id and user_id");
-                    return res.status(404).json({ error: "Character not found" });
+            if (data.length === 0) {
+                console.error("No character found to update with the given id and user_id");
+                return res.status(404).json({ error: "Character not found" });
+            }
+
+            const submittedLocationIds = locations
+                .map((location) => location.id)
+                .filter((id) => id && String(id) !== '0')
+                .map((id) => String(id));
+
+            if (submittedLocationIds.length > 0) {
+                const { error: deleteMissingError } = await supabase
+                    .from('locations')
+                    .delete()
+                    .eq('char_id', characterId)
+                    .not('id', 'in', `(${submittedLocationIds.join(',')})`);
+
+                if (deleteMissingError) {
+                    console.error("Supabase delete error for missing locations:", deleteMissingError);
+                    return res.status(500).json({ error: "Failed to remove stale character locations" });
                 }
+            } else {
+                const { error: deleteAllError } = await supabase
+                    .from('locations')
+                    .delete()
+                    .eq('char_id', characterId);
+
+                if (deleteAllError) {
+                    console.error("Supabase delete error for locations:", deleteAllError);
+                    return res.status(500).json({ error: "Failed to clear character locations" });
+                }
+            }
+
             for (const location of locations) {
-                if (location.id) {
-                    const { data: locationData, error: locationError } = await supabase 
+                if (location.id && String(location.id) !== '0') {
+                    const { error: locationError } = await supabase
                         .from('locations')
-                        .update({ name: location.name, relation: location.relation, background: location.background })
+                        .update({
+                            name: location.name,
+                            relation: location.relation,
+                            background: location.background,
+                        })
                         .eq('id', location.id)
-                        .eq('char_id', req.body.id);
+                        .eq('char_id', characterId);
+
                     if (locationError) {
                         console.error("Supabase update error for location:", locationError);
                         return res.status(500).json({ error: "Failed to update character location" });
                     }
-                } 
+                }
                 else {
-                    const { data: locationData, error: locationError } = await supabase
+                    const { error: locationError } = await supabase
                         .from('locations')
                         .insert([{
-                            char_id: req.body.id, name: location.name, relation: location.relation, background: location.background, 
+                            char_id: characterId,
+                            name: location.name,
+                            relation: location.relation,
+                            background: location.background,
                         }]);
+
                     if (locationError) {
                         console.error("Supabase insert error for location:", locationError);
                         return res.status(500).json({ error: "Failed to upload character location" });
                     }
                 }
             }
-            // console.log("Character updated successfully with id:", req.body.id);
-            return res.json({ message: "Character updated successfully", char_id: req.body.id, locations });
+
+            const { data: savedCharacter, error: savedCharacterError } = await supabase
+                .from('characters')
+                .select()
+                .eq('id', characterId)
+                .eq('user_id', user_id)
+                .single();
+
+            if (savedCharacterError) {
+                console.error("Supabase select error for updated character:", savedCharacterError);
+                return res.status(500).json({ error: "Failed to fetch updated character" });
+            }
+
+            const { data: savedLocations, error: savedLocationsError } = await supabase
+                .from('locations')
+                .select()
+                .eq('char_id', characterId);
+
+            if (savedLocationsError) {
+                console.error("Supabase select error for updated character locations:", savedLocationsError);
+                return res.status(500).json({ error: "Failed to fetch updated character locations" });
+            }
+
+            return res.json({
+                message: "Character updated successfully",
+                char_id: characterId,
+                locations: savedLocations,
+                character: { ...savedCharacter, locations: savedLocations },
+            });
         }
 
         const { characterRow: characterData, locations } = prepareCharacterInsert(req.body, user_id);
@@ -413,7 +478,23 @@ export async function upload_character(req, res) {
             }
             location.id = locationData.id; // assign the generated id back to the location object
         }
-        return res.status(201).json({ message: "Character uploaded successfully", char_id, locations});
+
+        const { data: savedLocations, error: savedLocationsError } = await supabase
+            .from('locations')
+            .select()
+            .eq('char_id', char_id);
+
+        if (savedLocationsError) {
+            console.error("Supabase select error for new character locations:", savedLocationsError);
+            return res.status(500).json({ error: "Failed to fetch character locations" });
+        }
+
+        return res.status(201).json({
+            message: "Character uploaded successfully",
+            char_id,
+            locations: savedLocations,
+            character: { ...data, locations: savedLocations },
+        });
     } catch (error) {
         console.error("Error in upload_character function:", error);
         res.status(500).json({ error: "An unexpected error occurred" });
@@ -446,12 +527,11 @@ export async function get_character_list(req, res) {
 }
 
 export async function get_char_locations(req, res) {
-    const character = await checkCharacterAccess(supabase, req.body.char_id, req.user.id);
+    const char_id = req.params.charId || req.body.char_id;
+    const character = await checkCharacterAccess(supabase, char_id, req.user.id);
     if (!character) {
         return res.status(403).json({ error: "User does not have access to this character" });
     }
-
-    const char_id = req.body.char_id;
 
     try {
         const {data: chars_user_id, error } = await supabase
@@ -484,12 +564,11 @@ export async function get_char_locations(req, res) {
 }
 
 export async function delete_character(req, res) {
-    const character = await checkCharacterAccess(supabase, req.body.char_id, req.user.id);
+    const char_id = req.params.charId || req.body.char_id;
+    const character = await checkCharacterAccess(supabase, char_id, req.user.id);
     if (!character) {
         return res.status(403).json({ error: "User does not have access to this character" });
     }
-
-    const char_id = req.body.char_id;
 
     try {
         const { data, error } = await supabase

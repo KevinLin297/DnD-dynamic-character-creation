@@ -26,12 +26,17 @@ const upload = multer({
 
 router.use(authMiddleware);
 
-router.post('/uploadCharacter', upload_character);
-router.get('/getCharacters', get_character_list);
-router.post('/getCharLocations', get_char_locations);
-router.post('/deleteCharacter', delete_character);
-router.post('/generate/background', generate_background);
-router.post('/generate/stats', generate_stats);
-router.post('/generate/appearance', generate_appearance);
-router.post('/generate/submitImage', upload.single('image'), submit_image);
+router.get('/characters', get_character_list);
+router.post('/characters', upload_character);
+router.put('/characters/:charId', (req, _res, next) => {
+    req.body.id = req.params.charId;
+    next();
+}, upload_character);
+router.delete('/characters/:charId', delete_character);
+router.get('/characters/:charId/locations', get_char_locations);
+
+router.post('/characters/generation/background', generate_background);
+router.post('/characters/generation/stats', generate_stats);
+router.post('/characters/generation/appearance', generate_appearance);
+router.post('/characters/images', upload.single('image'), submit_image);
 export default router;

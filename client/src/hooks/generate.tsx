@@ -72,7 +72,7 @@ export async function generate_stats(
 
     if (ASbonuses > 0) {
         try {
-            const response = await api.post('/api/generate/stats', {
+            const response = await api.post('/api/characters/generation/stats', {
                 stats: {
                     str: char.str,
                     dex: char.dex,
@@ -102,7 +102,7 @@ export async function generate_background(
     const updatedChar = { ...char };
     
     try {
-        const response = await api.post('/api/generate/background', {
+        const response = await api.post('/api/characters/generation/background', {
             str: char.str,
             dex: char.dex,
             con: char.con,
@@ -141,7 +141,7 @@ export async function generate_appearance(
 ) {
     const updatedChar = { ...char };
     try {
-        const response = await api.post('/api/generate/appearance', {
+        const response = await api.post('/api/characters/generation/appearance', {
             physical_description: char.physical_description,
             background: char.background,
             locations: char.locations,

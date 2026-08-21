@@ -1,14 +1,19 @@
 import './Create.css';
-import React, { useState } from 'react';
+import React, { useEffect, useReducer, useState } from 'react';
 import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
 import  {generate_background, generate_stats,generate_appearance} from '../hooks/generate.tsx';
-import api from '../../api.ts';
-import type { characterInfo } from "../components/character_info.ts";
-import { createEmptyChar, classOptions } from '../components/character_info.ts';
+import type { AbilityName, CharacterField, CharacterInfo } from '../components/character_info.ts';
+import { classOptions } from '../components/character_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
+import { useSaveCharacterMutation } from '../hooks/useCharacters.ts';
+import {
+  characterReducer,
+  normalizeCharacter,
+  sanitizeCharacterForStorage,
+} from '../reducers/characterReducer.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -23,35 +28,67 @@ import PopupModal from '../components/popup_modal.tsx';
 
 
 export default function Create() {  
-  // localStorage.removeItem('currChar');
-  const [saveloading, setSaveLoading] = useState(false);
+  const editableCharacterFields: CharacterField[] = [
+    'name',
+    'gender',
+    'type',
+    'physical_description',
+    'background',
+    'image_url',
+    'image_path',
+    'hp',
+    'level',
+    'alignment',
+  ];
+
+  const isCharacterField = (value: string): value is CharacterField => {
+    return editableCharacterFields.includes(value as CharacterField);
+  };
+
+  const saveCharacterMutation = useSaveCharacterMutation();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [popup, setpopup] = useState(false);
   const [popupMessage, setpopupMessage] = useState('');
-  const [charInfo, setCharInfo] = useState<characterInfo>(() => {
+  const [charInfo, dispatch] = useReducer(characterReducer, undefined, (): CharacterInfo => {
     const storedChar = localStorage.getItem('currChar');
     if (storedChar) {
       try {
-        const parsedChar = JSON.parse(storedChar);
+        const parsedChar = JSON.parse(storedChar) as CharacterInfo;
         if (parsedChar && typeof parsedChar === 'object') {
-          return parsedChar as characterInfo;
+          return normalizeCharacter(parsedChar);
         }
       } catch (error) {
-        console.error("Error parsing stored character:", error);
+        console.error('Error parsing stored character:', error);
       }
     }
-    return createEmptyChar();
+    return normalizeCharacter(undefined);
   });
+
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   const [locationId, setLocationId] = useState('');
   const [locationName, setLocationName] = useState('');
   const [locationRelation, setLocationRelation] = useState('');
   const [locationBackground, setLocationBackground] = useState('');
+  const [editingLocationClientId, setEditingLocationClientId] = useState('');
 
   const [locationError, setLocationError] = useState(''); 
 
   const[imageFile, setImageFile] = useState<File | null>(null);
+  const saveloading = saveCharacterMutation.isPending;
+
+  useEffect(() => {
+    localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(charInfo)));
+  }, [charInfo]);
+
+  useEffect(() => {
+    return () => {
+      if (previewImageUrl) {
+        URL.revokeObjectURL(previewImageUrl);
+      }
+    };
+  }, [previewImageUrl]);
 
   const changeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     let { name, value, type} = e.target;
@@ -62,10 +99,11 @@ export default function Create() {
       else if (value === '') {
         value = '0';
       }
-      setCharInfo((prev) => ({
-        ...prev,
-        [name]: type === 'number' ? parseInt(value) : value,
-      }));
+      dispatch({
+        type: 'SET_ABILITY',
+        ability: name as AbilityName,
+        value: type === 'number' ? parseInt(value) : Number(value),
+      });
     } 
     else {
       if (name === 'level'|| name === 'hp') {
@@ -75,18 +113,37 @@ export default function Create() {
         else if (value === '') {
           value = '0';
         }
+        if (isCharacterField(name)) {
+          dispatch({
+            type: 'SET_FIELD',
+            field: name,
+            value: parseInt(value),
+          });
+        }
+        return;
       }
-      setCharInfo((prev) => ({ ...prev, [name]: value }));
+      if (isCharacterField(name)) {
+        dispatch({
+          type: 'SET_FIELD',
+          field: name,
+          value,
+        });
+      }
     }
   }
+
   const selectChangeHandler = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setCharInfo((prev) => ({ ...prev, [name]: value }));
-    console.log ("Updated character info after select change:", { ...charInfo, [name]: value });
+    if (isCharacterField(name)) {
+      dispatch({ type: 'SET_FIELD', field: name, value });
+    }
   }
+
   const  textareaChangeHandler = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setCharInfo((prev) => ({ ...prev, [name]: value }));
+    if (isCharacterField(name)) {
+      dispatch({ type: 'SET_FIELD', field: name, value });
+    }
   }
   //might be removed
   function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -113,58 +170,88 @@ export default function Create() {
     const file = e.target.files ? e.target.files[0] : null;
     if (!file) return;
 
-    setImageFile(file);
+    if (previewImageUrl) {
+      URL.revokeObjectURL(previewImageUrl);
+    }
 
-    const preview = URL.createObjectURL(file);
-    setCharInfo((prev) => ({ ...prev, image_url: preview }));
+    setImageFile(file);
+    setPreviewImageUrl(URL.createObjectURL(file));
+  }
+
+  function createClientId() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 
   const addLocation = () => {
-    console.log("Adding location:", { id: locationId, name: locationName, relation: locationRelation, background: locationBackground });
     if (locationName.trim() === '' || locationRelation.trim() === '' || locationBackground.trim() === '') {
       setLocationError('All location fields are required.');
       setpopupMessage('All location fields are required.');
-      return; // Don't add empty locations
+      return;
     }
+
     setLocationError('');
-    charInfo.locations.push({id: locationId || '0', name: locationName, relation: locationRelation, background: locationBackground });
-    console.log("Updated character info with new location:", charInfo);
+    if (editingLocationClientId) {
+      dispatch({
+        type: 'UPDATE_LOCATION',
+        location: {
+          id: locationId,
+          clientId: editingLocationClientId,
+          name: locationName,
+          relation: locationRelation,
+          background: locationBackground,
+        },
+      });
+      setEditingLocationClientId('');
+    } else {
+      dispatch({
+        type: 'ADD_LOCATION',
+        location: {
+          id: locationId,
+          clientId: createClientId(),
+          name: locationName,
+          relation: locationRelation,
+          background: locationBackground,
+        },
+      });
+    }
+
     setLocationId('');
     setLocationName('');
     setLocationRelation('');
     setLocationBackground('');
   };
 
-  const removeLocation = (index: number) => {
-    const newLocations = [...charInfo.locations];
-    newLocations.splice(index, 1);
-    const updatedCharInfo = { ...charInfo, locations: newLocations };
-    setCharInfo(updatedCharInfo);
+  const removeLocation = (clientId: string) => {
+    dispatch({ type: 'REMOVE_LOCATION', clientId });
   }
 
   function addToList(field: "classes" | "races" | "titles", value: string) {
-    if (charInfo[field].includes(value)) {
-      return;
-    }
-    setCharInfo((prev) => ({
-      ...prev,
-      [field]: [...prev[field], value],
-    }));
+    dispatch({ type: 'ADD_LIST_ITEM', field, value });
   }
 
   function removeFromList(field: "classes" | "races" | "titles", indexToRemove: number) {
-    setCharInfo((prev) => ({
-      ...prev,
-      [field]: prev[field].filter((_, index) => index !== indexToRemove),
-    }));
+    dispatch({ type: 'REMOVE_LIST_ITEM', field, index: indexToRemove });
   }
 
   const reset = () => {
-    console.log("character info before reset:", charInfo);
     localStorage.removeItem('currChar');
     setLocationError('');
     setpopupMessage('');
-    setCharInfo(createEmptyChar());
+    setEditingLocationClientId('');
+    setLocationId('');
+    setLocationName('');
+    setLocationRelation('');
+    setLocationBackground('');
+    setImageFile(null);
+    if (previewImageUrl) {
+      URL.revokeObjectURL(previewImageUrl);
+      setPreviewImageUrl(null);
+    }
+    dispatch({ type: 'RESET' });
   }
 
   async function handlegenerate() {
@@ -179,8 +266,7 @@ export default function Create() {
       return;
     }
 
-    console.log("Generating character with info:", charInfo);
-    let updatedChar = { ...charInfo };
+    let updatedChar = normalizeCharacter({ ...charInfo });
 
     //generate background
     if (updatedChar.name === '' || updatedChar.locations.length === 0 || updatedChar.background === ''|| updatedChar.titles.length === 0 || updatedChar.races.length === 0 || updatedChar.gender === ''|| updatedChar.alignment === ''  || updatedChar.classes.length === 0) {
@@ -222,15 +308,15 @@ export default function Create() {
       }
     }
 
-    setCharInfo(updatedChar);
+    dispatch({ type: 'REPLACE', character: normalizeCharacter(updatedChar) });
     successPop('Character generation complete!');
-    console.log ("Character generation complete. Updated character info:", updatedChar);
     setLoading(false);
     return;
   }
+
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    localStorage.setItem('currChar', JSON.stringify(charInfo));
+    localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(charInfo)));
   }
 
   async function save(){
@@ -241,33 +327,28 @@ export default function Create() {
       return;
     }
 
-    console.log("Saving character");
-    setSaveLoading(true);
-    // console.log("session info at time of save:", session);
-    
     try {
-      const updatedCharInfo = { ...charInfo };
-      if (imageFile) {
-        const formData = new FormData();
-        formData.append('image', imageFile as Blob);
-        const imageUrlFromResponse = await api.post('/api/generate/submitImage', formData);
-        updatedCharInfo.image_url = imageUrlFromResponse.data.imageUrl;
-        updatedCharInfo.image_path = imageUrlFromResponse.data.imagePath;
+      const savedCharacter = await saveCharacterMutation.mutateAsync({
+        character: normalizeCharacter({ ...charInfo }),
+        imageFile,
+      });
+
+      dispatch({ type: 'REPLACE', character: savedCharacter });
+      setImageFile(null);
+      if (previewImageUrl) {
+        URL.revokeObjectURL(previewImageUrl);
+        setPreviewImageUrl(null);
       }
 
-      const response = await api.post('/api/uploadCharacter', updatedCharInfo);
-      setCharInfo(prev => ({ ...prev, id: response.data.char_id, locations: response.data.locations }));
-      localStorage.setItem('currChar', JSON.stringify({ ...updatedCharInfo, id: response.data.char_id }));
-      setSaveLoading(false);
+      localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(savedCharacter)));
+
       setLocationError('');
-      console.log(response.data.message, response.data.char_id);
       successPop('Character saved successfully!');
     }
     catch (error) {
       failPop('Failed to save character. Please try again.');
       console.error('Error saving character to database:', error);
     }
-    setSaveLoading(false);
     return;
   }
 
@@ -351,8 +432,8 @@ export default function Create() {
                 <div className='create_appearance'>
                   <h3>Appearance</h3>
                   <div className="appearance_display">
-                    {charInfo.image_url !== '' ? (
-                      <img src={charInfo.image_url} alt="Character" className="character_image" />
+                    {(previewImageUrl || charInfo.image_url) !== '' ? (
+                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="character_image" />
                     ) : (
                       <div className="placeholder_image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
                     )
@@ -368,7 +449,22 @@ export default function Create() {
                   />
                   <div style = {{display: 'flex', flexDirection: 'row', alignItems: 'center'}}>
                   <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
-                  <button disabled={saveloading || loading} type="button" onClick={() => setCharInfo((prev) => ({ ...prev, image_url: '' }))} className='button'>Remove Image</button>
+                  <button
+                    disabled={saveloading || loading}
+                    type="button"
+                    onClick={() => {
+                      setImageFile(null);
+                      if (previewImageUrl) {
+                        URL.revokeObjectURL(previewImageUrl);
+                        setPreviewImageUrl(null);
+                      }
+                      dispatch({ type: 'SET_FIELD', field: 'image_url', value: '' });
+                      dispatch({ type: 'SET_FIELD', field: 'image_path', value: '' });
+                    }}
+                    className='button'
+                  >
+                    Remove Image
+                  </button>
                   </div>
                 </div>
             </div>
@@ -466,13 +562,13 @@ export default function Create() {
                   <th>Edit</th>
                 </tr>
 
-                {charInfo.locations.map((location, index) => (
-                  <tr key={index}>
+                {charInfo.locations.map((location) => (
+                  <tr key={location.clientId}>
                     <td>{location.name}</td>
                     <td>{location.relation}</td>
                     <td>{location.background}</td>
                     <td>
-                      <button disabled={saveloading || loading} type="button" className="remove_button" onClick={() => removeLocation(index)}>
+                      <button disabled={saveloading || loading} type="button" className="remove_button" onClick={() => removeLocation(location.clientId)}>
                         <BiX className='xicon'/>  
                       </button>
                     </td>
@@ -481,8 +577,8 @@ export default function Create() {
                         setLocationName(location.name);
                         setLocationRelation(location.relation);
                         setLocationBackground(location.background);
-                        setLocationId(String(location.id));
-                        removeLocation(index);
+                        setLocationId(String(location.id || ''));
+                        setEditingLocationClientId(location.clientId);
                       }}>
                         Edit
                       </button>
@@ -494,8 +590,8 @@ export default function Create() {
           </section>
 
               <div style = {{display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: '20px', gap: '20px'}}>
-                <button disabled={saveloading || loading} type="submit" onClick={() => save()} className='button'>{saveloading ? "Saving..." : "Save"}</button>
-                <button disabled={saveloading || loading} type="submit" onClick={() => handlegenerate()} className='button'>{loading ? "Generating..." : "Generate"}</button>
+                <button disabled={saveloading || loading} type="button" onClick={() => save()} className='button'>{saveloading ? "Saving..." : "Save"}</button>
+                <button disabled={saveloading || loading} type="button" onClick={() => handlegenerate()} className='button'>{loading ? "Generating..." : "Generate"}</button>
                 <button disabled={saveloading || loading} type='reset' onClick={() => reset()} className='button'>Reset</button>
               </div>
 
