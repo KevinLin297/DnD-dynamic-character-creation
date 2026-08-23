@@ -52,6 +52,9 @@ The repository is organized as a monorepo with:
 - Route-level and field-level API validation (schema-based)
 - Better API versioning and OpenAPI documentation
 - Dedicated character detail view route/page
+- Selective generation
+- Rate-limiting for Image generation
+- Dono-button
 - Richer AI generation controls (tone, campaign style, constraints)
 - Image regeneration and old image cleanup lifecycle
 - Optimistic updates and toast notifications for key mutations
