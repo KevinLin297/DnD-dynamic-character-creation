@@ -336,10 +336,11 @@ export async function upload_character(req, res) {
             const locations = characterData.locations || [];
             delete characterData.id;
             delete characterData.locations;
+            delete characterData.user_id;
 
             if (!character && req.body.id != 0) {
                 console.error("User does not have access to this character");
-                return res.status(403).json({ error: "User does not have access to this character" });
+                return res.status(404).json({ error: "User does not have access to this character" });
             }
 
             const { data, error } = await supabase
@@ -530,28 +531,16 @@ export async function get_char_locations(req, res) {
     const char_id = req.params.charId || req.body.char_id;
     const character = await checkCharacterAccess(supabase, char_id, req.user.id);
     if (!character) {
-        return res.status(403).json({ error: "User does not have access to this character" });
+        return res.status(404).json({ error: "User does not have access to this character" });
     }
 
     try {
-        const {data: chars_user_id, error } = await supabase
-            .from('characters')
-            .select('user_id')
-            .eq('id',char_id);
-        if (error) {
-            console.error("Supabase select error for user ID:", error);
-            return res.status(500).json({ error: "Failed to fetch character locations" });
-        }
-
-        if(req.user.id != chars_user_id[0].user_id){
-            console.error("Supabase select error for user ID:", error);
-            return res.status(401).json({ error: "Failed to Authorize" });
-        }
 
         const { data: location_data, location_error } = await supabase
             .from('locations')
             .select()
-            .eq('char_id', char_id);
+            .eq('char_id', char_id)
+            .eq('user_id', req.user.id);
         if (location_error) {
             console.error("Supabase select error for locations:", location_error);
             return res.status(500).json({ error: "Failed to fetch character locations" });
@@ -567,22 +556,25 @@ export async function delete_character(req, res) {
     const char_id = req.params.charId || req.body.char_id;
     const character = await checkCharacterAccess(supabase, char_id, req.user.id);
     if (!character) {
-        return res.status(403).json({ error: "User does not have access to this character" });
+        return res.status(404).json({ error: "User does not have access to this character" });
     }
 
     try {
         const { data, error } = await supabase
             .from('characters')
             .delete()
-            .eq('id', char_id);
+            .eq('id', char_id)
+            .eq('user_id', req.user.id);
         if (error) {
             console.error("Supabase delete error:", error);
             return res.status(500).json({ error: "Failed to delete character" });
         }
+
         const { data: locationData, error: locationError } = await supabase
             .from('locations')
             .delete()
-            .eq('char_id', char_id);
+            .eq('char_id', char_id)
+            .eq('user_id', req.user.id);
         if (locationError) {
             console.error("Supabase delete error for locations:", locationError);
             return res.status(500).json({ error: "Failed to delete character locations" });
