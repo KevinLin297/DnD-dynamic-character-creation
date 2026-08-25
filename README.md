@@ -54,6 +54,7 @@ The repository is organized as a monorepo with:
 - Dedicated character detail view route/page
 - Selective generation
 - Rate-limiting for Image generation
+- possible campaign with dialogue 
 - Dono-button
 - Richer AI generation controls (tone, campaign style, constraints)
 - Image regeneration and old image cleanup lifecycle
