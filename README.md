@@ -2,7 +2,7 @@
 
 ## Description
 DnD Dynamic Character Creation is a full-stack web app for creating, generating, saving, editing, and managing Dungeons & Dragons characters.
-
+The project will eventually incorporate a browser game style campaign with procedural events and characters.
 The project combines manual character customization with AI-assisted generation for background and stat allocation, supports image upload for character portraits, and stores persistent data in Supabase.
 
 The repository is organized as a monorepo with:
