@@ -71,11 +71,7 @@ export async function generate_background(req, res) {
         - Allow multiple classes if level is above 1 and they meet the AS requirements for the classes.
         - Classes: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock, Wizard
         - Genders: male, female, non-binary
-<<<<<<< HEAD
-        - Alignments: lawful Good, neutral Good, chaotic Good, lawful Neutral, true Neutral, chaotic Neutral, lawful Evil, neutral Evil, chaotic Evil
-=======
         - Alignments: lawful good, neutral good, chaotic good, lawful neutral, true neutral, chaotic neutral, lawful evil, neutral evil, chaotic evil
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
         Use this exact JSON shape:
         
         {
@@ -459,32 +455,7 @@ export async function upload_character(req, res) {
 
         const { data, error } = await supabase
             .from('characters')
-<<<<<<< HEAD
-            .insert([{ 
-                user_id, 
-                name: characterData.name, 
-                gender: characterData.gender,
-                level: characterData.level,
-                type: characterData.type,
-                physical_description: characterData.physicalDescription,
-                background: characterData.background,
-                image_url: characterData.image_url,
-                image_path: characterData.image_path,
-                alignment: characterData.alignment,
-                hp: characterData.hp,
-                classes: characterData.classes,
-                titles: characterData.titles,
-                races: characterData.races,
-                str: characterData.AS.strength,
-                dex: characterData.AS.dexterity,
-                con: characterData.AS.constitution,
-                int: characterData.AS.intelligence,
-                wis: characterData.AS.wisdom,
-                cha: characterData.AS.charisma
-            }])
-=======
             .insert(characterData)
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
             .select()
             .single();
         if (error) {
