@@ -14,7 +14,16 @@ const {
 export async function generate_stats(
     char: characterInfo
 ) {
-    const updatedChar = { ...char };
+    const updatedChar = { 
+        ...char,
+        AS: {
+            ...char.AS,
+        },
+        classes: [...char.classes],
+        titles: [...char.titles],
+        races: [...char.races],
+        locations: [...char.locations],
+    };
     //front end will roll stats, backend will determine extra AS points
     for (const stat in updatedChar.AS) {
         if (updatedChar.AS[stat as keyof typeof updatedChar.AS] <= 3) {

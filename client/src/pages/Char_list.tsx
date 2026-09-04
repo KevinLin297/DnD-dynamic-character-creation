@@ -3,7 +3,8 @@ import { supabase } from "../supabaseClient";
 import api from "../../api.ts";
 import type { characterInfo } from "../components/character_info.ts";
 import LoadingModal from "../components/loading_modal.tsx";
-import { emptyChar } from "../components/character_info.ts";
+import { createEmptyChar } from "../components/character_info.ts";
+import "./Char_list.css";
 const {
     data: {session},
 } = await supabase.auth.getSession();   
@@ -55,7 +56,7 @@ async function handleRemove(character: characterInfo) {
         });
         let create_screen_char = localStorage.getItem('currChar');
         if (create_screen_char && JSON.parse(create_screen_char).id === character.id) {
-            localStorage.setItem('currChar', JSON.stringify(emptyChar));
+            localStorage.setItem('currChar', JSON.stringify(createEmptyChar()));
         }
         window.location.reload();
     } catch (error) {
@@ -95,52 +96,69 @@ export default function Char_list() {
             ) : (
             <div className="char_grid">
                 {charlist.map((character, index) => (
-                <div className="char_card" key={index}>
-                    <div className="char_image_box">
-                    {character.image_url ? (
-                        <img
-                        src={character.image_url}
-                        alt={character.name}
-                        className="char_image"
-                        />
-                    ) : (
-                        <div className="char_placeholder">No Image</div>
-                    )}
+                    <div className="char_card" key={index}>
+                        <div className="char_card_top">
+                            <div className="char_image_box">
+                            {character.image_url ? (
+                                <img
+                                src={character.image_url}
+                                alt={character.name}
+                                className="char_image"
+                                />
+                            ) : (
+                                <div className="char_placeholder">No Image</div>
+                            )}
+                            </div>
+
+                            <div className="char_info">
+                            <h3>{character.name || "Unnamed Character"}</h3>
+
+                            <p>
+                                <strong>Race:</strong>{" "}
+                                {character.races?.length ? character.races.join(", ") : "Unknown"}
+                            </p>
+
+                            <p>
+                                <strong>Class:</strong>{" "}
+                                {character.classes?.length
+                                ? character.classes.join(", ")
+                                : "Unknown"}
+                            </p>
+
+                            <p>
+                                <strong>Level:</strong> {character.level || 1}
+                            </p>
+
+                            <p>
+                                <strong>Alignment:</strong>{" "}
+                                {character.alignment || "Unknown"}
+                            </p>
+
+                            <div className="char_actions">
+                                <button
+                                className="edit_button"
+                                onClick={() => handleEdit(character)}
+                                >
+                                Edit
+                                </button>
+
+                                <button
+                                className="remove_button"
+                                onClick={() => handleRemove(character)}
+                                >
+                                Remove
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
-                    <div className="char_info">
-                    <h3>{character.name || "Unnamed Character"}</h3>
-                    {/* <h2> {character.id || "Unknown ID"}</h2> */}
-
-                    <p>
-                        <strong>Race:</strong>{" "}
-                        {character.races?.length ? character.races.join(", ") : "Unknown"}
-                    </p>
-
-                    <p>
-                        <strong>Class:</strong>{" "}
-                        {character.classes?.length
-                        ? character.classes.join(", ")
-                        : "Unknown"}
-                    </p>
-
-                    <p>
-                        <strong>Level:</strong> {character.level || 1}
-                    </p>
-
-                    <p>
-                        <strong>Alignment:</strong>{" "}
-                        {character.alignment || "Unknown"}
-                    </p>
-
-                    {character.background && (
-                        <p className="char_background">
-                        {character.background.slice(0, 120)}...
+                    <div className="char_background_section">
+                        <h4>Background</h4>
+                        <p>
+                        {character.background
+                            ? character.background
+                            : "No background provided."}
                         </p>
-                    )}
-
-                    <button className="edit_button" onClick={() => handleEdit(character)}>Edit</button>
-                    <button className="remove_button" onClick={() => handleRemove(character)}>Remove</button>
                     </div>
                 </div>
                 ))}

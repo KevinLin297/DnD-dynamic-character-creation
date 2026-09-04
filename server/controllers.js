@@ -60,7 +60,7 @@ export async function generate_background(req, res) {
         - Allow multiple classes if level is above 1 and they meet the AS requirements for the classes.
         - Classes: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock, Wizard
         - Genders: male, female, non-binary
-        - Alignments: lawful_good, neutral_good, chaotic_good, lawful_neutral, true_neutral, chaotic_neutral, lawful_evil, neutral_evil, chaotic_evil
+        - Alignments: lawful Good, neutral Good, chaotic Good, lawful Neutral, true Neutral, chaotic Neutral, lawful Evil, neutral Evil, chaotic Evil
         Use this exact JSON shape:
         
         {
@@ -283,6 +283,7 @@ export async function generate_appearance(req, res) {
     }
 }
 
+// needs to remove old image
 export async function submit_image(req, res) {
     const user_id = req.user.id;
     try {
@@ -396,8 +397,8 @@ export async function upload_character(req, res) {
                 type: characterData.type,
                 physical_description: characterData.physicalDescription,
                 background: characterData.background,
-                image_url: characterData.imageUrl,
-                image_path: characterData.imagePath,
+                image_url: characterData.image_url,
+                image_path: characterData.image_path,
                 alignment: characterData.alignment,
                 hp: characterData.hp,
                 classes: characterData.classes,

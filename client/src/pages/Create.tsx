@@ -8,7 +8,7 @@ import  {generate_background, generate_stats,generate_appearance} from '../hooks
 import api from '../../api.ts';
 import { supabase } from '../supabaseClient.ts';
 import type { characterInfo } from "../components/character_info.ts";
-import { emptyChar, classOptions } from '../components/character_info.ts';
+import { createEmptyChar, classOptions } from '../components/character_info.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -29,7 +29,7 @@ import { emptyChar, classOptions } from '../components/character_info.ts';
 export default function Create() {  
   
   // localStorage.removeItem('currChar');
-
+  const [saveloading, setSaveLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [charInfo, setCharInfo] = useState<characterInfo>({
     id: '0',
@@ -61,15 +61,16 @@ export default function Create() {
   const [locationRelation, setLocationRelation] = useState('');
   const [locationBackground, setLocationBackground] = useState('');
 
-
-
   const [errorMessage, setErrorMessage] = useState('');
   const [locationError, setLocationError] = useState(''); 
+
+  const[imageFile, setImageFile] = useState<File | null>(null);
+  const[imageUrl, setImageUrl] = useState('');
 
   useEffect(() => {
     const savedChar = localStorage.getItem("currChar");
     if (!savedChar) {
-      setCharInfo(emptyChar);
+      setCharInfo(createEmptyChar());
       } else {
       const curr_char = JSON.parse(savedChar);
 
@@ -125,32 +126,19 @@ export default function Create() {
       addLocation();
     }
   }
+  
+  // local storage will save 1 image, then save will upload to db
   async function fileChangeHandler(e: React.ChangeEvent<HTMLInputElement>) {
-    setLoading(true);
-    // save to db and get public url
-    const file = e.target.files?.[0];
-
+    const file = e.target.files ? e.target.files[0] : null;
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('image', file);
+    setImageFile(file);
 
-    try {
-      const response = await api.post('/api/generate/submitImage', formData, 
-        {
-          headers: {
-            Authorization: `Bearer ${session?.access_token}`,
-          }
-      });
+    const preview = URL.createObjectURL(file);
+    setImageUrl(preview);
 
-      const data = await response.data;
-
-      setCharInfo((prev) => ({ ...prev, image_url: data.imageUrl }));
-      localStorage.setItem('currChar', JSON.stringify({ ...charInfo, image_url: data.imageUrl }));
-    } catch (error) {
-      console.error('Error uploading image:', error);
-    }
-    setLoading(false);
+    setCharInfo((prev) => ({ ...prev, image_url: preview }));
+    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, image_url: preview }));
   }
 
   const addLocation = () => {
@@ -203,10 +191,11 @@ export default function Create() {
   }
 
   const reset = () => {
+    console.log("character info before reset:", charInfo);
     localStorage.removeItem('currChar');
     setErrorMessage('');
     setLocationError('');
-    setCharInfo(emptyChar);
+    setCharInfo(createEmptyChar());
   }
 
   async function handlegenerate() {
@@ -270,6 +259,7 @@ export default function Create() {
 
   async function save(){
     // save has to return the characters char id to update in the future
+    setSaveLoading(true);
     let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
       setErrorMessage(validationResult);
@@ -278,7 +268,21 @@ export default function Create() {
     console.log("Saving character");
     // console.log("session info at time of save:", session);
     try {
-      const response = await api.post('/api/uploadCharacter', charInfo,
+      let updatedCharInfo = { ...charInfo };
+
+      const formData = new FormData();
+      formData.append('image', imageFile as Blob);
+      const imageUrlFromResponse = await api.post('/api/generate/submitImage', formData,
+        {
+          headers: {
+            Authorization: `Bearer ${session?.access_token}`,
+          }
+        }
+      );
+      updatedCharInfo.image_url = imageUrlFromResponse.data.imageUrl;
+
+      const response = await api.post('/api/uploadCharacter', 
+          updatedCharInfo,
         {
           headers: {
             Authorization: `Bearer ${session?.access_token}`,
@@ -286,6 +290,7 @@ export default function Create() {
         }
       );
       setCharInfo(prev => ({ ...prev, id: response.data.char_id, locations: response.data.locations }));
+
       localStorage.setItem('currChar', JSON.stringify(charInfo));
       setErrorMessage('');
       setLocationError('');
@@ -294,6 +299,7 @@ export default function Create() {
       console.error('Error saving character to database:', error);
       setErrorMessage('Failed to save character. Please try again.');
     }
+    setSaveLoading(false);
     return;
   }
 
@@ -345,15 +351,15 @@ export default function Create() {
                 <label >Character Alignment:</label>
                 <select className='form_input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
-                  <option value="lawful_good">Lawful Good</option>
-                  <option value="neutral_good">Neutral Good</option>
-                  <option value="chaotic_good">Chaotic Good</option>
-                  <option value="lawful_neutral">Lawful Neutral</option>
-                  <option value="true_neutral">True Neutral</option>
-                  <option value="chaotic_neutral">Chaotic Neutral</option>
-                  <option value="lawful_evil">Lawful Evil</option>
-                  <option value="neutral_evil">Neutral Evil</option>
-                  <option value="chaotic_evil">Chaotic Evil</option>
+                  <option value="Lawful Good">Lawful Good</option>
+                  <option value="Neutral Good">Neutral Good</option>
+                  <option value="Chaotic Good">Chaotic Good</option>
+                  <option value="Lawful Neutral">Lawful Neutral</option>
+                  <option value="True Neutral">True Neutral</option>
+                  <option value="Chaotic Neutral">Chaotic Neutral</option>
+                  <option value="Lawful Evil">Lawful Evil</option>
+                  <option value="Neutral Evil">Neutral Evil</option>
+                  <option value="Chaotic Evil">Chaotic Evil</option>
                 </select>
                 <label >Character Level:</label>
                 <input className='form_input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
@@ -530,6 +536,7 @@ export default function Create() {
         </div>
       </section>
       <LoadingModal isOpen={loading} description="Generating character..." />
+      <LoadingModal isOpen={saveloading} description="Saving character..." />
     </>
   )
 }

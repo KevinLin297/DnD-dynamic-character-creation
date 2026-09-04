@@ -21,37 +21,39 @@ export type characterInfo = {
     titles: string[],
     races: string[],
     locations: {
-        id: number,
+        id: string,
         name: string,
         relation: string,
         background: string,
     }[],
 }
 
-export const emptyChar = {
-    id: '0',
-    name: '',
-    gender: '',
-    image_url: '',
-    type: 'Player',
-    physicalDescription: '',
-    background: '',
+export function createEmptyChar(): characterInfo {
+  return {
+    id: "0",
+    name: "",
+    gender: "",
+    type: "Player",
+    physicalDescription: "",
+    background: "",
+    image_url: "",
     AS: {
-        strength: 0,
-        dexterity: 0,
-        constitution: 0,
-        intelligence: 0,
-        wisdom: 0,
-        charisma: 0,
+      strength: 0,
+      dexterity: 0,
+      constitution: 0,
+      intelligence: 0,
+      wisdom: 0,
+      charisma: 0,
     },
     hp: 0,
     level: 0,
-    alignment: '',
+    alignment: "",
     classes: [],
     titles: [],
     races: [],
     locations: [],
-};
+  };
+}
 
 export const classOptions = [
     { value: "Barbarian", label: "Barbarian" },
