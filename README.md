@@ -53,7 +53,7 @@ The repository is organized as a monorepo with:
 - Better API versioning and OpenAPI documentation
 - Dedicated character detail view route/page
 - Selective generation
-- Rate-limiting for Image generation
+- Rate-limiting via redis for Image generation
 - possible campaign with dialogue 
 - Dono-button
 - Richer AI generation controls (tone, campaign style, constraints)
