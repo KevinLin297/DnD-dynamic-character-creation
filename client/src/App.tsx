@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import Create from './pages/Create.tsx'
 import Char_list from './pages/Char_list.tsx'
 import Home from './pages/Home.tsx'
@@ -6,13 +5,43 @@ import Login from './pages/Login.tsx'
 import Sign_In from './pages/Sign_In.tsx'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
-import {Route, Routes, useLocation, NavLink} from 'react-router-dom'
-
+import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
+import { useEffect } from 'react'
+import { supabase } from './supabaseClient.ts'
 function App() {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const hidesidebar = location.pathname === "/" || location.pathname === "/sign_in";
 
+  useEffect(() => {
+    const handleAuthExpired = () => navigate('/');
+    window.addEventListener('auth-expired', handleAuthExpired);
+
+    return () => window.removeEventListener('auth-expired', handleAuthExpired);
+  }, [navigate]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (mounted && !session && !hidesidebar) {
+        navigate('/');
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [hidesidebar, navigate]);
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    localStorage.removeItem('user');
+    localStorage.removeItem('currChar');
+    localStorage.removeItem('characters');
+    navigate('/');
+  }
   return (
     <div className={hidesidebar ? 'auth_layout' : 'layout'}>
       {!hidesidebar && (
@@ -33,11 +62,9 @@ function App() {
             <span> <SiGooglehome className='icon'/> </span>
             <span className='linktext'>Character List </span>
           </NavLink>
-          <NavLink to="/" className='tabdisplay' onClick={() => {
-            localStorage.removeItem('user');
-            localStorage.removeItem('currChar');
-            localStorage.removeItem('characters');
-          }}>
+          <NavLink to="/" className='tabdisplay' onClick={() => 
+            handleLogout()
+          }>
             <span> <SiGooglehome className='icon'/> </span>
             <span className='linktext'>Logout </span>
           </NavLink>

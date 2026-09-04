@@ -16,8 +16,6 @@ export async function authMiddleware(req, res, next) {
         if (error || !user) {
             return res.status(401).json({ error: "Unauthorized: User not found" });
         }
-
-
         req.user = user;
         next();
     } catch (error) {

@@ -1,12 +1,15 @@
 import './Login.css'
 import { useState } from 'react';
 import {supabase} from '../supabaseClient'
+import LoadingModal from '../components/loading_modal.tsx';
 
 export default function Login () {
 	const [credentials, setCredentials] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState("");
+  const [loading, setLoading] = useState(false);
 
-	async function handleLogin() {
+  async function handleLogin() {
+    setLoading(true);
 		const { data, error } = await supabase.auth.signInWithPassword({
 			email: credentials.email,
 			password: credentials.password,
@@ -15,8 +18,10 @@ export default function Login () {
 		if (error) {
 			console.error('Login error:', error);
       setErrors(error.message);
+      setLoading(false);
       return;
     }
+    setLoading(false);
     localStorage.setItem('user', JSON.stringify(data.user));
     location.href = '/home';
   }
@@ -31,12 +36,13 @@ export default function Login () {
         <h1> DnD Character Creator </h1>
         <h2> Login </h2>
         {errors && <p className="error_message">{errors}</p>}
-        <input type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
-        <input type="password" name="password" onChange={handleInputChange} placeholder="Password" />
+        <input disabled={loading} type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
+        <input disabled={loading} type="password" name="password" onChange={handleInputChange} placeholder="Password" />
         <p> Don't have an account? <a href='/sign_in'>Sign Up</a> </p>
         <div className='button_row'>
-            <button onClick={handleLogin}>Login</button>
+            <button disabled={loading} onClick={handleLogin}>Login</button>
         </div>
+        <LoadingModal isOpen={loading} description="Logging in..." />
     </div>
   );
 }
