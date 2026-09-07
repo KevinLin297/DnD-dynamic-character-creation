@@ -1,4 +1,4 @@
-.list_attr {
+.list-attr {
   width: 380px;
   min-height: 150px;
   display: flex;
@@ -10,43 +10,43 @@
   background: rgba(255, 255, 255, 0.02);
 }
 
-.list_input_row {
+.list-input-row {
   display: grid;
   grid-template-columns: 70px 1fr 90px;
   align-items: center;
   gap: 10px;
 }
 
-.list_label {
+.list-label {
   text-align: right;
   white-space: nowrap;
 }
 
-.list_control {
+.list-control {
   width: 100%;
   height: 34px;
   box-sizing: border-box;
 }
 
-.add_small_button {
+.add-small-button {
   width: 90px;
   height: 34px;
 }
 
-.list_header {
+.list-header {
   font-weight: bold;
   text-align: center;
   margin-top: 2px;
   color: var(--text);
 }
 
-.list_items {
+.list-items {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.list_row {
+.list-row {
   min-height: 34px;
   display: grid;
   grid-template-columns: 1fr 32px;
@@ -57,12 +57,12 @@
   border-radius: 6px;
 }
 
-.list_item {
+.list-item {
   text-align: center;
   overflow-wrap: anywhere;
 }
 
-.x_button {
+.x-button {
   height: 35px;
   width: 35px;
   display: flex;
@@ -74,9 +74,9 @@
   cursor: pointer;
 }
 
-.x_button:hover {
-  background: rgba(255, 0, 0, 0.12);
-	border: 1px solid rgba(255, 0, 0, 0.4);
+.x-button:hover {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger);
 }
 
 .xicon {
@@ -85,7 +85,7 @@
   width: 35px;
 }
 
-.list_empty {
+.list-empty {
   margin: 0;
   padding: 8px;
   text-align: center;

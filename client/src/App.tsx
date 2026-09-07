@@ -43,7 +43,7 @@ function App() {
     navigate('/');
   }
   return (
-    <div className={hidesidebar ? 'auth_layout' : 'layout'}>
+    <div className={hidesidebar ? 'auth-layout' : 'layout'}>
       {!hidesidebar && (
         <aside className="sidebar">
           <h2 className='tabdisplay'>

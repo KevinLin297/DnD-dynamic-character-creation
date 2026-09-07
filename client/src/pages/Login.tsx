@@ -32,14 +32,14 @@ export default function Login () {
 	}
 
   return(
-    <div className="login_container">
+    <div className="login-container">
         <h1> DnD Character Creator </h1>
         <h2> Login </h2>
-        {errors && <p className="error_message">{errors}</p>}
+        {errors && <p className="error-message">{errors}</p>}
         <input disabled={loading} type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
         <input disabled={loading} type="password" name="password" onChange={handleInputChange} placeholder="Password" />
         <p> Don't have an account? <a href='/sign_in'>Sign Up</a> </p>
-        <div className='button_row'>
+        <div className='button-row'>
             <button disabled={loading} onClick={handleLogin}>Login</button>
         </div>
         <LoadingModal isOpen={loading} description="Logging in..." />

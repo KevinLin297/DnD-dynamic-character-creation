@@ -2,14 +2,7 @@ import useProfile from '../hooks/useProfile'
 import LoadingModal from '../components/loading_modal.tsx';
 
 export default function Home() {
-<<<<<<< HEAD
-    if (!localStorage.getItem('user')) {
-        window.location.href = '/';
-    }
-   const { username, loading } = useProfile();
-=======
     const { username, loading } = useProfile();
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
 
     return (
         <div>

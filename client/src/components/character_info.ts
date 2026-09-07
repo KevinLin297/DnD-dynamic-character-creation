@@ -1,36 +1,3 @@
-<<<<<<< HEAD
-export type characterInfo = {
-    id: string,
-    name: string,
-    gender: string,
-    type: string,
-    physicalDescription: string,
-    background: string,
-    image_url: string,
-    AS:{
-        strength: number,
-        dexterity: number,
-        constitution: number,
-        intelligence: number,
-        wisdom: number,
-        charisma: number,
-    },
-    hp: number,
-    level: number,
-    alignment: string,
-    classes: string[],
-    titles: string[],
-    races: string[],
-    locations: {
-        id: string,
-        name: string,
-        relation: string,
-        background: string,
-    }[],
-}
-
-export function createEmptyChar(): characterInfo {
-=======
 export type AbilityName =
   | "str"
   | "dex"
@@ -127,25 +94,11 @@ export type CharacterAction =
     };
 
 export function createEmptyChar(): CharacterInfo {
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
   return {
     id: "0",
     name: "",
     gender: "",
     type: "Player",
-<<<<<<< HEAD
-    physicalDescription: "",
-    background: "",
-    image_url: "",
-    AS: {
-      strength: 0,
-      dexterity: 0,
-      constitution: 0,
-      intelligence: 0,
-      wisdom: 0,
-      charisma: 0,
-    },
-=======
     physical_description: "",
     background: "",
     image_url: "",
@@ -156,7 +109,6 @@ export function createEmptyChar(): CharacterInfo {
     int: 0,
     wis: 0,
     cha: 0,
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
     hp: 0,
     level: 0,
     alignment: "",

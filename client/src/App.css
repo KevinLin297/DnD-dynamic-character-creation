@@ -1,3 +1,35 @@
+:root {
+  --text: #d1d5db;
+  --text-muted: #9ca3af;
+  --text-heading: #f3f4f6;
+  --bg: #111315;
+  --surface: #1a1d21;
+  --surface-raised: #23272d;
+  --border: #3b424b;
+  --border-strong: #59616c;
+  --accent: #d1d5db;
+  --accent-bg: rgba(209, 213, 219, 0.12);
+  --accent-bg-strong: rgba(209, 213, 219, 0.2);
+  --button-bg: #2b3037;
+  --button-hover-bg: #3a414a;
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.12);
+  --success: #4ade80;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+
+  font: 18px/145% system-ui, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 html,
 body,
 #root {
@@ -47,15 +79,145 @@ body,
   opacity: 0;
   white-space: normal;
   transition: opacity 0.25s ease;
+
+  :root {
+    --text: #d1d5db;
+    --text-muted: #9ca3af;
+    --text-heading: #f3f4f6;
+    --bg: #111315;
+    --surface: #1a1d21;
+    --surface-raised: #23272d;
+    --border: #3b424b;
+    --border-strong: #59616c;
+    --accent: #d1d5db;
+    --accent-bg: rgba(209, 213, 219, 0.12);
+    --accent-bg-strong: rgba(209, 213, 219, 0.2);
+    --button-bg: #2b3037;
+    --button-hover-bg: #3a414a;
+    --danger: #f87171;
+    --danger-bg: rgba(248, 113, 113, 0.12);
+    --success: #4ade80;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+
+    font: 18px/145% system-ui, 'Segoe UI', sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
 }
 
 .sidebar:hover .linktext {
   opacity: 1;
 }
 
+
+  body {
+    background: var(--bg);
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100svh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--text-heading);
+    font-family: system-ui, 'Segoe UI', sans-serif;
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: 56px;
+    letter-spacing: 0;
+    margin: 32px 0;
+  }
+
+  h2 {
+    font-size: 24px;
+    line-height: 118%;
+    letter-spacing: 0;
+    margin: 0 0 8px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .button,
+  .edit-button,
+  .remove-button {
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--button-bg);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .button:hover,
+  .edit-button:hover,
+  .remove-button:hover {
+    background: var(--button-hover-bg);
+  }
+
+  .button:disabled,
+  .edit-button:disabled,
+  .remove-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .error-message {
+    color: var(--danger);
+    text-align: center;
+  }
+
+  @media (max-width: 1024px) {
+    :root {
+      font-size: 16px;
+    }
+
+    h1 {
+      font-size: 36px;
+      margin: 20px 0;
+    }
+
+    h2 {
+      font-size: 20px;
+    }
+  }
 .sidebar .active {
   font-weight: bold;
-  color: var(--accent-text);
+  color: var(--text-heading);
 }
 
 .sidebar .tabdisplay {
@@ -93,12 +255,12 @@ body,
   color: var(--text);
 }
 
-.auth_layout {
+.auth-layout {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--background);
+  background: var(--bg);
 }
 
 .auth {

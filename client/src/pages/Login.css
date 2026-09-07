@@ -1,4 +1,4 @@
-.login_container  {
+.login-container {
   width: 100%;
   max-width: 400px;
   padding: 32px;
@@ -12,7 +12,7 @@
   gap: 16px;
 }
 
-.login_container h1 {
+.login-container h1 {
   text-align: center;
   margin: 0;
 	justify-content: center;
@@ -20,7 +20,7 @@
   margin-bottom: 8px;
 }
 
-.login_container h2 {
+.login-container h2 {
   text-align: center;
   margin: 0;
 	justify-content: center;
@@ -29,7 +29,7 @@
   margin-bottom: 8px;
 }
 
-.login_container input {
+.login-container input {
   width: 100%;
   padding: 12px 14px;
   border: 2px solid var(--border);
@@ -40,18 +40,18 @@
   box-sizing: border-box;
 }
 
-.login_container input:focus {
+.login-container input:focus {
   outline: none;
   border-color: var(--accent);
 }
 
-.button_row {
+.button-row {
   display: flex;
   flex-direction: row;
   gap: 10px;
 }
 
-.login_container button {
+.login-container button {
   width: 100%;
   padding: 12px 14px;
   border: 2px solid var(--border);
@@ -62,7 +62,7 @@
   box-sizing: border-box;
 }
 
-.login_container button:hover {
+.login-container button:hover {
   background: var(--button-hover-bg);
   border-color: var(--accent);
   cursor: pointer;

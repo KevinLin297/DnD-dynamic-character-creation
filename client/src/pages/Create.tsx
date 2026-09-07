@@ -5,12 +5,6 @@ import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
 import  {generate_background, generate_stats,generate_appearance} from '../hooks/generate.tsx';
-<<<<<<< HEAD
-import api from '../../api.ts';
-import { supabase } from '../supabaseClient.ts';
-import type { characterInfo } from "../components/character_info.ts";
-import { createEmptyChar, classOptions } from '../components/character_info.ts';
-=======
 import type { AbilityName, CharacterField, CharacterInfo } from '../components/character_info.ts';
 import { classOptions } from '../components/character_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
@@ -20,7 +14,6 @@ import {
   normalizeCharacter,
   sanitizeCharacterForStorage,
 } from '../reducers/characterReducer.ts';
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -35,11 +28,6 @@ import {
 
 
 export default function Create() {  
-<<<<<<< HEAD
-  
-  // localStorage.removeItem('currChar');
-  const [saveloading, setSaveLoading] = useState(false);
-=======
   const editableCharacterFields: CharacterField[] = [
     'name',
     'gender',
@@ -58,7 +46,6 @@ export default function Create() {
   };
 
   const saveCharacterMutation = useSaveCharacterMutation();
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [popup, setpopup] = useState(false);
@@ -86,25 +73,10 @@ export default function Create() {
   const [locationBackground, setLocationBackground] = useState('');
   const [editingLocationClientId, setEditingLocationClientId] = useState('');
 
-<<<<<<< HEAD
-  const [errorMessage, setErrorMessage] = useState('');
   const [locationError, setLocationError] = useState(''); 
 
   const[imageFile, setImageFile] = useState<File | null>(null);
-  const[imageUrl, setImageUrl] = useState('');
-
-  useEffect(() => {
-    const savedChar = localStorage.getItem("currChar");
-    if (!savedChar) {
-      setCharInfo(createEmptyChar());
-      } else {
-      const curr_char = JSON.parse(savedChar);
-=======
-  const [locationError, setLocationError] = useState(''); 
-
-  const[imageFile, setImageFile] = useState<File | null>(null);
-  const saveloading = saveCharacterMutation.isPending;
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
+  const [saveloading, setSaveloading] = useState(saveCharacterMutation.isPending);
 
   useEffect(() => {
     localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(charInfo)));
@@ -180,9 +152,6 @@ export default function Create() {
       addLocation();
     }
   }
-<<<<<<< HEAD
-  
-=======
 
   function failPop( msg: string) {
     setSuccess(false);
@@ -196,21 +165,11 @@ export default function Create() {
     setpopupMessage(msg);
   }
 
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
   // local storage will save 1 image, then save will upload to db
   async function fileChangeHandler(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files ? e.target.files[0] : null;
     if (!file) return;
 
-<<<<<<< HEAD
-    setImageFile(file);
-
-    const preview = URL.createObjectURL(file);
-    setImageUrl(preview);
-
-    setCharInfo((prev) => ({ ...prev, image_url: preview }));
-    localStorage.setItem('currChar', JSON.stringify({ ...charInfo, image_url: preview }));
-=======
     if (previewImageUrl) {
       URL.revokeObjectURL(previewImageUrl);
     }
@@ -225,7 +184,6 @@ export default function Create() {
     }
 
     return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
   }
 
   const addLocation = () => {
@@ -283,9 +241,6 @@ export default function Create() {
     console.log("character info before reset:", charInfo);
     localStorage.removeItem('currChar');
     setLocationError('');
-<<<<<<< HEAD
-    setCharInfo(createEmptyChar());
-=======
     setpopupMessage('');
     setEditingLocationClientId('');
     setLocationId('');
@@ -298,7 +253,6 @@ export default function Create() {
       setPreviewImageUrl(null);
     }
     dispatch({ type: 'RESET' });
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
   }
 
   async function handlegenerate() {
@@ -368,45 +322,13 @@ export default function Create() {
 
   async function save(){
     // save has to return the characters char id to update in the future
-<<<<<<< HEAD
-    setSaveLoading(true);
-    let validationResult = validChar(charInfo.AS, charInfo.hp, charInfo.level, charInfo.classes);
-=======
     let validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
     if (validationResult != "valid") {
       failPop(`Failed to save character: ${validationResult}. Please fix the errors and try again.`);
       return;
     }
 
     try {
-<<<<<<< HEAD
-      let updatedCharInfo = { ...charInfo };
-
-      const formData = new FormData();
-      formData.append('image', imageFile as Blob);
-      const imageUrlFromResponse = await api.post('/api/generate/submitImage', formData,
-        {
-          headers: {
-            Authorization: `Bearer ${session?.access_token}`,
-          }
-        }
-      );
-      updatedCharInfo.image_url = imageUrlFromResponse.data.imageUrl;
-
-      const response = await api.post('/api/uploadCharacter', 
-          updatedCharInfo,
-        {
-          headers: {
-            Authorization: `Bearer ${session?.access_token}`,
-          }
-        }
-      );
-      setCharInfo(prev => ({ ...prev, id: response.data.char_id, locations: response.data.locations }));
-
-      localStorage.setItem('currChar', JSON.stringify(charInfo));
-      setErrorMessage('');
-=======
       const savedCharacter = await saveCharacterMutation.mutateAsync({
         character: normalizeCharacter({ ...charInfo }),
         imageFile,
@@ -421,7 +343,6 @@ export default function Create() {
 
       localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(savedCharacter)));
 
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
       setLocationError('');
       successPop('Character saved successfully!');
     }
@@ -429,15 +350,13 @@ export default function Create() {
       failPop('Failed to save character. Please try again.');
       console.error('Error saving character to database:', error);
     }
-    setSaveLoading(false);
+    setSaveloading(false);
     return;
   }
 
-
-
   return (
     <>
-      <section className="create_header">
+      <section className="create-header">
         <h2>Character Creation</h2>
         <p style = {{ width: '65vw'}}>
           Welcome to the character creation page! Here, you can create and customize your own unique character for your Dungeons & Dragons adventures. Whether you're a seasoned player or new to the game, our character creation tool will guide you through the process step by step.
@@ -448,8 +367,8 @@ export default function Create() {
         </p>
       </section>
       
-      <section className="create_form">
-        <div className="Background_display">
+      <section className="create-form">
+        <div className="background-display">
           <h3>Character Info</h3>
           <p style = {{ width: '65vw'}}>
             Fill out the form below to create your character's information. Any non-filled fields will be auto generated as befitting any present fields.
@@ -460,37 +379,27 @@ export default function Create() {
           </p>
 
           <form onSubmit={handleSubmit} className="form">
-            <div className="top_form_row">
-              <div className='character_form_grid'>
+            <div className="top-form-row">
+              <div className='character-form-grid'>
                 <label >Character Name:</label>
-                <input className='form_input' type="text" autoCorrect='off' id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
+                <input className='form-input' type="text" autoCorrect='off' id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
                 <label >Character Type:</label>
-                <select className='form_input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
+                <select className='form-input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
                   <option value="Player" defaultChecked>Player</option>
                   <option value="Non-Player Enemy">Non-Player Enemy</option>
                   <option value="Non-Player Neutral">Non-Player Neutral</option>
                   <option value="Non-Player Ally">Non-Player Ally</option>
                 </select>
                 <label >Character Gender:</label>
-                <select className='form_input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
+                <select className='form-input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
                   <option value="non-binary">Non-Binary</option>
                 </select>
                 <label >Character Alignment:</label>
-                <select className='form_input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
+                <select className='form-input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
-<<<<<<< HEAD
-                  <option value="Lawful Good">Lawful Good</option>
-                  <option value="Neutral Good">Neutral Good</option>
-                  <option value="Chaotic Good">Chaotic Good</option>
-                  <option value="Lawful Neutral">Lawful Neutral</option>
-                  <option value="True Neutral">True Neutral</option>
-                  <option value="Chaotic Neutral">Chaotic Neutral</option>
-                  <option value="Lawful Evil">Lawful Evil</option>
-                  <option value="Neutral Evil">Neutral Evil</option>
-=======
                   <option value="lawful good">Lawful Good</option>
                   <option value="neutral good">Neutral Good</option>
                   <option value="chaotic good">Chaotic Good</option>
@@ -499,48 +408,47 @@ export default function Create() {
                   <option value="chaotic neutral">Chaotic Neutral</option>
                   <option value="lawful evil">Lawful Evil</option>
                   <option value="neutral evil">Neutral Evil</option>
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
                   <option value="Chaotic Evil">Chaotic Evil</option>
                 </select>
                 <label >Character Level:</label>
-                <input className='form_input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
 
                 <label >Character HP:</label>
-                <input className='form_input' type="number" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
                 <label >Character Strength:</label>
-                <input className='form_input' type="number" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>  
+                <input className='form-input' type="number" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>  
                 <label >Character Dexterity:</label>
-                <input className='form_input' type="number" id="dex" name="dex" value={String(charInfo.dex)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="dex" name="dex" value={String(charInfo.dex)} onChange={changeHandler}/>
                 <label >Character Constitution:</label>
-                <input className='form_input' type="number" id="con" name="con" value={String(charInfo.con)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="con" name="con" value={String(charInfo.con)} onChange={changeHandler}/>
                 <label >Character Intelligence:</label>
-                <input className='form_input' type="number" id="int" name="int" value={String(charInfo.int)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="int" name="int" value={String(charInfo.int)} onChange={changeHandler}/>
                 <label >Character Wisdom:</label>
-                <input className='form_input' type="number" id="wis" name="wis" value={String(charInfo.wis)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="wis" name="wis" value={String(charInfo.wis)} onChange={changeHandler}/>
                 <label >Character Charisma:</label>
-                <input className='form_input' type="number" id="cha" name="cha" value={String(charInfo.cha)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="cha" name="cha" value={String(charInfo.cha)} onChange={changeHandler}/>
               </div>
 
-                <div className='create_appearance'>
+                <div className='create-appearance'>
                   <h3>Appearance</h3>
-                  <div className="appearance_display">
+                  <div className="appearance-display">
                     {(previewImageUrl || charInfo.image_url) !== '' ? (
-                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="character_image" />
+                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="character-image" />
                     ) : (
-                      <div className="placeholder_image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
+                      <div className="placeholder-image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
                     )
                     }
                   </div>
                   
                   <textarea 
-                    className='appearance_input'
+                    className='appearance-input'
                     name="physical_description"
                     value={charInfo.physical_description}
                     onChange={(e) => textareaChangeHandler(e)}
                     placeholder="Describe your character's appearance, character limit 500"
                   />
                   <div style = {{display: 'flex', flexDirection: 'row', alignItems: 'center'}}>
-                  <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
+                  <input className='appearance-file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
                   <button
                     disabled={saveloading || loading}
                     type="button"
@@ -561,10 +469,10 @@ export default function Create() {
                 </div>
             </div>
 
-            <div className="background_group">
+            <div className="background-group">
               <h3>Background</h3>
               <textarea                
-                className='background_input'
+                className='background-input'
                 name="background"
                 value={charInfo.background}
                 onChange={(e) => {
@@ -573,7 +481,7 @@ export default function Create() {
                 placeholder="Describe your character's background, character limit 500"
               />
             </div>
-            <div className="list_attr_group">
+            <div className="list-attr-group">
               <ListAttr
                 label="Class"
                 inputType="select"
@@ -602,12 +510,12 @@ export default function Create() {
               />
             </div>
 
-            <section className="locations_section">
+            <section className="locations-section">
             <h3>Locations</h3>
-            {locationError && <p className="error_message">{locationError}</p>}
-            <table className="locations_table">
+            {locationError && <p className="error-message">{locationError}</p>}
+            <table className="locations-table">
               <thead>
-                <tr className="location_input_row">
+                <tr className="location-input-row">
                   <td>
                     <input
                       name="locationName"
@@ -660,12 +568,12 @@ export default function Create() {
                     <td>{location.relation}</td>
                     <td>{location.background}</td>
                     <td>
-                      <button disabled={saveloading || loading} type="button" className="remove_button" onClick={() => removeLocation(location.clientId)}>
+                      <button disabled={saveloading || loading} type="button" className="remove-button" onClick={() => removeLocation(location.clientId)}>
                         <BiX className='xicon'/>  
                       </button>
                     </td>
                     <td>  
-                      <button type="button" className="edit_button" onClick={() => {
+                      <button type="button" className="edit-button" onClick={() => {
                         setLocationName(location.name);
                         setLocationRelation(location.relation);
                         setLocationBackground(location.background);
@@ -692,10 +600,7 @@ export default function Create() {
       </section>
       <LoadingModal isOpen={loading} description="Generating character..." />
       <LoadingModal isOpen={saveloading} description="Saving character..." />
-<<<<<<< HEAD
-=======
       <PopupModal isOpen={popup} isSuccess={success} message={popupMessage} onClose={() => setpopup(false)} />
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
     </>
   )
 }

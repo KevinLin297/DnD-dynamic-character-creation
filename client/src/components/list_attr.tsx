@@ -46,13 +46,13 @@ export default function ListAttr({
   }
 
   return (
-    <div className="list_attr">
-      <div className="list_input_row">
-        <label className="list_label">{label}:</label>
+    <div className="list-attr">
+      <div className="list-input-row">
+        <label className="list-label">{label}:</label>
 
         {inputType === "select" ? (
           <select
-            className="form_select list_control"
+            className="form-select list-control"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
           >
@@ -66,7 +66,7 @@ export default function ListAttr({
           </select>
         ) : (
           <input
-            className="form_input list_control"
+            className="form-input list-control"
             type="text"
             onKeyDown={handleEnterKey}
             value={inputValue}
@@ -77,26 +77,26 @@ export default function ListAttr({
 
         <button
           type="button"
-          className="button add_small_button"
+          className="button add-small-button"
           onClick={handleAdd}
         >
           Add
         </button>
       </div>
 
-      <div className="list_header">{label}s</div>
+      <div className="list-header">{label}s</div>
 
-      <div className="list_items">
+      <div className="list-items">
         {visibleValues.length === 0 ? (
-          <p className="list_empty">No {label.toLowerCase()}s added.</p>
+          <p className="list-empty">No {label.toLowerCase()}s added.</p>
         ) : (
           visibleValues.map((value, index) => (
-            <div className="list_row" key={`${value}-${index}`}>
-              <span className="list_item">{value}</span>
+            <div className="list-row" key={`${value}-${index}`}>
+              <span className="list-item">{value}</span>
 
               <button
                 type="button"
-                className="x_button"
+                className="x-button"
                 onClick={() => onRemove(index)}
               >
                 <BiX className="xicon" />

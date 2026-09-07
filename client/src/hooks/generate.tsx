@@ -11,12 +11,6 @@ export async function generate_stats(
 ) {
     const updatedChar = { 
         ...char,
-<<<<<<< HEAD
-        AS: {
-            ...char.AS,
-        },
-=======
->>>>>>> 82a74b9764eb2aae48825a672bb7ed9d2bc2b184
         classes: [...char.classes],
         titles: [...char.titles],
         races: [...char.races],
