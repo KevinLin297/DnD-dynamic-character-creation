@@ -76,7 +76,7 @@ export default function Create() {
   const [locationError, setLocationError] = useState(''); 
 
   const[imageFile, setImageFile] = useState<File | null>(null);
-  const saveloading = saveCharacterMutation.isPending;
+  const [saveloading, setSaveloading] = useState(saveCharacterMutation.isPending);
 
   useEffect(() => {
     localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(charInfo)));
@@ -238,6 +238,7 @@ export default function Create() {
   }
 
   const reset = () => {
+    console.log("character info before reset:", charInfo);
     localStorage.removeItem('currChar');
     setLocationError('');
     setpopupMessage('');
@@ -349,14 +350,13 @@ export default function Create() {
       failPop('Failed to save character. Please try again.');
       console.error('Error saving character to database:', error);
     }
+    setSaveloading(false);
     return;
   }
 
-
-
   return (
     <>
-      <section className="create_header">
+      <section className="create-header">
         <h2>Character Creation</h2>
         <p style = {{ width: '65vw'}}>
           Welcome to the character creation page! Here, you can create and customize your own unique character for your Dungeons & Dragons adventures. Whether you're a seasoned player or new to the game, our character creation tool will guide you through the process step by step.
@@ -367,8 +367,8 @@ export default function Create() {
         </p>
       </section>
       
-      <section className="create_form">
-        <div className="Background_display">
+      <section className="create-form">
+        <div className="background-display">
           <h3>Character Info</h3>
           <p style = {{ width: '65vw'}}>
             Fill out the form below to create your character's information. Any non-filled fields will be auto generated as befitting any present fields.
@@ -379,26 +379,26 @@ export default function Create() {
           </p>
 
           <form onSubmit={handleSubmit} className="form">
-            <div className="top_form_row">
-              <div className='character_form_grid'>
+            <div className="top-form-row">
+              <div className='character-form-grid'>
                 <label >Character Name:</label>
-                <input className='form_input' type="text" autoCorrect='off' id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
+                <input className='form-input' type="text" autoCorrect='off' id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
                 <label >Character Type:</label>
-                <select className='form_input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
+                <select className='form-input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
                   <option value="Player" defaultChecked>Player</option>
                   <option value="Non-Player Enemy">Non-Player Enemy</option>
                   <option value="Non-Player Neutral">Non-Player Neutral</option>
                   <option value="Non-Player Ally">Non-Player Ally</option>
                 </select>
                 <label >Character Gender:</label>
-                <select className='form_input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
+                <select className='form-input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
                   <option value="non-binary">Non-Binary</option>
                 </select>
                 <label >Character Alignment:</label>
-                <select className='form_input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
+                <select className='form-input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
                   <option value="lawful good">Lawful Good</option>
                   <option value="neutral good">Neutral Good</option>
@@ -411,44 +411,44 @@ export default function Create() {
                   <option value="Chaotic Evil">Chaotic Evil</option>
                 </select>
                 <label >Character Level:</label>
-                <input className='form_input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
 
                 <label >Character HP:</label>
-                <input className='form_input' type="number" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
                 <label >Character Strength:</label>
-                <input className='form_input' type="number" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>  
+                <input className='form-input' type="number" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>  
                 <label >Character Dexterity:</label>
-                <input className='form_input' type="number" id="dex" name="dex" value={String(charInfo.dex)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="dex" name="dex" value={String(charInfo.dex)} onChange={changeHandler}/>
                 <label >Character Constitution:</label>
-                <input className='form_input' type="number" id="con" name="con" value={String(charInfo.con)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="con" name="con" value={String(charInfo.con)} onChange={changeHandler}/>
                 <label >Character Intelligence:</label>
-                <input className='form_input' type="number" id="int" name="int" value={String(charInfo.int)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="int" name="int" value={String(charInfo.int)} onChange={changeHandler}/>
                 <label >Character Wisdom:</label>
-                <input className='form_input' type="number" id="wis" name="wis" value={String(charInfo.wis)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="wis" name="wis" value={String(charInfo.wis)} onChange={changeHandler}/>
                 <label >Character Charisma:</label>
-                <input className='form_input' type="number" id="cha" name="cha" value={String(charInfo.cha)} onChange={changeHandler}/>
+                <input className='form-input' type="number" id="cha" name="cha" value={String(charInfo.cha)} onChange={changeHandler}/>
               </div>
 
-                <div className='create_appearance'>
+                <div className='create-appearance'>
                   <h3>Appearance</h3>
-                  <div className="appearance_display">
+                  <div className="appearance-display">
                     {(previewImageUrl || charInfo.image_url) !== '' ? (
-                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="character_image" />
+                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="character-image" />
                     ) : (
-                      <div className="placeholder_image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
+                      <div className="placeholder-image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
                     )
                     }
                   </div>
                   
                   <textarea 
-                    className='appearance_input'
+                    className='appearance-input'
                     name="physical_description"
                     value={charInfo.physical_description}
                     onChange={(e) => textareaChangeHandler(e)}
                     placeholder="Describe your character's appearance, character limit 500"
                   />
                   <div style = {{display: 'flex', flexDirection: 'row', alignItems: 'center'}}>
-                  <input className='appearance_file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
+                  <input className='appearance-file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
                   <button
                     disabled={saveloading || loading}
                     type="button"
@@ -469,10 +469,10 @@ export default function Create() {
                 </div>
             </div>
 
-            <div className="background_group">
+            <div className="background-group">
               <h3>Background</h3>
               <textarea                
-                className='background_input'
+                className='background-input'
                 name="background"
                 value={charInfo.background}
                 onChange={(e) => {
@@ -481,7 +481,7 @@ export default function Create() {
                 placeholder="Describe your character's background, character limit 500"
               />
             </div>
-            <div className="list_attr_group">
+            <div className="list-attr-group">
               <ListAttr
                 label="Class"
                 inputType="select"
@@ -510,12 +510,12 @@ export default function Create() {
               />
             </div>
 
-            <section className="locations_section">
+            <section className="locations-section">
             <h3>Locations</h3>
-            {locationError && <p className="error_message">{locationError}</p>}
-            <table className="locations_table">
+            {locationError && <p className="error-message">{locationError}</p>}
+            <table className="locations-table">
               <thead>
-                <tr className="location_input_row">
+                <tr className="location-input-row">
                   <td>
                     <input
                       name="locationName"
@@ -568,12 +568,12 @@ export default function Create() {
                     <td>{location.relation}</td>
                     <td>{location.background}</td>
                     <td>
-                      <button disabled={saveloading || loading} type="button" className="remove_button" onClick={() => removeLocation(location.clientId)}>
+                      <button disabled={saveloading || loading} type="button" className="remove-button" onClick={() => removeLocation(location.clientId)}>
                         <BiX className='xicon'/>  
                       </button>
                     </td>
                     <td>  
-                      <button type="button" className="edit_button" onClick={() => {
+                      <button type="button" className="edit-button" onClick={() => {
                         setLocationName(location.name);
                         setLocationRelation(location.relation);
                         setLocationBackground(location.background);
