@@ -14,13 +14,13 @@ describe('prepareCharacterInsert', () => {
 
     expect(result.locations).toBe(locations);
     expect(result.characterRow).toEqual({
-      id: '0',
       name: 'Arannis',
       str: 14,
       dex: 12,
       user_id: 'user-1',
     });
     expect(result.characterRow).not.toHaveProperty('locations');
+    expect(result.characterRow).not.toHaveProperty('id');
   });
 
   it('handles a missing locations field', () => {
