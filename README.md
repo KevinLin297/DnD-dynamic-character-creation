@@ -64,7 +64,7 @@ The repository is organized as a monorepo with:
 
 ## Setup Instructions
 ### 1. Prerequisites
-- Node.js 18+
+- Node.js 24
 - npm 9+
 - A Supabase project (database + auth + storage)
 - A Google GenAI API key
