@@ -84,23 +84,16 @@ export default function validChar(
   }
 
   // Validate HP based on class and level (simplified)
-  let constitutionBonus = Math.floor((abilityScores.con - 10) / 2);
-  let maxHP = 0;
-  if (classes.includes("Barbarian")) {
-    maxHP = 12 + constitutionBonus + (level - 1) * (12 + constitutionBonus);
-  }
-  else if (classes.includes("Fighter") || classes.includes("Paladin") || classes.includes("Ranger")) {
-    maxHP = 10 + constitutionBonus + (level - 1) * (10 + constitutionBonus);
-  }
-  else if (classes.includes("Cleric") || classes.includes("Druid") || classes.includes("Monk") || classes.includes("Rogue") || classes.includes("Bard") || classes.includes("Warlock")) {
-    maxHP = 8 + constitutionBonus + (level - 1) * (8 + constitutionBonus);
-  }
-  else if (classes.includes("Wizard") || classes.includes("Sorcerer")) {
-    maxHP = 6 + constitutionBonus + (level - 1) * (6 + constitutionBonus);
-  }
-  else{
-    maxHP = 12 + constitutionBonus + (level - 1) * (12 + constitutionBonus);
-  }
+  const constitutionBonus = Math.floor((abilityScores.con - 10) / 2);
+  const maxHP = classes.includes("Barbarian")
+    ? 12 + constitutionBonus + (level - 1) * (12 + constitutionBonus)
+    : classes.includes("Fighter") || classes.includes("Paladin") || classes.includes("Ranger")
+      ? 10 + constitutionBonus + (level - 1) * (10 + constitutionBonus)
+      : classes.includes("Cleric") || classes.includes("Druid") || classes.includes("Monk") || classes.includes("Rogue") || classes.includes("Bard") || classes.includes("Warlock")
+        ? 8 + constitutionBonus + (level - 1) * (8 + constitutionBonus)
+        : classes.includes("Wizard") || classes.includes("Sorcerer")
+          ? 6 + constitutionBonus + (level - 1) * (6 + constitutionBonus)
+          : 12 + constitutionBonus + (level - 1) * (12 + constitutionBonus);
 
   if (hp > maxHP && maxHP > 0) {
     console.log( `HP: ${hp}, Max HP: ${maxHP}, Constitution Bonus: ${constitutionBonus}, Level: ${level}, Classes: ${classes}` );

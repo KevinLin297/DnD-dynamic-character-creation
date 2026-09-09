@@ -91,7 +91,8 @@ export default function Create() {
   }, [previewImageUrl]);
 
   const changeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let { name, value, type} = e.target;
+    const { name, type } = e.target;
+    let { value } = e.target;
     if (['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(name)) {
       if (parseInt(value) > 20) {
         value = '20';
@@ -260,7 +261,7 @@ export default function Create() {
 
     // generate characte based on filled out fields, any empty fields will be generated as befitting of the filled out fields, any invalidations will issue a warning and ask for confirmation prior to generation
     // validate if ability score and hp values are valid for character level
-    let validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
+    const validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
       failPop(`Character generation failed: ${validationResult}. Please fix the errors and try again.`);
       setLoading(false); 
@@ -297,7 +298,8 @@ export default function Create() {
     }
 
     // lwok cant work rn since image gen costs money but should owrk otherwise
-    if (updatedChar.image_url === '' && false) {
+    const imageGenerationEnabled = import.meta.env.VITE_ENABLE_IMAGE_GENERATION === 'true';
+    if (updatedChar.image_url === '' && imageGenerationEnabled) {
       console.log("attemping image generation");
       try {
         updatedChar = await generate_appearance(updatedChar);
@@ -322,7 +324,7 @@ export default function Create() {
 
   async function save(){
     // save has to return the characters char id to update in the future
-    let validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
+    const validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
       failPop(`Failed to save character: ${validationResult}. Please fix the errors and try again.`);
       return;
