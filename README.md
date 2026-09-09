@@ -60,7 +60,6 @@ The repository is organized as a monorepo with:
 - Image regeneration and old image cleanup lifecycle
 - Optimistic updates and toast notifications for key mutations
 - Role or permission extensions for shared campaign data
-- CI workflow for automated lint, test, and build checks
 
 ## Setup Instructions
 ### 1. Prerequisites
@@ -169,6 +168,11 @@ cd client && npm run build
 cd client && npm run test
 cd ../server && npm run test
 ```
+
+Pull requests and pushes to `main` run the same client checks, server tests, and
+container builds automatically through GitHub Actions. CI uses non-production
+placeholder values for the client build and does not require Supabase or Gemini
+secrets.
 
 ## Troubleshooting
 - If client requests fail with 401:
