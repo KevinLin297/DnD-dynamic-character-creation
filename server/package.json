@@ -13,6 +13,9 @@
   "author": "",
   "license": "ISC",
   "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "dependencies": {
     "@google/genai": "^2.3.0",
     "@supabase/supabase-js": "^2.106.0",
