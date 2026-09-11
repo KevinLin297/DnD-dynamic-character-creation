@@ -57,13 +57,35 @@
   padding: 12px;
 }
 
-.appearance-input {
+.form-select,
+.form-input,
+.appearance-input,
+.background-input,
+.location-field {
   box-sizing: border-box;
-  font-size: large;
+  margin: 0;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: medium;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+.form-select:focus-visible,
+.form-input:focus-visible,
+.appearance-input:focus-visible,
+.background-input:focus-visible,
+.location-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.appearance-input {
   width: 95%;
   min-height: 100px;
-  padding: 6px 8px;
   margin-top: 12px;
   resize: none;
 }
@@ -110,12 +132,8 @@
 
 .form-select,
 .form-input {
-  box-sizing: border-box;
   width: 180px;
   height: 32px;
-  font-size: medium;
-  border-radius: 6px;
-  margin: 0;
 }
 
 .top-form-row {
@@ -152,12 +170,8 @@
 }
 
 .background-input {
-  box-sizing: border-box;
-  font-size: large;
-  border-radius: 6px;
   width: 95%;
   min-height: 100px;
-  padding: 6px 8px;
   margin: 12px auto;
   resize: none;
 }
@@ -165,6 +179,7 @@
 .locations-section {
   width: 100%;
   margin-top: 24px;
+  overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.02);
@@ -175,7 +190,9 @@
 }
 
 .locations-table {
-  width: var(--content-width);
+  width: 100%;
+  min-width: 720px;
+  table-layout: fixed;
   border-collapse: collapse;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -198,24 +215,30 @@
   border-bottom: none;
 }
 
-.location-input-row input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 8px 10px;
-  height: 42px;
-  font-size: medium;
-  border-radius: 6px;
-  margin: 0;
+.locations-table th:nth-child(-n + 3),
+.locations-table td:nth-child(-n + 3) {
+  width: 28%;
 }
 
-.location-input-row textarea {
-  box-sizing: border-box;
-  font-size: large;
-  border-radius: 6px;
+.locations-table th:nth-child(n + 4),
+.locations-table td:nth-child(n + 4) {
+  width: 8%;
+}
+
+.locations-table tbody td:nth-child(-n + 3) {
+  overflow-wrap: anywhere;
+}
+
+.location-field {
   width: 100%;
-  min-height: 70px;
-  padding: 6px 8px;
+  height: calc(5.6em + 14px);
+  min-height: calc(5.6em + 14px);
+  max-height: calc(5.6em + 14px);
+}
+
+.location-input-row textarea.location-field {
   resize: none;
+  overflow-y: auto;
 }
 
 .location-input-row button {

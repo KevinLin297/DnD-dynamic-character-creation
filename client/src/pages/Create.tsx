@@ -520,6 +520,7 @@ export default function Create() {
                 <tr className="location-input-row">
                   <td>
                     <input
+                      className="location-field"
                       name="locationName"
                       value={locationName}
                       onChange={(e) => setLocationName(e.target.value)}
@@ -530,7 +531,9 @@ export default function Create() {
 
                   <td>
                     <textarea
+                      className="location-field"
                       name="locationRelation"
+                      rows={4}
                       value={locationRelation}
                       onChange={(e) => setLocationRelation(e.target.value)}
                       placeholder="Relation, character limit 250"
@@ -539,7 +542,9 @@ export default function Create() {
 
                   <td>
                     <textarea
+                      className="location-field"
                       name="locationBackground"
+                      rows={4}
                       value={locationBackground}
                       onChange={(e) => setLocationBackground(e.target.value)}
                       placeholder="Background, character limit 250"
