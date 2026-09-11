@@ -64,7 +64,7 @@ The repository is organized as a monorepo with:
 ## Setup Instructions
 ### 1. Prerequisites
 - Node.js 24
-- npm 9+
+- npm 11.6.2
 - A Supabase project (database + auth + storage)
 - A Google GenAI API key
 
@@ -76,10 +76,10 @@ git clone <your-repo-url>
 cd DnD-dynamic-character-creation
 
 cd client
-npm install
+npm ci
 
 cd ../server
-npm install
+npm ci
 ```
 
 ### 3. Configure Environment Variables
