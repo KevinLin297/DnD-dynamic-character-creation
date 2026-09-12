@@ -45,6 +45,24 @@
   border-color: var(--accent);
 }
 
+.login-container .auth-switch-prompt {
+  margin: 0;
+  text-align: center;
+}
+
+.login-container .auth-switch-prompt a {
+  color: #86a9c5;
+  text-underline-offset: 3px;
+}
+
+.login-container .auth-switch-prompt a:hover {
+  color: #a2bdd2;
+}
+
+.login-container .auth-switch-prompt a:focus-visible {
+  color: #a2bdd2;
+}
+
 .button-row {
   display: flex;
   flex-direction: row;

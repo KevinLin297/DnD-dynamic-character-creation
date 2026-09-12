@@ -56,7 +56,7 @@ export default function Sign_In () {
         <input disabled={loading} type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
         <input disabled={loading} type="password" name="password" onChange={handleInputChange} placeholder="Password" />
         <input disabled={loading} type="password" name="confirmPassword" onChange={handleInputChange} placeholder="Confirm Password" />
-        <p>Already have an account? <a href="/">Login</a></p>
+        <p className="auth-switch-prompt">Already have an account? <a href="/">Login</a></p>
         <div className='button-row'>
             <button disabled={loading} onClick={handleSignUp}>Sign Up</button>
         </div>

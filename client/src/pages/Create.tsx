@@ -147,7 +147,7 @@ export default function Create() {
     }
   }
   //might be removed
-  function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement>) {
+  function handleEnterKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter") {
       e.preventDefault();
       addLocation();
@@ -360,10 +360,10 @@ export default function Create() {
     <>
       <section className="create-header">
         <h2>Character Creation</h2>
-        <p style = {{ width: '65vw'}}>
+        <p className="create-intro-copy">
           Welcome to the character creation page! Here, you can create and customize your own unique character for your Dungeons & Dragons adventures. Whether you're a seasoned player or new to the game, our character creation tool will guide you through the process step by step.
         </p>
-        <p style = {{ width: '65vw'}}>
+        <p className="create-intro-copy">
           Start by choosing your character
           and class, then customize their appearance, background, and abilities. You can also select equipment and spells to make your character truly your own. Once you're satisfied with your creation, you can save it and use it in your next D&D campaign!
         </p>
@@ -372,10 +372,10 @@ export default function Create() {
       <section className="create-form">
         <div className="background-display">
           <h3>Character Info</h3>
-          <p style = {{ width: '65vw'}}>
+          <p className="create-instructions">
             Fill out the form below to create your character's information. Any non-filled fields will be auto generated as befitting any present fields.
           </p>
-          <p style = {{ width: '65vw'}}>
+          <p className="create-instructions">
             Any invalidations in character level in relation to hp or ability modifiers will issue a warning prior to generation.
             Character's level will not be modified or generated, but stat rolls and hp will be affected by level.
           </p>
@@ -435,7 +435,7 @@ export default function Create() {
                   <h3>Appearance</h3>
                   <div className="appearance-display">
                     {(previewImageUrl || charInfo.image_url) !== '' ? (
-                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="character-image" />
+                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="create-character-image" />
                     ) : (
                       <div className="placeholder-image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
                     )
@@ -449,24 +449,24 @@ export default function Create() {
                     onChange={(e) => textareaChangeHandler(e)}
                     placeholder="Describe your character's appearance, character limit 500"
                   />
-                  <div style = {{display: 'flex', flexDirection: 'row', alignItems: 'center'}}>
-                  <input className='appearance-file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
-                  <button
-                    disabled={saveloading || loading}
-                    type="button"
-                    onClick={() => {
-                      setImageFile(null);
-                      if (previewImageUrl) {
-                        URL.revokeObjectURL(previewImageUrl);
-                        setPreviewImageUrl(null);
-                      }
-                      dispatch({ type: 'SET_FIELD', field: 'image_url', value: '' });
-                      dispatch({ type: 'SET_FIELD', field: 'image_path', value: '' });
-                    }}
-                    className='button'
-                  >
-                    Remove Image
-                  </button>
+                  <div className="appearance-file-actions">
+                    <input className='appearance-file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
+                    <button
+                      disabled={saveloading || loading}
+                      type="button"
+                      onClick={() => {
+                        setImageFile(null);
+                        if (previewImageUrl) {
+                          URL.revokeObjectURL(previewImageUrl);
+                          setPreviewImageUrl(null);
+                        }
+                        dispatch({ type: 'SET_FIELD', field: 'image_url', value: '' });
+                        dispatch({ type: 'SET_FIELD', field: 'image_path', value: '' });
+                      }}
+                      className='button appearance-remove-button'
+                    >
+                      Remove Image
+                    </button>
                   </div>
                 </div>
             </div>
@@ -519,7 +519,7 @@ export default function Create() {
               <thead>
                 <tr className="location-input-row">
                   <td>
-                    <input
+                    <textarea
                       name="locationName"
                       value={locationName}
                       onChange={(e) => setLocationName(e.target.value)}
@@ -546,12 +546,11 @@ export default function Create() {
                     />
                   </td>
 
-                  <td>
-                    <button disabled={saveloading || loading} type="button" onClick={addLocation}>
+                  <td colSpan={2} className="location-add-cell">
+                    <button className="location-add-button" disabled={saveloading || loading} type="button" onClick={addLocation}>
                       Add
                     </button>
                   </td>
-                  <td></td>
                 </tr>
               </thead>
 
@@ -591,7 +590,7 @@ export default function Create() {
             </table>
           </section>
 
-              <div style = {{display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: '20px', gap: '20px'}}>
+              <div className="create-form-actions">
                 <button disabled={saveloading || loading} type="button" onClick={() => save()} className='button'>{saveloading ? "Saving..." : "Save"}</button>
                 <button disabled={saveloading || loading} type="button" onClick={() => handlegenerate()} className='button'>{loading ? "Generating..." : "Generate"}</button>
                 <button disabled={saveloading || loading} type='reset' onClick={() => reset()} className='button'>Reset</button>
