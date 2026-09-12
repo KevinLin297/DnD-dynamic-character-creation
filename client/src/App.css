@@ -5,6 +5,8 @@
   --bg: #111315;
   --surface: #1a1d21;
   --surface-raised: #23272d;
+  --panel-dark: #14171b;
+  --field-bg: #0d0f12;
   --border: #3b424b;
   --border-strong: #59616c;
   --accent: #d1d5db;
@@ -17,7 +19,7 @@
   --success: #4ade80;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
 
-  font: 18px/145% system-ui, 'Segoe UI', sans-serif;
+  font: 18px/145% 'Trebuchet MS', 'Segoe UI', sans-serif;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -47,7 +49,7 @@ body,
   top: 0;
   left: 0;
   width: 64px;
-  min-height: 100vh;
+  height: 100vh;
   color: var(--text);
   background: var(--bg);
   padding: 24px 12px;
@@ -55,7 +57,8 @@ body,
   display: flex;
   flex-direction: column;
   gap: 14px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   transition: width 0.3s ease;
   box-sizing: border-box;
 }
@@ -99,7 +102,7 @@ body,
     --success: #4ade80;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
 
-    font: 18px/145% system-ui, 'Segoe UI', sans-serif;
+    font: 18px/145% 'Trebuchet MS', 'Segoe UI', sans-serif;
     color: var(--text);
     background: var(--bg);
     font-synthesis: none;
@@ -133,7 +136,7 @@ body,
   h3,
   h4 {
     color: var(--text-heading);
-    font-family: system-ui, 'Segoe UI', sans-serif;
+    font-family: Georgia, 'Times New Roman', serif;
     font-weight: 600;
   }
 
@@ -162,6 +165,26 @@ body,
     border-color: var(--border);
     background: var(--surface);
     color: var(--text);
+  }
+
+  input,
+  select,
+  textarea {
+    background: var(--field-bg);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+    opacity: 0.85;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
   }
 
   button:focus-visible,

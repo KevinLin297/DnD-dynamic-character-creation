@@ -66,6 +66,10 @@ export default function Char_list() {
                                         <h3>{character.name || "Unnamed Character"}</h3>
 
                                         <p>
+                                            <strong>Level:</strong> {character.level ?? 1}
+                                        </p>
+
+                                        <p>
                                             <strong>Race:</strong>{" "}
                                             {character.races?.length ? character.races.join(", ") : "Unknown"}
                                         </p>
@@ -73,10 +77,6 @@ export default function Char_list() {
                                         <p>
                                             <strong>Class:</strong>{" "}
                                             {character.classes?.length ? character.classes.join(", ") : "Unknown"}
-                                        </p>
-
-                                        <p>
-                                            <strong>Level:</strong> {character.level || 1}
                                         </p>
 
                                         <p>
@@ -101,6 +101,36 @@ export default function Char_list() {
                                             </button>
                                         </div>
                                     </div>
+
+                                    <section className="character-abilities" aria-label={`${character.name || "Character"} ability scores`}>
+                                        <h4>Ability Scores</h4>
+                                        <dl className="ability-score-grid">
+                                            <div className="ability-score">
+                                                <dt>STR</dt>
+                                                <dd>{character.str}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>DEX</dt>
+                                                <dd>{character.dex}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>CON</dt>
+                                                <dd>{character.con}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>INT</dt>
+                                                <dd>{character.int}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>WIS</dt>
+                                                <dd>{character.wis}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>CHA</dt>
+                                                <dd>{character.cha}</dd>
+                                            </div>
+                                        </dl>
+                                    </section>
                                 </div>
 
                                 <div className="character-background-section">

@@ -6,6 +6,11 @@ const readPageFile = (fileName: string) => readFileSync(
   'utf8',
 );
 
+const readClientFile = (relativePath: string) => readFileSync(
+  new URL(`../src/${relativePath}`, import.meta.url),
+  'utf8',
+);
+
 describe('page UI contracts', () => {
   it('uses a centered, muted auth switch prompt on login and sign up', () => {
     const login = readPageFile('Login.tsx');
@@ -53,6 +58,43 @@ describe('page UI contracts', () => {
     expect(styles).toContain('object-fit: cover');
   });
 
+  it('places Level below the character name and renders all six ability scores directly', () => {
+    const characterList = readPageFile('Char_list.tsx');
+    const styles = readPageFile('Char_list.css');
+    const levelPosition = characterList.indexOf('<strong>Level:');
+    const racePosition = characterList.indexOf('<strong>Race:');
+
+    expect(levelPosition).toBeGreaterThan(characterList.indexOf('<h3>'));
+    expect(levelPosition).toBeLessThan(racePosition);
+    expect(characterList).toContain('className="character-abilities"');
+    for (const ability of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
+      expect(characterList).toContain(`<dd>{character.${ability}}</dd>`);
+    }
+    expect(styles).toContain('.ability-score-grid');
+    expect(styles).toContain('@media (max-width: 900px)');
+  });
+
+  it('uses unified dark fields, aligned list cards, and taller location editors', () => {
+    const appStyles = readClientFile('App.css');
+    const createStyles = readPageFile('Create.css');
+    const listStyles = readClientFile('components/list_attr.css');
+
+    expect(appStyles).toContain('--field-bg: #0d0f12');
+    expect(appStyles).toContain("font: 18px/145% 'Trebuchet MS'");
+    expect(createStyles).toMatch(/\.form \.form-select,[\s\S]*?\.form \.form-input\s*\{[^}]*height:\s*40px[^}]*background:\s*var\(--field-bg\)/s);
+    expect(createStyles).toMatch(/\.list-attr-group\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
+    expect(listStyles).toMatch(/\.list-attr\s*\{[^}]*width:\s*100%[^}]*min-height:\s*190px/s);
+    expect(createStyles).toMatch(/\.location-input-row textarea\s*\{[^}]*min-height:\s*100px/s);
+    expect(createStyles).toMatch(/\.locations-table\s*\{[^}]*border-top:\s*0/s);
+  });
+
+  it('uses the darker authentication panel and input surfaces', () => {
+    const authStyles = readPageFile('Login.css');
+
+    expect(authStyles).toMatch(/\.login-container\s*\{[^}]*background:\s*var\(--panel-dark\)/s);
+    expect(authStyles).toMatch(/\.login-container input\s*\{[^}]*background:\s*var\(--field-bg\)/s);
+  });
+
   it('provides home navigation without removing profile loading feedback', () => {
     const home = readPageFile('Home.tsx');
 
@@ -61,5 +103,19 @@ describe('page UI contracts', () => {
     expect(home).toContain('to="/char_list"');
     expect(home).toContain('username');
     expect(home).toContain('<LoadingModal isOpen={loading}');
+  });
+
+  it('registers discoverable Map, Dialogue, and Combat template routes', () => {
+    const app = readClientFile('App.tsx');
+    const template = readClientFile('components/feature_template.tsx');
+
+    for (const [path, component] of [['map', 'Map'], ['dialogue', 'Dialogue'], ['combat', 'Combat']]) {
+      expect(app).toContain(`<NavLink to="/${path}"`);
+      expect(app).toContain(`<Route path="/${path}" element={<${component} />} />`);
+      expect(readPageFile(`${component}.tsx`)).toContain('<FeatureTemplate');
+    }
+    expect(template).toContain('className="feature-template-workspace"');
+    expect(template).not.toContain('<button');
+    expect(readClientFile('App.css')).toContain('overflow-y: auto');
   });
 });

@@ -1,10 +1,11 @@
 .list-attr {
-  width: 380px;
-  min-height: 150px;
+  width: 100%;
+  min-width: 0;
+  min-height: 190px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
+  gap: 16px;
+  padding: 20px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.02);
@@ -24,13 +25,13 @@
 
 .list-control {
   width: 100%;
-  height: 34px;
+  height: 40px;
   box-sizing: border-box;
 }
 
 .add-small-button {
   width: 90px;
-  height: 34px;
+  height: 40px;
 }
 
 .list-header {

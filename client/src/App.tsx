@@ -3,8 +3,12 @@ import Char_list from './pages/Char_list.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
 import Sign_In from './pages/Sign_In.tsx'
+import Map from './pages/Map.tsx'
+import Dialogue from './pages/Dialogue.tsx'
+import Combat from './pages/Combat.tsx'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
+import { GiConversation, GiCrossedSwords, GiTreasureMap } from 'react-icons/gi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
 import { useEffect } from 'react'
 import { supabase } from './supabaseClient.ts'
@@ -62,6 +66,18 @@ function App() {
             <span> <SiGooglehome className='icon'/> </span>
             <span className='linktext'>Character List </span>
           </NavLink>
+          <NavLink to="/map" className='tabdisplay'>
+            <span> <GiTreasureMap className='icon'/> </span>
+            <span className='linktext'>Map</span>
+          </NavLink>
+          <NavLink to="/dialogue" className='tabdisplay'>
+            <span> <GiConversation className='icon'/> </span>
+            <span className='linktext'>Dialogue</span>
+          </NavLink>
+          <NavLink to="/combat" className='tabdisplay'>
+            <span> <GiCrossedSwords className='icon'/> </span>
+            <span className='linktext'>Combat</span>
+          </NavLink>
           <NavLink to="/" className='tabdisplay' onClick={() => 
             handleLogout()
           }>
@@ -77,6 +93,9 @@ function App() {
           <Route path="/" element={<Login />} />
           <Route path="/create" element={<Create />} />
           <Route path="/char_list" element={<Char_list />} />
+          <Route path="/map" element={<Map />} />
+          <Route path="/dialogue" element={<Dialogue />} />
+          <Route path="/combat" element={<Combat />} />
         </Routes>
       </main>
     </div>
