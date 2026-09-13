@@ -126,6 +126,10 @@
 
 .character-abilities {
   flex: 0 0 240px;
+  height: 248px;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
   padding-left: 24px;
   border-left: 1px solid var(--border);
   text-align: left;
@@ -137,14 +141,17 @@
 }
 
 .ability-score-grid {
+  min-height: 0;
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   margin: 0;
 }
 
 .ability-score {
-  min-height: 68px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -190,6 +197,8 @@
   }
 
   .character-abilities {
+    height: auto;
+    align-self: stretch;
     flex-basis: 100%;
     padding: 20px 0 0;
     border-top: 1px solid var(--border);
@@ -198,6 +207,7 @@
 
   .ability-score-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
   }
 }
 
@@ -224,5 +234,9 @@
 
   .ability-score-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ability-score {
+    min-height: 68px;
   }
 }

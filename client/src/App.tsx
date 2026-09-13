@@ -8,7 +8,9 @@ import Dialogue from './pages/Dialogue.tsx'
 import Combat from './pages/Combat.tsx'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
-import { GiConversation, GiCrossedSwords, GiTreasureMap } from 'react-icons/gi'
+import { GiCharacter, GiConversation, GiCrossedSwords, GiDiceTwentyFacesTwenty, GiTreasureMap } from 'react-icons/gi'
+import { FaUsers } from 'react-icons/fa6'
+import { FiLogOut } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
 import { useEffect } from 'react'
 import { supabase } from './supabaseClient.ts'
@@ -50,38 +52,38 @@ function App() {
     <div className={hidesidebar ? 'auth-layout' : 'layout'}>
       {!hidesidebar && (
         <aside className="sidebar">
-          <h2 className='tabdisplay'>
-            <span> <SiGooglehome className='icon'/> </span>
+          <h2 className='tabdisplay sidebar-title'>
+            <span> <GiDiceTwentyFacesTwenty className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>D&D Character Creator </span>
           </h2>
           <NavLink to="/home" className='tabdisplay'> 
-            <span> <SiGooglehome className='icon'/> </span>
+            <span> <SiGooglehome className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Home </span>
           </NavLink>
           <NavLink to="/create" className='tabdisplay'> 
-            <span> <SiGooglehome className='icon'/> </span>
+            <span> <GiCharacter className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Create Character </span>
           </NavLink>
           <NavLink to="/char_list" className='tabdisplay'> 
-            <span> <SiGooglehome className='icon'/> </span>
+            <span> <FaUsers className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Character List </span>
           </NavLink>
           <NavLink to="/map" className='tabdisplay'>
-            <span> <GiTreasureMap className='icon'/> </span>
+            <span> <GiTreasureMap className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Map</span>
           </NavLink>
           <NavLink to="/dialogue" className='tabdisplay'>
-            <span> <GiConversation className='icon'/> </span>
+            <span> <GiConversation className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Dialogue</span>
           </NavLink>
           <NavLink to="/combat" className='tabdisplay'>
-            <span> <GiCrossedSwords className='icon'/> </span>
+            <span> <GiCrossedSwords className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Combat</span>
           </NavLink>
           <NavLink to="/" className='tabdisplay' onClick={() => 
             handleLogout()
           }>
-            <span> <SiGooglehome className='icon'/> </span>
+            <span> <FiLogOut className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Logout </span>
           </NavLink>
 				</aside>

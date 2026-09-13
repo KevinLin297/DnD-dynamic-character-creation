@@ -536,11 +536,10 @@ export async function get_char_locations(req, res) {
 
     try {
 
-        const { data: location_data, location_error } = await supabase
+        const { data: location_data, error: location_error } = await supabase
             .from('locations')
             .select()
-            .eq('char_id', char_id)
-            .eq('user_id', req.user.id);
+            .eq('char_id', char_id);
         if (location_error) {
             console.error("Supabase select error for locations:", location_error);
             return res.status(500).json({ error: "Failed to fetch character locations" });

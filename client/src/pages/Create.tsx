@@ -76,7 +76,7 @@ export default function Create() {
   const [locationError, setLocationError] = useState(''); 
 
   const[imageFile, setImageFile] = useState<File | null>(null);
-  const [saveloading, setSaveloading] = useState(saveCharacterMutation.isPending);
+  const saveloading = saveCharacterMutation.isPending;
 
   useEffect(() => {
     localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(charInfo)));
@@ -352,7 +352,6 @@ export default function Create() {
       failPop('Failed to save character. Please try again.');
       console.error('Error saving character to database:', error);
     }
-    setSaveloading(false);
     return;
   }
 
@@ -516,6 +515,13 @@ export default function Create() {
             <h3>Locations</h3>
             {locationError && <p className="error-message">{locationError}</p>}
             <table className="locations-table">
+              <colgroup>
+                <col className="location-content-column" />
+                <col className="location-content-column" />
+                <col className="location-content-column" />
+                <col className="location-action-column" />
+                <col className="location-action-column" />
+              </colgroup>
               <thead>
                 <tr className="location-input-row">
                   <td>
@@ -559,8 +565,8 @@ export default function Create() {
                   <th>Name</th>
                   <th>Relation</th>
                   <th>Background</th>
-                  <th>Remove</th>
-                  <th>Edit</th>
+                  <th className="location-action-heading">Remove</th>
+                  <th className="location-action-heading">Edit</th>
                 </tr>
 
                 {charInfo.locations.map((location) => (
@@ -568,13 +574,13 @@ export default function Create() {
                     <td>{location.name}</td>
                     <td>{location.relation}</td>
                     <td>{location.background}</td>
-                    <td>
-                      <button disabled={saveloading || loading} type="button" className="remove-button" onClick={() => removeLocation(location.clientId)}>
+                    <td className="location-action-cell">
+                      <button disabled={saveloading || loading} type="button" className="location-row-action remove-button" aria-label={`Remove ${location.name}`} onClick={() => removeLocation(location.clientId)}>
                         <BiX className='xicon'/>  
                       </button>
                     </td>
-                    <td>  
-                      <button type="button" className="edit-button" onClick={() => {
+                    <td className="location-action-cell">
+                      <button disabled={saveloading || loading} type="button" className="location-row-action edit-button" onClick={() => {
                         setLocationName(location.name);
                         setLocationRelation(location.relation);
                         setLocationBackground(location.background);

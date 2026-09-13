@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classOptions, createEmptyChar } from '../src/components/character_info';
+import { normalizeCharacter } from '../src/reducers/characterReducer';
 
 describe('characterInfo defaults', () => {
   it('creates a flat character with six zeroed ability scores', () => {
@@ -29,5 +30,23 @@ describe('characterInfo defaults', () => {
       { value: 'Wizard', label: 'Wizard' },
       { value: 'Rogue', label: 'Rogue' },
     ]));
+  });
+
+  it('normalizes persisted locations into editable rows with stable client ids', () => {
+    const character = normalizeCharacter({
+      locations: [
+        { id: 'location-1', name: 'Waterdeep', relation: 'Home', background: 'A harbor city.' },
+        { id: 'location-2', clientId: 'existing-client-id', name: 'Candlekeep', relation: 'Study', background: 'A great library.' },
+      ],
+    });
+
+    expect(character.locations[0]).toMatchObject({
+      id: 'location-1',
+      name: 'Waterdeep',
+      relation: 'Home',
+      background: 'A harbor city.',
+    });
+    expect(character.locations[0].clientId).toBeTruthy();
+    expect(character.locations[1].clientId).toBe('existing-client-id');
   });
 });
