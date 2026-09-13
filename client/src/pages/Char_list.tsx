@@ -56,7 +56,7 @@ export default function Char_list() {
                                 <div className="character-card-top">
                                     <div className="character-image-box">
                                         {character.image_url ? (
-                                            <img src={character.image_url} alt={character.name} className="character-image" />
+                                            <img src={character.image_url} alt={character.name} className="character-card-image" />
                                         ) : (
                                             <div className="character-placeholder">No Image</div>
                                         )}
@@ -64,6 +64,10 @@ export default function Char_list() {
 
                                     <div className="character-info">
                                         <h3>{character.name || "Unnamed Character"}</h3>
+
+                                        <p>
+                                            <strong>Level:</strong> {character.level ?? 1}
+                                        </p>
 
                                         <p>
                                             <strong>Race:</strong>{" "}
@@ -76,16 +80,12 @@ export default function Char_list() {
                                         </p>
 
                                         <p>
-                                            <strong>Level:</strong> {character.level || 1}
-                                        </p>
-
-                                        <p>
                                             <strong>Alignment:</strong> {character.alignment || "Unknown"}
                                         </p>
 
                                         <div className="character-actions">
                                             <button
-                                                className="edit-button"
+                                                className="character-action-button character-edit-button"
                                                 onClick={() => handleEditCharacter(character)}
                                                 disabled={editMutation.isPending || removeMutation.isPending}
                                             >
@@ -93,7 +93,7 @@ export default function Char_list() {
                                             </button>
 
                                             <button
-                                                className="remove-button"
+                                                className="character-action-button character-remove-button"
                                                 onClick={() => handleRemoveCharacter(character)}
                                                 disabled={editMutation.isPending || removeMutation.isPending}
                                             >
@@ -101,6 +101,36 @@ export default function Char_list() {
                                             </button>
                                         </div>
                                     </div>
+
+                                    <section className="character-abilities" aria-label={`${character.name || "Character"} ability scores`}>
+                                        <h4>Ability Scores</h4>
+                                        <dl className="ability-score-grid">
+                                            <div className="ability-score">
+                                                <dt>STR</dt>
+                                                <dd>{character.str}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>DEX</dt>
+                                                <dd>{character.dex}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>CON</dt>
+                                                <dd>{character.con}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>INT</dt>
+                                                <dd>{character.int}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>WIS</dt>
+                                                <dd>{character.wis}</dd>
+                                            </div>
+                                            <div className="ability-score">
+                                                <dt>CHA</dt>
+                                                <dd>{character.cha}</dd>
+                                            </div>
+                                        </dl>
+                                    </section>
                                 </div>
 
                                 <div className="character-background-section">

@@ -1,0 +1,100 @@
+.home-page {
+  width: min(1050px, 100%);
+  margin: 0 auto;
+  padding: 40px 0;
+}
+
+.home-hero {
+  max-width: 780px;
+  margin: 0 auto 48px;
+  text-align: center;
+}
+
+.home-eyebrow {
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.home-hero h1 {
+  margin: 0 0 18px;
+  font-size: clamp(2.25rem, 6vw, 4rem);
+  line-height: 1.05;
+}
+
+.home-intro {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  line-height: 1.65;
+}
+
+.home-actions h2 {
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.home-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.home-card {
+  min-height: 245px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.home-card h3 {
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+}
+
+.home-card p {
+  margin-bottom: 24px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.home-card-link {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--button-bg);
+  color: var(--text-heading);
+  text-decoration: none;
+}
+
+.home-card-link:hover {
+  border-color: var(--text-muted);
+  background: var(--button-hover-bg);
+}
+
+@media (max-width: 700px) {
+  .home-page {
+    padding: 20px 0;
+  }
+
+  .home-hero {
+    margin-bottom: 32px;
+  }
+
+  .home-card-grid {
+    grid-template-columns: 1fr;
+  }
+}

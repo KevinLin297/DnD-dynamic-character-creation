@@ -38,7 +38,7 @@ export default function Login () {
         {errors && <p className="error-message">{errors}</p>}
         <input disabled={loading} type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
         <input disabled={loading} type="password" name="password" onChange={handleInputChange} placeholder="Password" />
-        <p> Don't have an account? <a href='/sign_in'>Sign Up</a> </p>
+        <p className="auth-switch-prompt">Don't have an account? <a href='/sign_in'>Sign Up</a></p>
         <div className='button-row'>
             <button disabled={loading} onClick={handleLogin}>Login</button>
         </div>

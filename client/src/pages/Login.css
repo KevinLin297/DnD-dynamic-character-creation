@@ -4,8 +4,8 @@
   padding: 32px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--accent-bg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  background: var(--panel-dark);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
 
   display: flex;
   flex-direction: column;
@@ -34,7 +34,7 @@
   padding: 12px 14px;
   border: 2px solid var(--border);
   border-radius: 8px;
-  background: var(--accent-bg);
+  background: var(--field-bg);
   color: var(--text);
   font-size: 16px;
   box-sizing: border-box;
@@ -43,6 +43,24 @@
 .login-container input:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+.login-container .auth-switch-prompt {
+  margin: 0;
+  text-align: center;
+}
+
+.login-container .auth-switch-prompt a {
+  color: #86a9c5;
+  text-underline-offset: 3px;
+}
+
+.login-container .auth-switch-prompt a:hover {
+  color: #a2bdd2;
+}
+
+.login-container .auth-switch-prompt a:focus-visible {
+  color: #a2bdd2;
 }
 
 .button-row {
