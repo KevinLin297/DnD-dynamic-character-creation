@@ -36,14 +36,22 @@ describe('page UI contracts', () => {
     expect(styles).toContain('@media (max-width: 960px)');
   });
 
-  it('renders matching multiline location editors and a two-column Add action', () => {
+  it('gives location inputs wider columns and all row actions matching hit areas', () => {
     const create = readPageFile('Create.tsx');
+    const styles = readPageFile('Create.css');
     const locationNameEditor = /<textarea\s+name="locationName"[\s\S]*?value=\{locationName\}[\s\S]*?onKeyDown=\{handleEnterKey\}/;
 
     expect(create).toMatch(locationNameEditor);
     expect(create).toContain('<td colSpan={2} className="location-add-cell">');
     expect(create).toContain('className="location-add-button"');
-    expect(readPageFile('Create.css')).toMatch(/\.location-add-button\s*\{[^}]*height:\s*50px/s);
+    expect(create.match(/className="location-content-column"/g)).toHaveLength(3);
+    expect(create.match(/className="location-action-column"/g)).toHaveLength(2);
+    expect(create).toContain('className="location-row-action remove-button"');
+    expect(create).toContain('className="location-row-action edit-button"');
+    expect(styles).toMatch(/\.location-content-column\s*\{[^}]*width:\s*27\.333%/s);
+    expect(styles).toMatch(/\.location-action-column\s*\{[^}]*width:\s*9%/s);
+    expect(styles).toMatch(/\.location-add-button\s*\{[^}]*height:\s*50px/s);
+    expect(styles).toMatch(/\.location-row-action\s*\{[^}]*width:\s*100%[^}]*height:\s*44px/s);
   });
 
   it('isolates character list portraits and gives both actions matching dimensions', () => {
@@ -71,6 +79,9 @@ describe('page UI contracts', () => {
       expect(characterList).toContain(`<dd>{character.${ability}}</dd>`);
     }
     expect(styles).toContain('.ability-score-grid');
+    expect(styles).toMatch(/\.character-abilities\s*\{[^}]*height:\s*248px/s);
+    expect(styles).toMatch(/\.ability-score-grid\s*\{[^}]*grid-template-rows:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
+    expect(styles).toMatch(/@media \(max-width: 900px\)[\s\S]*?\.character-abilities\s*\{[^}]*height:\s*auto/s);
     expect(styles).toContain('@media (max-width: 900px)');
   });
 
@@ -117,5 +128,42 @@ describe('page UI contracts', () => {
     expect(template).toContain('className="feature-template-workspace"');
     expect(template).not.toContain('<button');
     expect(readClientFile('App.css')).toContain('overflow-y: auto');
+  });
+
+  it('uses a compact sidebar title and distinct accessible decorative icons', () => {
+    const app = readClientFile('App.tsx');
+    const styles = readClientFile('App.css');
+
+    expect(app).toContain("className='tabdisplay sidebar-title'");
+    for (const icon of ['GiDiceTwentyFacesTwenty', 'SiGooglehome', 'GiCharacter', 'FaUsers', 'FiLogOut']) {
+      expect(app).toContain(`<${icon} className='icon' aria-hidden="true" focusable="false"/>`);
+    }
+    expect(styles).toMatch(/\.sidebar \.sidebar-title\s*\{[^}]*font-size:\s*0\.9rem/s);
+  });
+
+  it('drives save progress and action disabling from the live mutation state', () => {
+    const create = readPageFile('Create.tsx');
+
+    expect(create).toContain('const saveloading = saveCharacterMutation.isPending;');
+    expect(create).not.toContain('useState(saveCharacterMutation.isPending)');
+    expect(create).toContain('<LoadingModal isOpen={saveloading} description="Saving character..." />');
+    expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => save()}');
+    expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => handlegenerate()}');
+    expect(create).toContain("disabled={saveloading || loading} type='reset'");
+    expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action remove-button"');
+    expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action edit-button"');
+    expect(create).toMatch(/const validationResult = validChar[\s\S]*?if \(validationResult != "valid"\)[\s\S]*?return;[\s\S]*?saveCharacterMutation\.mutateAsync/);
+  });
+
+  it('navigates to Create only after the edit location fetch succeeds', () => {
+    const characterList = readPageFile('Char_list.tsx');
+    const editHandler = characterList.slice(
+      characterList.indexOf('const handleEditCharacter'),
+      characterList.indexOf('const handleRemoveCharacter'),
+    );
+
+    expect(editHandler).toContain('editMutation.mutate(character, {');
+    expect(editHandler).toMatch(/onSuccess:[\s\S]*?localStorage\.setItem[\s\S]*?navigate\("\/create"\)/);
+    expect(editHandler.indexOf('navigate("/create")')).toBeGreaterThan(editHandler.indexOf('onSuccess:'));
   });
 });

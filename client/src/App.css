@@ -121,6 +121,15 @@ body,
   opacity: 1;
 }
 
+.sidebar .sidebar-title {
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.sidebar .sidebar-title .linktext {
+  white-space: nowrap;
+}
+
 
   body {
     background: var(--bg);
