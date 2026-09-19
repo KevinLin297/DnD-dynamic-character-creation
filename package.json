@@ -1,0 +1,22 @@
+{
+  "devDependencies": {
+    "supabase": "^2.117.0"
+  },
+  "name": "dnd-dynamic-character-creation",
+  "version": "1.0.0",
+  "description": "DnD Dynamic Character Creation is a full-stack web app for creating, generating, saving, editing, and managing Dungeons & Dragons characters.\r The project will eventually incorporate a browser game style campaign with procedural events and characters.\r The project combines manual character customization with AI-assisted generation for background and stat allocation, supports image upload for character portraits, and stores persistent data in Supabase.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KevinLin297/DnD-dynamic-character-creation.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/KevinLin297/DnD-dynamic-character-creation/issues"
+  },
+  "homepage": "https://github.com/KevinLin297/DnD-dynamic-character-creation#readme"
+}

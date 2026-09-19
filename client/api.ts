@@ -22,8 +22,9 @@ api.interceptors.response.use(
         if (error.response?.status === 401) {
             await supabase.auth.signOut();
             localStorage.removeItem('user');
-            localStorage.removeItem('currChar');
             localStorage.removeItem('characters');
+            localStorage.removeItem('playerDraft');
+            localStorage.removeItem('npcDraft');
             window.dispatchEvent(new Event('auth-expired'));
         }
 
