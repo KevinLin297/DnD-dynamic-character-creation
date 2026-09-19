@@ -4,16 +4,20 @@ import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
-import  {generate_background, generate_stats,generate_appearance} from '../hooks/generate.tsx';
-import type { AbilityName, CharacterField, CharacterInfo } from '../components/character_info.ts';
-import { classOptions } from '../components/character_info.ts';
+import  {generate_player_background, generate_npc_background, generate_stats, generate_appearance, type InfoKind} from '../hooks/generate.tsx';
+import type { AbilityName, EditableInfo, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
+import { classOptions, npcTypeOptions } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
-import { useSaveCharacterMutation } from '../hooks/useCharacters.ts';
+import { useSavePlayerMutation } from '../hooks/usePlayers.ts';
+import { useSaveNpcMutation } from '../hooks/useNpcs.ts';
 import {
-  characterReducer,
-  normalizeCharacter,
-  sanitizeCharacterForStorage,
-} from '../reducers/characterReducer.ts';
+  npcReducer,
+  normalizeNpc,
+  normalizePlayer,
+  playerReducer,
+  sanitizeNpcForStorage,
+  sanitizePlayerForStorage,
+} from '../reducers/infoReducer.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -27,11 +31,14 @@ import {
 // skills = ability mod +  prof bonus if proficient // for now just based off ability mod
 
 
-export default function Create() {  
-  const editableCharacterFields: CharacterField[] = [
+type CreatePageProps = { kind: InfoKind };
+
+export function CreatePage({ kind }: CreatePageProps) {
+  const isNpc = kind === 'npcs';
+  const storageKey = isNpc ? 'npcDraft' : 'playerDraft';
+  const editableInfoFields: (PlayerField | NpcField)[] = [
     'name',
     'gender',
-    'type',
     'physical_description',
     'background',
     'image_url',
@@ -39,30 +46,43 @@ export default function Create() {
     'hp',
     'level',
     'alignment',
+    ...(isNpc ? ['type' as const] : []),
   ];
 
-  const isCharacterField = (value: string): value is CharacterField => {
-    return editableCharacterFields.includes(value as CharacterField);
+  const isInfoField = (value: string): value is PlayerField | NpcField => {
+    return editableInfoFields.includes(value as PlayerField | NpcField);
   };
 
-  const saveCharacterMutation = useSaveCharacterMutation();
+  const savePlayerMutation = useSavePlayerMutation();
+  const saveNpcMutation = useSaveNpcMutation();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [popup, setpopup] = useState(false);
   const [popupMessage, setpopupMessage] = useState('');
-  const [charInfo, dispatch] = useReducer(characterReducer, undefined, (): CharacterInfo => {
-    const storedChar = localStorage.getItem('currChar');
-    if (storedChar) {
+  const reduceInfo = (state: EditableInfo, action: PlayerAction | NpcAction): EditableInfo => (
+    isNpc
+      ? npcReducer(state as ReturnType<typeof normalizeNpc>, action as NpcAction)
+      : playerReducer(state, action as PlayerAction)
+  );
+  const normalizeInfo = (value: Partial<EditableInfo> | undefined): EditableInfo => (
+    isNpc ? normalizeNpc(value) : normalizePlayer(value)
+  );
+  const sanitizeInfo = (value: EditableInfo): EditableInfo => (
+    isNpc ? sanitizeNpcForStorage(normalizeNpc(value)) : sanitizePlayerForStorage(normalizePlayer(value))
+  );
+  const [charInfo, dispatch] = useReducer(reduceInfo, undefined, (): EditableInfo => {
+    const storedInfo = localStorage.getItem(storageKey);
+    if (storedInfo) {
       try {
-        const parsedChar = JSON.parse(storedChar) as CharacterInfo;
-        if (parsedChar && typeof parsedChar === 'object') {
-          return normalizeCharacter(parsedChar);
+        const parsedInfo = JSON.parse(storedInfo) as EditableInfo;
+        if (parsedInfo && typeof parsedInfo === 'object') {
+          return normalizeInfo(parsedInfo);
         }
       } catch (error) {
-        console.error('Error parsing stored character:', error);
+        console.error('Error parsing stored draft:', error);
       }
     }
-    return normalizeCharacter(undefined);
+    return normalizeInfo(undefined);
   });
 
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
@@ -76,11 +96,14 @@ export default function Create() {
   const [locationError, setLocationError] = useState(''); 
 
   const[imageFile, setImageFile] = useState<File | null>(null);
-  const saveloading = saveCharacterMutation.isPending;
+  const saveloading = savePlayerMutation.isPending || saveNpcMutation.isPending;
 
   useEffect(() => {
-    localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(charInfo)));
-  }, [charInfo]);
+    const storedInfo = isNpc
+      ? sanitizeNpcForStorage(normalizeNpc(charInfo))
+      : sanitizePlayerForStorage(normalizePlayer(charInfo));
+    localStorage.setItem(storageKey, JSON.stringify(storedInfo));
+  }, [charInfo, isNpc, storageKey]);
 
   useEffect(() => {
     return () => {
@@ -114,7 +137,7 @@ export default function Create() {
         else if (value === '') {
           value = '0';
         }
-        if (isCharacterField(name)) {
+        if (isInfoField(name)) {
           dispatch({
             type: 'SET_FIELD',
             field: name,
@@ -123,7 +146,7 @@ export default function Create() {
         }
         return;
       }
-      if (isCharacterField(name)) {
+      if (isInfoField(name)) {
         dispatch({
           type: 'SET_FIELD',
           field: name,
@@ -135,14 +158,14 @@ export default function Create() {
 
   const selectChangeHandler = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.target;
-    if (isCharacterField(name)) {
+    if (isInfoField(name)) {
       dispatch({ type: 'SET_FIELD', field: name, value });
     }
   }
 
   const  textareaChangeHandler = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    if (isCharacterField(name)) {
+    if (isInfoField(name)) {
       dispatch({ type: 'SET_FIELD', field: name, value });
     }
   }
@@ -240,7 +263,7 @@ export default function Create() {
 
   const reset = () => {
     console.log("character info before reset:", charInfo);
-    localStorage.removeItem('currChar');
+    localStorage.removeItem(storageKey);
     setLocationError('');
     setpopupMessage('');
     setEditingLocationClientId('');
@@ -268,12 +291,14 @@ export default function Create() {
       return;
     }
 
-    let updatedChar = normalizeCharacter({ ...charInfo });
+    let updatedChar = normalizeInfo({ ...charInfo });
 
     //generate background
     if (updatedChar.name === '' || updatedChar.locations.length === 0 || updatedChar.background === ''|| updatedChar.titles.length === 0 || updatedChar.races.length === 0 || updatedChar.gender === ''|| updatedChar.alignment === ''  || updatedChar.classes.length === 0) {
       try {
-        updatedChar = await generate_background(updatedChar);
+        updatedChar = isNpc
+          ? await generate_npc_background(normalizeNpc(updatedChar))
+          : await generate_player_background(normalizePlayer(updatedChar));
       }
       catch (error) {
         console.error('Error generating character:', error);
@@ -281,13 +306,12 @@ export default function Create() {
         setLoading(false);
         return;
       }
-      // console.log("local storage after generation:", localStorage.getItem('currChar'));
     }
 
     // create stats and classes
     if(updatedChar.str === 0 || updatedChar.dex === 0 || updatedChar.con === 0 || updatedChar.int === 0 || updatedChar.wis === 0 || updatedChar.cha === 0 || updatedChar.hp === 0) {
       try {
-        updatedChar = await generate_stats(updatedChar);
+        updatedChar = await generate_stats(updatedChar, kind);
       }
       catch (error) {
         console.error('Error generating character:', error);
@@ -302,7 +326,7 @@ export default function Create() {
     if (updatedChar.image_url === '' && imageGenerationEnabled) {
       console.log("attemping image generation");
       try {
-        updatedChar = await generate_appearance(updatedChar);
+        updatedChar = await generate_appearance(updatedChar, kind);
       } catch (error) {
         console.error('Error generating character:', error);
         failPop('Failed to generate character appearance. Please try again.');
@@ -311,7 +335,7 @@ export default function Create() {
       }
     }
 
-    dispatch({ type: 'REPLACE', character: normalizeCharacter(updatedChar) });
+    dispatch({ type: 'REPLACE', info: normalizeInfo(updatedChar) } as PlayerAction | NpcAction);
     successPop('Character generation complete!');
     setLoading(false);
     return;
@@ -319,7 +343,7 @@ export default function Create() {
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(charInfo)));
+    localStorage.setItem(storageKey, JSON.stringify(sanitizeInfo(charInfo)));
   }
 
   async function save(){
@@ -331,19 +355,18 @@ export default function Create() {
     }
 
     try {
-      const savedCharacter = await saveCharacterMutation.mutateAsync({
-        character: normalizeCharacter({ ...charInfo }),
-        imageFile,
-      });
+      const savedInfo = isNpc
+        ? await saveNpcMutation.mutateAsync({ npc: normalizeNpc(charInfo), imageFile })
+        : await savePlayerMutation.mutateAsync({ player: normalizePlayer(charInfo), imageFile });
 
-      dispatch({ type: 'REPLACE', character: savedCharacter });
+      dispatch({ type: 'REPLACE', info: savedInfo } as PlayerAction | NpcAction);
       setImageFile(null);
       if (previewImageUrl) {
         URL.revokeObjectURL(previewImageUrl);
         setPreviewImageUrl(null);
       }
 
-      localStorage.setItem('currChar', JSON.stringify(sanitizeCharacterForStorage(savedCharacter)));
+      localStorage.setItem(storageKey, JSON.stringify(sanitizeInfo(savedInfo)));
 
       setLocationError('');
       successPop('Character saved successfully!');
@@ -358,7 +381,7 @@ export default function Create() {
   return (
     <>
       <section className="create-header">
-        <h2>Character Creation</h2>
+        <h2>{isNpc ? 'NPC Creation' : 'Player Creation'}</h2>
         <p className="create-intro-copy">
           Welcome to the character creation page! Here, you can create and customize your own unique character for your Dungeons & Dragons adventures. Whether you're a seasoned player or new to the game, our character creation tool will guide you through the process step by step.
         </p>
@@ -370,7 +393,7 @@ export default function Create() {
       
       <section className="create-form">
         <div className="background-display">
-          <h3>Character Info</h3>
+          <h3>{isNpc ? 'NPC Info' : 'Player Info'}</h3>
           <p className="create-instructions">
             Fill out the form below to create your character's information. Any non-filled fields will be auto generated as befitting any present fields.
           </p>
@@ -384,13 +407,14 @@ export default function Create() {
               <div className='character-form-grid'>
                 <label >Character Name:</label>
                 <input className='form-input' type="text" autoCorrect='off' id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
-                <label >Character Type:</label>
-                <select className='form-input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
-                  <option value="Player" defaultChecked>Player</option>
-                  <option value="Non-Player Enemy">Non-Player Enemy</option>
-                  <option value="Non-Player Neutral">Non-Player Neutral</option>
-                  <option value="Non-Player Ally">Non-Player Ally</option>
-                </select>
+                {isNpc && 'type' in charInfo && (
+                  <>
+                    <label>NPC Type:</label>
+                    <select className='form-input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
+                      {npcTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
+                    </select>
+                  </>
+                )}
                 <label >Character Gender:</label>
                 <select className='form-input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
                   <option value="" defaultChecked>Randomize</option>
@@ -610,4 +634,8 @@ export default function Create() {
       <PopupModal isOpen={popup} isSuccess={success} message={popupMessage} onClose={() => setpopup(false)} />
     </>
   )
+}
+
+export default function Create() {
+  return <CreatePage kind="players" />;
 }

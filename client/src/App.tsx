@@ -1,4 +1,5 @@
 import Create from './pages/Create.tsx'
+import CreateNpc from './pages/CreateNpc.tsx'
 import Char_list from './pages/Char_list.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
@@ -44,8 +45,9 @@ function App() {
   async function handleLogout() {
     await supabase.auth.signOut();
     localStorage.removeItem('user');
-    localStorage.removeItem('currChar');
     localStorage.removeItem('characters');
+    localStorage.removeItem('playerDraft');
+    localStorage.removeItem('npcDraft');
     navigate('/');
   }
   return (
@@ -63,6 +65,10 @@ function App() {
           <NavLink to="/create" className='tabdisplay'> 
             <span> <GiCharacter className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Create Character </span>
+          </NavLink>
+          <NavLink to="/create-npc" className='tabdisplay'>
+            <span> <GiCharacter className='icon' aria-hidden="true" focusable="false"/> </span>
+            <span className='linktext'>Create NPC </span>
           </NavLink>
           <NavLink to="/char_list" className='tabdisplay'> 
             <span> <FaUsers className='icon' aria-hidden="true" focusable="false"/> </span>
@@ -94,6 +100,7 @@ function App() {
           <Route path="/sign_in" element={<Sign_In />} />
           <Route path="/" element={<Login />} />
           <Route path="/create" element={<Create />} />
+          <Route path="/create-npc" element={<CreateNpc />} />
           <Route path="/char_list" element={<Char_list />} />
           <Route path="/map" element={<Map />} />
           <Route path="/dialogue" element={<Dialogue />} />

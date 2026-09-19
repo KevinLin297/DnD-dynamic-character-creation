@@ -144,15 +144,26 @@ describe('page UI contracts', () => {
   it('drives save progress and action disabling from the live mutation state', () => {
     const create = readPageFile('Create.tsx');
 
-    expect(create).toContain('const saveloading = saveCharacterMutation.isPending;');
-    expect(create).not.toContain('useState(saveCharacterMutation.isPending)');
+    expect(create).toContain('const saveloading = savePlayerMutation.isPending || saveNpcMutation.isPending;');
     expect(create).toContain('<LoadingModal isOpen={saveloading} description="Saving character..." />');
     expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => save()}');
     expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => handlegenerate()}');
     expect(create).toContain("disabled={saveloading || loading} type='reset'");
     expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action remove-button"');
     expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action edit-button"');
-    expect(create).toMatch(/const validationResult = validChar[\s\S]*?if \(validationResult != "valid"\)[\s\S]*?return;[\s\S]*?saveCharacterMutation\.mutateAsync/);
+    expect(create).toMatch(/const validationResult = validChar[\s\S]*?if \(validationResult != "valid"\)[\s\S]*?return;[\s\S]*?saveNpcMutation\.mutateAsync/);
+  });
+
+  it('keeps player and NPC creation separate', () => {
+    const app = readClientFile('App.tsx');
+    const create = readPageFile('Create.tsx');
+    const createNpc = readPageFile('CreateNpc.tsx');
+
+    expect(app).toContain('<Route path="/create" element={<Create />} />');
+    expect(app).toContain('<Route path="/create-npc" element={<CreateNpc />} />');
+    expect(createNpc).toContain('<CreatePage kind="npcs" />');
+    expect(create).toContain('const storageKey = isNpc ? \'npcDraft\' : \'playerDraft\';');
+    expect(create).toContain("{isNpc && 'type' in charInfo && (");
   });
 
   it('navigates to Create only after the edit location fetch succeeds', () => {
