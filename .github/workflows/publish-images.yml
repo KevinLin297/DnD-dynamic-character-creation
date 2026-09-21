@@ -1,0 +1,64 @@
+name: Publish images
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-images
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Check frontend build variables
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$VITE_SUPABASE_URL" || { echo "Missing VITE_SUPABASE_URL"; exit 1; }
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "Missing VITE_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build images
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          docker build \
+            --file server/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/KevinLin297/DnD-dynamic-character-creation" \
+            --tag "ghcr.io/kevinlin297/dnd-backend:${GITHUB_SHA}" \
+            server
+
+          docker build \
+            --file client/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/KevinLin297/DnD-dynamic-character-creation" \
+            --build-arg "VITE_API_URL=/api" \
+            --build-arg "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" \
+            --build-arg "VITE_SUPABASE_PUBLISHABLE_KEY=${VITE_SUPABASE_PUBLISHABLE_KEY}" \
+            --tag "ghcr.io/kevinlin297/dnd-frontend:${GITHUB_SHA}" \
+            client
+
+      - name: Push images
+        run: |
+          docker push "ghcr.io/kevinlin297/dnd-backend:${GITHUB_SHA}"
+          docker push "ghcr.io/kevinlin297/dnd-frontend:${GITHUB_SHA}"
