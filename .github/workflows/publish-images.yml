@@ -55,7 +55,7 @@ jobs:
             --file client/Dockerfile \
             --label "org.opencontainers.image.source=https://github.com/KevinLin297/DnD-dynamic-character-creation" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --build-arg "VITE_API_URL=/api" \
+            --build-arg "VITE_API_URL=" \
             --build-arg "VITE_SUPABASE_URL=${VITE_SUPABASE_URL}" \
             --build-arg "VITE_SUPABASE_PUBLISHABLE_KEY=${VITE_SUPABASE_PUBLISHABLE_KEY}" \
             --tag "ghcr.io/kevinlin297/dnd-frontend:${GITHUB_SHA}" \
