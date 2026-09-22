@@ -26,12 +26,22 @@ const upload = multer({
 
 router.use(authMiddleware);
 
+function characterKind(kind) {
+    return (req, _res, next) => {
+        req.characterKind = kind;
+        next();
+    };
+}
+
+router.get('/characters/players', characterKind('player'), get_character_list);
+router.post('/characters/players', characterKind('player'), upload_character);
+router.put('/characters/players/:charId', characterKind('player'), upload_character);
+router.get('/characters/npcs', characterKind('npc'), get_character_list);
+router.post('/characters/npcs', characterKind('npc'), upload_character);
+router.put('/characters/npcs/:charId', characterKind('npc'), upload_character);
 router.get('/characters', get_character_list);
 router.post('/characters', upload_character);
-router.put('/characters/:charId', (req, _res, next) => {
-    req.body.id = req.params.charId;
-    next();
-}, upload_character);
+router.put('/characters/:charId', upload_character);
 router.delete('/characters/:charId', delete_character);
 router.get('/characters/:charId/locations', get_char_locations);
 

@@ -74,15 +74,15 @@ export async function generate_stats(
         try {
             const response = await api.post('/api/characters/generation/stats', {
                 stats: {
-                    str: char.str,
-                    dex: char.dex,
-                    con: char.con,
-                    int: char.int,
-                    wis: char.wis,
-                    cha: char.cha,
+                    str: updatedChar.str,
+                    dex: updatedChar.dex,
+                    con: updatedChar.con,
+                    int: updatedChar.int,
+                    wis: updatedChar.wis,
+                    cha: updatedChar.cha,
                 },
                 ASbonuses: ASbonuses,
-                classes: char.classes,
+                classes: updatedChar.classes,
             });
             Object.assign(updatedChar, response.data);
             // console.log("Character update after stats generation:", updatedChar);
@@ -110,6 +110,7 @@ export async function generate_background(
             wis: char.wis,
             cha: char.cha,
             background: char.background,
+            physical_description: char.physical_description,
             locations: char.locations,
             name: char.name,
             gender: char.gender,
@@ -121,6 +122,7 @@ export async function generate_background(
         });
         updatedChar.gender = response.data.gender;
         updatedChar.background = response.data.background;
+        updatedChar.physical_description = response.data.physical_description;
         updatedChar.locations = response.data.locations;
         updatedChar.alignment = response.data.alignment;
         updatedChar.type = response.data.type;
@@ -154,6 +156,7 @@ export async function generate_appearance(
             alignment: char.alignment,
         });
         updatedChar.image_url = response.data.image_url;
+        updatedChar.image_path = response.data.image_path;
         console.log("Image generated:", updatedChar.image_url);
     } catch (error) {
         console.error('Error generating character:', error);

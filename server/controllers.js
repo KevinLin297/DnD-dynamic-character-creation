@@ -4,7 +4,7 @@ import multer from 'multer';
 import crypto from 'crypto';
 import { createClient } from "@supabase/supabase-js";
 import { checkCharacterAccess } from './services/characterAccess.js';
-import { prepareCharacterInsert } from './services/characterData.js';
+import { isPlayer, NPC_TYPES, prepareCharacterInsert } from './services/characterData.js';
 import { parseGeminiJson } from './services/aiResponse.js';
 
 dotenv.config();
@@ -40,7 +40,11 @@ export async function generate_background(req, res) {
             wis: blankIfEmpty(req.body.wis),
             cha: blankIfEmpty(req.body.cha),
         };
-        const type = blankIfEmpty(req.body.type);
+        const type = req.body.type === undefined || req.body.type === null || req.body.type === ''
+            ? 'Player' : req.body.type;
+        if (type !== 'Player' && !NPC_TYPES.includes(type)) {
+            return res.status(400).json({ error: 'Invalid character type' });
+        }
         const name = blankIfEmpty(req.body.name);
         const races = blankIfEmpty(req.body.races);
         const titles = blankIfEmpty(req.body.titles);
@@ -48,7 +52,7 @@ export async function generate_background(req, res) {
         const alignment = blankIfEmpty(req.body.alignment);
         const gender = blankIfEmpty(req.body.gender);
         const locations = blankIfEmpty(req.body.locations);
-        const physicalDescription = blankIfEmpty(req.body.physicalDescription);
+        const physicalDescription = blankIfEmpty(req.body.physical_description);
         const locationsText = Array.isArray(locations)
 
         ? locations.map(location => {
@@ -77,7 +81,7 @@ export async function generate_background(req, res) {
         {
         "name": "string",
         "type": "string",
-        "physicalDescription": "string",
+        "physical_description": "string",
         "background": "string",
         "locations": [
             {
@@ -103,12 +107,13 @@ export async function generate_background(req, res) {
         "cha": ${JSON.stringify(abilityScores.cha)},
         "name": ${JSON.stringify(name)},
         "type": ${JSON.stringify(type)},
-        "physicalDescription": ${JSON.stringify(physicalDescription)},
+        "physical_description": ${JSON.stringify(physicalDescription)},
         "background": ${JSON.stringify(background)},
         "locations": ${JSON.stringify(locations)},
         "races": ${JSON.stringify(races)},
         "alignment": ${JSON.stringify(alignment)},
         "titles": ${JSON.stringify(titles)},
+        "classes": ${JSON.stringify(classes)},
         "gender": ${JSON.stringify(gender)}
         }
         `;
@@ -120,7 +125,34 @@ export async function generate_background(req, res) {
             ]
         });
 
-        const parsedData = parseGeminiJson(response.text);
+        let parsedData;
+        try {
+            parsedData = parseGeminiJson(response.text);
+        } catch {
+            return res.status(502).json({ error: 'Invalid generated background' });
+        }
+        if (!parsedData || typeof parsedData !== 'object' || Array.isArray(parsedData) ||
+            typeof parsedData.name !== 'string' || typeof parsedData.background !== 'string' ||
+            typeof parsedData.physical_description !== 'string' || !Array.isArray(parsedData.locations) ||
+            !Array.isArray(parsedData.races) || !Array.isArray(parsedData.titles) ||
+            !Array.isArray(parsedData.classes) || typeof parsedData.alignment !== 'string' ||
+            typeof parsedData.gender !== 'string' ||
+            (parsedData.type !== 'Player' && !NPC_TYPES.includes(parsedData.type)) ||
+            parsedData.locations.some(location => !location || typeof location.name !== 'string' ||
+                typeof location.relation !== 'string' || typeof location.background !== 'string') ||
+            ['races', 'titles', 'classes'].some(field => parsedData[field].some(value => typeof value !== 'string'))) {
+            return res.status(502).json({ error: 'Invalid generated background' });
+        }
+        const supplied = req.body;
+        for (const field of ['name', 'background', 'physical_description', 'alignment', 'gender',
+            'locations', 'races', 'titles', 'classes']) {
+            if (supplied[field] !== undefined && supplied[field] !== null &&
+                !(typeof supplied[field] === 'string' && supplied[field].trim() === '') &&
+                !(Array.isArray(supplied[field]) && supplied[field].length === 0)) {
+                parsedData[field] = supplied[field];
+            }
+        }
+        parsedData.type = type;
         res.json(parsedData);
 
     } catch (error) {
@@ -135,7 +167,6 @@ export async function generate_background(req, res) {
 
 //misleading actually just allocates AS bonuses based on class and existing stats, does not generate new stats from scratch. See prompt for details.
 export async function generate_stats(req, res) {
-    const user_id = req.user.id;
     const stats = blankIfEmpty(req.body.stats);
     const classes = blankIfEmpty(req.body.classes);
     const ASbonuses = blankIfEmpty(req.body.ASbonuses);
@@ -174,7 +205,16 @@ export async function generate_stats(req, res) {
             ]
         });
 
-        const parsedData = parseGeminiJson(response.text);
+        let parsedData;
+        try {
+            parsedData = parseGeminiJson(response.text);
+        } catch {
+            return res.status(502).json({ error: 'Invalid generated stats' });
+        }
+        if (!parsedData || ['str', 'dex', 'con', 'int', 'wis', 'cha'].some(
+            stat => !Number.isFinite(parsedData[stat]))) {
+            return res.status(502).json({ error: 'Invalid generated stats' });
+        }
         res.json(parsedData);
     } catch (error) {
         console.error("Error in generate_stats function:", error);
@@ -195,7 +235,7 @@ export async function generate_appearance(req, res) {
     const name = blankIfEmpty(req.body.name);
     const races = blankIfEmpty(req.body.races);
     const titles = blankIfEmpty(req.body.titles);
-    const physicalDescription = blankIfEmpty(req.body.physicalDescription);
+    const physicalDescription = blankIfEmpty(req.body.physical_description);
     const classes = blankIfEmpty(req.body.classes);
     const alignment = blankIfEmpty(req.body.alignment);
     const gender = blankIfEmpty(req.body.gender);
@@ -221,7 +261,7 @@ export async function generate_appearance(req, res) {
     "type": ${JSON.stringify(type)},
     "races": ${JSON.stringify(races)},
     "titles": ${JSON.stringify(titles)},
-    "physicalDescription": ${JSON.stringify(physicalDescription)},
+    "physical_description": ${JSON.stringify(physicalDescription)},
     "classes": ${JSON.stringify(classes)},
     "alignment": ${JSON.stringify(alignment)},
     "gender": ${JSON.stringify(gender)},
@@ -231,15 +271,16 @@ export async function generate_appearance(req, res) {
 
     try {
         const response = await ai.models.generateContent({
-            model: 'gemini-2.5-flash-lite',
+            model: 'gemini-2.5-flash-image',
             contents: [
                 { text: prompt }
-            ]
+            ],
+            config: { responseModalities: ['IMAGE'] },
         });
 
-        const parts = response.candidates[0].content.parts;
+        const parts = response.candidates?.[0]?.content?.parts;
         if (!parts || parts.length === 0) {
-            return res.status(599).json({ error: "Failed to generate image" });
+            return res.status(502).json({ error: "Failed to generate image" });
         }
         let imageurl = null;
         let imagepath = null;
@@ -247,7 +288,7 @@ export async function generate_appearance(req, res) {
         const bucketName = "char_images";
 
         for (const part of parts) {
-            if (part.inlineData){
+            if (part.inlineData?.data && part.inlineData?.mimeType?.startsWith('image/')) {
                 const imagebuffer = Buffer.from(part.inlineData.data, 'base64');
                 const mimetype = part.inlineData.mimeType;
 
@@ -271,12 +312,13 @@ export async function generate_appearance(req, res) {
                     .getPublicUrl(filePath);
 
                 imageurl = publicUrlData.publicUrl;
+                imagepath = filePath;
             }
         }
         if (imageurl) {
-            return res.json({ imageUrl: imageurl });
+            return res.json({ image_url: imageurl, image_path: imagepath });
         } else {
-            return res.status(500).json({ error: "Failed to generate image" });
+            return res.status(502).json({ error: "Failed to generate image" });
         }
     }
     catch (error) {
@@ -329,19 +371,43 @@ export async function upload_character(req, res) {
     const user_id = req.user.id;
 
     try {
-        if (req.body.id !== 0 && req.body.id !== '0') {
-            const character = await checkCharacterAccess(supabase, req.body.id, user_id);
-            const characterData = { ...req.body };
-            const characterId = characterData.id;
-            const locations = characterData.locations || [];
-            delete characterData.id;
-            delete characterData.locations;
-            delete characterData.user_id;
-
-            if (!character && req.body.id != 0) {
+        const characterId = req.params?.charId ?? (req.body?.id && String(req.body.id) !== '0' ? req.body.id : null);
+        let existingType = null;
+        if (characterId) {
+            const { data: character, error: accessError } = await supabase
+                .from('characters')
+                .select('id, type')
+                .eq('id', characterId)
+                .eq('user_id', user_id)
+                .maybeSingle();
+            if (accessError) {
+                console.error('Supabase access error:', accessError);
+                return res.status(500).json({ error: 'Failed to check character access' });
+            }
+            if (!character || (req.characterKind === 'player' && !isPlayer(character.type)) ||
+                (req.characterKind === 'npc' && isPlayer(character.type))) {
                 console.error("User does not have access to this character");
                 return res.status(404).json({ error: "User does not have access to this character" });
             }
+            existingType = character.type ?? 'Player';
+        }
+
+        let prepared;
+        try {
+            prepared = prepareCharacterInsert(req.body, user_id, req.characterKind, existingType);
+        } catch (error) {
+            if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+            throw error;
+        }
+        const { characterRow, locations } = prepared;
+
+        if (characterId) {
+            if (characterRow.type !== existingType) {
+                return res.status(400).json({ error: 'Cannot change character type through this endpoint' });
+            }
+
+            const characterData = { ...characterRow };
+            delete characterData.user_id;
 
             const { data, error } = await supabase
                 .from('characters')
@@ -452,11 +518,9 @@ export async function upload_character(req, res) {
             });
         }
 
-        const { characterRow: characterData, locations } = prepareCharacterInsert(req.body, user_id);
-
         const { data, error } = await supabase
             .from('characters')
-            .insert(characterData)
+            .insert(characterRow)
             .select()
             .single();
         if (error) {
@@ -517,6 +581,8 @@ export async function get_character_list(req, res) {
         const processed_char_data = [];
         let temp;
         for (const char of char_data) {
+            if (req.characterKind === 'player' && !isPlayer(char.type)) continue;
+            if (req.characterKind === 'npc' && !NPC_TYPES.includes(char.type)) continue;
             temp = { ...char };
             processed_char_data.push(temp);
         }
