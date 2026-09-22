@@ -2,51 +2,64 @@ import express from 'express';
 import multer from 'multer';
 import { authMiddleware } from './auth/authMiddleware.js';
 import {
-    generate_background,
-    generate_stats,
-    generate_appearance,
-    submit_image,
-    upload_character,
-    get_character_list,
-    delete_character,
-    get_char_locations
+  delete_npc,
+  delete_player,
+  generate_npc_appearance,
+  generate_npc_background,
+  generate_npc_stats,
+  generate_player_appearance,
+  generate_player_background,
+  generate_player_stats,
+  get_npc,
+  get_npc_locations,
+  get_player,
+  get_player_locations,
+  list_npcs,
+  list_players,
+  save_npc,
+  save_player,
+  submit_image,
 } from './controllers.js';
 
 const router = express.Router();
-router.get('/', (req, res) => {
-        console.log("Hey youre on the home page!")
-        res.send("hi");
-    }
-)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
-const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024 }, // limit file size to 5MB
-});
-
+router.get('/', (_req, res) => res.send('hi'));
 router.use(authMiddleware);
 
-function characterKind(kind) {
-    return (req, _res, next) => {
-        req.characterKind = kind;
-        next();
-    };
+function registerInfoRoutes(path, handlers) {
+  router.get(path, handlers.list);
+  router.post(path, handlers.save);
+  router.get(`${path}/:infoId`, handlers.get);
+  router.put(`${path}/:infoId`, handlers.save);
+  router.delete(`${path}/:infoId`, handlers.remove);
+  router.get(`${path}/:infoId/locations`, handlers.locations);
+  router.post(`${path}/generation/background`, handlers.background);
+  router.post(`${path}/generation/stats`, handlers.stats);
+  router.post(`${path}/generation/appearance`, handlers.appearance);
+  router.post(`${path}/images`, upload.single('image'), submit_image);
 }
 
-router.get('/characters/players', characterKind('player'), get_character_list);
-router.post('/characters/players', characterKind('player'), upload_character);
-router.put('/characters/players/:charId', characterKind('player'), upload_character);
-router.get('/characters/npcs', characterKind('npc'), get_character_list);
-router.post('/characters/npcs', characterKind('npc'), upload_character);
-router.put('/characters/npcs/:charId', characterKind('npc'), upload_character);
-router.get('/characters', get_character_list);
-router.post('/characters', upload_character);
-router.put('/characters/:charId', upload_character);
-router.delete('/characters/:charId', delete_character);
-router.get('/characters/:charId/locations', get_char_locations);
+registerInfoRoutes('/players', {
+  list: list_players,
+  get: get_player,
+  save: save_player,
+  remove: delete_player,
+  locations: get_player_locations,
+  background: generate_player_background,
+  stats: generate_player_stats,
+  appearance: generate_player_appearance,
+});
 
-router.post('/characters/generation/background', generate_background);
-router.post('/characters/generation/stats', generate_stats);
-router.post('/characters/generation/appearance', generate_appearance);
-router.post('/characters/images', upload.single('image'), submit_image);
+registerInfoRoutes('/npcs', {
+  list: list_npcs,
+  get: get_npc,
+  save: save_npc,
+  remove: delete_npc,
+  locations: get_npc_locations,
+  background: generate_npc_background,
+  stats: generate_npc_stats,
+  appearance: generate_npc_appearance,
+});
+
 export default router;

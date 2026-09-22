@@ -1,7 +1,7 @@
 # DnD Dynamic Character Creation
 
 ## Description
-DnD Dynamic Character Creation is a full-stack web app for creating, generating, saving, editing, and managing Dungeons & Dragons characters.
+DnD Dynamic Character Creation is a full-stack web app for creating, generating, saving, editing, and managing Dungeons & Dragons players and NPCs.
 The project will eventually incorporate a browser game style campaign with procedural events and characters.
 The project combines manual character customization with AI-assisted generation for background and stat allocation, supports image upload for character portraits, and stores persistent data in Supabase.
 
@@ -11,8 +11,8 @@ The repository is organized as a monorepo with:
 
 ## Features
 - Authentication-aware API requests via Supabase session tokens
-- Character creation form with:
-	- Core metadata (name, type, alignment, gender)
+- Separate player (`/create`) and NPC (`/create-npc`) creation forms with:
+	- Core metadata (name, alignment, and gender, plus an NPC-only type)
 	- Ability scores, level, and HP
 	- Background and appearance text
 	- Classes, races, and titles lists
@@ -132,20 +132,32 @@ DnD-dynamic-character-creation/
 ## API Overview
 Base path: `/api`
 
-### Character Routes
-- `GET /characters` -> List current user's characters
-- `POST /characters` -> Create a character
-- `PUT /characters/:charId` -> Update a character
-- `DELETE /characters/:charId` -> Delete a character
-- `GET /characters/:charId/locations` -> Fetch a character's locations
+### Player Routes
+- `GET /players` -> List the current user's players
+- `POST /players` -> Create a player
+- `GET /players/:infoId` -> Fetch a player and their locations
+- `PUT /players/:infoId` -> Update a player
+- `DELETE /players/:infoId` -> Delete a player
+- `GET /players/:infoId/locations` -> Fetch a player's locations
+
+### NPC Routes
+- `GET /npcs` -> List the current user's NPCs
+- `POST /npcs` -> Create an NPC
+- `GET /npcs/:infoId` -> Fetch an NPC and their locations
+- `PUT /npcs/:infoId` -> Update an NPC
+- `DELETE /npcs/:infoId` -> Delete an NPC
+- `GET /npcs/:infoId/locations` -> Fetch an NPC's locations
 
 ### Generation Routes
-- `POST /characters/generation/background`
-- `POST /characters/generation/stats`
-- `POST /characters/generation/appearance`
+- `POST /players/generation/{background|stats|appearance}`
+- `POST /npcs/generation/{background|stats|appearance}`
 
 ### Image Route
-- `POST /characters/images` -> Upload character image
+- `POST /players/images` -> Upload a player image
+- `POST /npcs/images` -> Upload an NPC image
+
+### Database Migration
+The migration in `supabase/migrations/202609190001_split_players_and_npcs.sql` preserves existing IDs while splitting legacy `characters` and `locations` data into `players`, `player_locations`, `npcs`, and `npc_locations`. Apply it through the normal Supabase migration workflow after backing up the database; the application does not apply migrations at runtime.
 
 ## Available Scripts
 ### Client

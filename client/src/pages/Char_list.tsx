@@ -1,24 +1,24 @@
 import LoadingModal from "../components/loading_modal.tsx";
 import { useNavigate } from "react-router-dom";
-import { sanitizeCharacterForStorage } from "../reducers/characterReducer.ts";
+import { sanitizePlayerForStorage } from "../reducers/infoReducer.ts";
 import {
-    useCharactersQuery,
-    useDeleteCharacterMutation,
-    useEditCharacterMutation,
-} from "../hooks/useCharacters.ts";
+    usePlayersQuery,
+    useDeletePlayerMutation,
+    useEditPlayerMutation,
+} from "../hooks/usePlayers.ts";
 import "./Char_list.css";
 
 export default function Char_list() {
     const navigate = useNavigate();
 
-    const { data: charlist = [], isLoading, isRefetching } = useCharactersQuery();
-    const editMutation = useEditCharacterMutation();
-    const removeMutation = useDeleteCharacterMutation();
+    const { data: charlist = [], isLoading, isRefetching } = usePlayersQuery();
+    const editMutation = useEditPlayerMutation();
+    const removeMutation = useDeletePlayerMutation();
 
     const handleEditCharacter = (character: (typeof charlist)[number]) => {
         editMutation.mutate(character, {
             onSuccess: (updatedCharacter) => {
-                localStorage.setItem("currChar", JSON.stringify(sanitizeCharacterForStorage(updatedCharacter)));
+                localStorage.setItem("playerDraft", JSON.stringify(sanitizePlayerForStorage(updatedCharacter)));
                 navigate("/create");
             },
         });
