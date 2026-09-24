@@ -176,4 +176,11 @@ describe('character generation fallback', () => {
       .rejects.toMatchObject<CharacterGenerationError>({ stage: 'background' });
     expect(apiPostMock).toHaveBeenCalledTimes(1);
   });
+
+  it('preserves valid high-level hit points through generation', async () => {
+    const player = { ...completePlayer(), hp: 120, level: 20 };
+    const result = await complete_character_generation(player, 'players', false);
+    expect(result).toMatchObject({ usedFallback: false, info: { hp: 120, level: 20 } });
+    expect(apiPostMock).not.toHaveBeenCalled();
+  });
 });

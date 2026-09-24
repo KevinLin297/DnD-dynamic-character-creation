@@ -1,96 +1,23 @@
 import {
   createEmptyNpc,
   createEmptyPlayer,
-  npcTypeOptions,
   type EditableInfo,
-  type InfoLocation,
   type NpcAction,
   type NpcInfo,
   type PlayerAction,
   type PlayerInfo,
 } from "../components/player_info";
+import {
+  draftForStorage,
+  normalizeLocation,
+  normalizeNpcDraft,
+  normalizePlayerDraft,
+} from '../validation/character';
 
-const textFields = [
-  "id",
-  "name",
-  "gender",
-  "physical_description",
-  "background",
-  "image_url",
-  "image_path",
-  "alignment",
-] as const;
-
-function makeClientId() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function normalizeLocation(location: Partial<InfoLocation>): InfoLocation {
-  return {
-    id: location.id ? String(location.id) : "",
-    clientId: location.clientId || makeClientId(),
-    name: location.name || "",
-    relation: location.relation || "",
-    background: location.background || "",
-  };
-}
-
-function normalizeShared<T extends EditableInfo>(info: Partial<T> | null | undefined, empty: T): T {
-  const next = {
-    ...empty,
-    ...(info || {}),
-    classes: Array.isArray(info?.classes) ? info.classes.filter(Boolean) : [],
-    titles: Array.isArray(info?.titles) ? info.titles.filter(Boolean) : [],
-    races: Array.isArray(info?.races) ? info.races.filter(Boolean) : [],
-    locations: Array.isArray(info?.locations)
-      ? info.locations.map((location) => normalizeLocation(location || {}))
-      : [],
-  } as T;
-
-  for (const field of textFields) {
-    next[field] = String(next[field] || "") as T[typeof field];
-  }
-
-  for (const ability of ["str", "dex", "con", "int", "wis", "cha"] as const) {
-    next[ability] = Number(next[ability]) || 0;
-  }
-  next.hp = Number(next.hp) || 0;
-  next.level = Number(next.level) || 0;
-  if (!next.id) next.id = "0";
-  return next;
-}
-
-export function normalizePlayer(info?: Partial<PlayerInfo> | null): PlayerInfo {
-  const withoutType = { ...(info || {}) } as Partial<PlayerInfo> & { type?: unknown };
-  delete withoutType.type;
-  return normalizeShared(withoutType, createEmptyPlayer());
-}
-
-export function normalizeNpc(info?: Partial<NpcInfo> | null): NpcInfo {
-  const next = normalizeShared(info, createEmptyNpc());
-  if (!npcTypeOptions.includes(next.type)) next.type = "Non-Player Neutral";
-  return next;
-}
-
-export function sanitizePlayerForStorage(info: PlayerInfo): PlayerInfo {
-  return sanitizeInfo(normalizePlayer(info));
-}
-
-export function sanitizeNpcForStorage(info: NpcInfo): NpcInfo {
-  return sanitizeInfo(normalizeNpc(info));
-}
-
-function sanitizeInfo<T extends EditableInfo>(info: T): T {
-  const sanitized = { ...info };
-  if (sanitized.image_url.startsWith("blob:")) {
-    sanitized.image_url = "";
-    sanitized.image_path = "";
-  }
-  return sanitized;
-}
+export const normalizePlayer = normalizePlayerDraft;
+export const normalizeNpc = normalizeNpcDraft;
+export function sanitizePlayerForStorage(info: PlayerInfo): PlayerInfo { return draftForStorage(info, 'players'); }
+export function sanitizeNpcForStorage(info: NpcInfo): NpcInfo { return draftForStorage(info, 'npcs'); }
 
 type CommonAction = Exclude<PlayerAction | NpcAction, { type: "REPLACE" } | { type: "RESET" }>;
 
