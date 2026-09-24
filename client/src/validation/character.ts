@@ -1,0 +1,214 @@
+import {
+  createEmptyNpc,
+  createEmptyPlayer,
+  npcTypeOptions,
+  type EditableInfo,
+  type InfoLocation,
+  type NpcInfo,
+  type PlayerInfo,
+} from '../components/player_info';
+
+export const VALIDATION_LIMITS = Object.freeze({
+  text: 500,
+  locationText: 250,
+  shortText: 120,
+  hp: 500,
+  imageBytes: 5 * 1024 * 1024,
+});
+
+const imageTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+const abilityNames = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+
+function clientId() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function text(value: unknown, max: number = VALIDATION_LIMITS.shortText) {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+function score(value: unknown) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? Math.max(0, Math.min(20, parsed)) : 0;
+}
+
+function hitPoints(value: unknown) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? Math.max(0, Math.min(VALIDATION_LIMITS.hp, parsed)) : 0;
+}
+
+export function normalizeLocation(location: Partial<InfoLocation> = {}): InfoLocation {
+  return {
+    id: location.id ? String(location.id) : '',
+    clientId: location.clientId || clientId(),
+    name: text(location.name),
+    relation: text(location.relation, VALIDATION_LIMITS.locationText),
+    background: text(location.background, VALIDATION_LIMITS.locationText),
+  };
+}
+
+function normalizeShared<T extends EditableInfo>(info: Partial<T> | null | undefined, empty: T): T {
+  const source: Partial<T> = info || {};
+  const next = {
+    ...empty,
+    id: source.id ? String(source.id) : '0',
+    name: text(source.name), gender: text(source.gender), alignment: text(source.alignment),
+    physical_description: text(source.physical_description, VALIDATION_LIMITS.text),
+    background: text(source.background, VALIDATION_LIMITS.text),
+    image_url: text(source.image_url, 2048), image_path: text(source.image_path, 512),
+    classes: Array.isArray(source.classes) ? source.classes.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 20) : [],
+    titles: Array.isArray(source.titles) ? source.titles.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 20) : [],
+    races: Array.isArray(source.races) ? source.races.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 20) : [],
+    locations: Array.isArray(source.locations) ? source.locations.map((item) => normalizeLocation(item || {})).slice(0, 50) : [],
+  } as T;
+  for (const ability of abilityNames) next[ability] = score(source[ability]);
+  next.hp = hitPoints(source.hp);
+  next.level = score(source.level);
+  return next;
+}
+
+export function normalizePlayerDraft(info?: Partial<PlayerInfo> | null): PlayerInfo {
+  const player = { ...(info || {}) } as Partial<PlayerInfo> & { type?: unknown };
+  delete player.type;
+  return normalizeShared(player, createEmptyPlayer());
+}
+
+export function normalizeNpcDraft(info?: Partial<NpcInfo> | null): NpcInfo {
+  const npc = normalizeShared(info, createEmptyNpc());
+  const type = info?.type;
+  return { ...npc, type: npcTypeOptions.includes(type as NpcInfo['type']) ? type as NpcInfo['type'] : 'Non-Player Neutral' };
+}
+
+function serializableLocation(location: InfoLocation) {
+  return { ...(location.id && location.id !== '0' ? { id: String(location.id) } : {}), name: location.name, relation: location.relation, background: location.background };
+}
+
+function savePayload<T extends EditableInfo>(info: T, kind: 'players' | 'npcs') {
+  const normalized = kind === 'players' ? normalizePlayerDraft(info as PlayerInfo) : normalizeNpcDraft(info as NpcInfo);
+  const payload = { ...normalized, locations: normalized.locations.map(serializableLocation) };
+  delete (payload as { id?: unknown }).id;
+  if (kind === 'players') delete (payload as { type?: unknown }).type;
+  return payload;
+}
+
+export function playerSavePayload(info: PlayerInfo) { return savePayload(info, 'players'); }
+export function npcSavePayload(info: NpcInfo) { return savePayload(info, 'npcs'); }
+
+export function generationPayload<T extends EditableInfo>(info: T, kind: 'players' | 'npcs') {
+  const payload = savePayload(info, kind);
+  delete (payload as { image_url?: unknown }).image_url;
+  delete (payload as { image_path?: unknown }).image_path;
+  return payload;
+}
+
+export function statsGenerationPayload(info: EditableInfo) {
+  const normalized = 'type' in info ? normalizeNpcDraft(info) : normalizePlayerDraft(info);
+  return {
+    stats: Object.fromEntries(abilityNames.map((ability) => [ability, normalized[ability]])) as Record<string, number>,
+    ASbonuses: normalized.level > 19 ? 5 : normalized.level > 16 ? 4 : normalized.level > 12 ? 3 : normalized.level > 8 ? 2 : normalized.level > 4 ? 1 : 0,
+    classes: normalized.classes,
+  };
+}
+
+export function draftForStorage<T extends EditableInfo>(info: T, kind: 'players' | 'npcs'): T {
+  const normalized = (kind === 'players' ? normalizePlayerDraft(info as PlayerInfo) : normalizeNpcDraft(info as NpcInfo)) as T;
+  return normalized.image_url.startsWith('blob:') ? { ...normalized, image_url: '', image_path: '' } : normalized;
+}
+
+export function imageFileError(file: File | null | undefined): string | null {
+  if (!file) return 'Please select an image file.';
+  if (!imageTypes.has(file.type)) return 'Image must be a JPEG, PNG, GIF, or WebP file.';
+  if (file.size === 0 || file.size > VALIDATION_LIMITS.imageBytes) return 'Image must be between 1 byte and 5 MiB.';
+  return null;
+}
+
+export function imageUploadResponse(value: unknown): { imageUrl: string; imagePath: string } {
+  const data = value as { imageUrl?: unknown; imagePath?: unknown };
+  if (typeof data?.imageUrl !== 'string' || !data.imageUrl || data.imageUrl.length > 2048 || typeof data.imagePath !== 'string' || !data.imagePath || data.imagePath.length > 512) {
+    throw new Error('The server returned an invalid image upload response.');
+  }
+  return { imageUrl: data.imageUrl, imagePath: data.imagePath };
+}
+
+function record(value: unknown, label: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`The server returned an invalid ${label} response.`);
+  return value as Record<string, unknown>;
+}
+
+function infoRecord(value: unknown, kind: 'players' | 'npcs', label: string) {
+  const data = record(value, label);
+  const numeric = ['str', 'dex', 'con', 'int', 'wis', 'cha', 'level'];
+  const strings = ['id', 'name', 'gender', 'physical_description', 'background', 'image_url', 'image_path', 'alignment'];
+  if (kind === 'npcs') strings.push('type');
+  if (numeric.some((field) => field in data && (!Number.isInteger(data[field]) || Number(data[field]) < 0 || Number(data[field]) > 20))
+    || ('hp' in data && (!Number.isInteger(data.hp) || Number(data.hp) < 0 || Number(data.hp) > VALIDATION_LIMITS.hp))
+    || strings.some((field) => field in data && typeof data[field] !== 'string')
+    || ['classes', 'titles', 'races'].some((field) => field in data && (!Array.isArray(data[field]) || data[field].some((item) => typeof item !== 'string')))
+    || ('locations' in data && (!Array.isArray(data.locations) || data.locations.some((location) => {
+      if (!location || typeof location !== 'object' || Array.isArray(location)) return true;
+      const entry = location as Record<string, unknown>;
+      return typeof entry.name !== 'string' || typeof entry.relation !== 'string' || typeof entry.background !== 'string';
+    })))) {
+    throw new Error(`The server returned an invalid ${label} response.`);
+  }
+  if (kind === 'npcs' && data.type !== undefined && !npcTypeOptions.includes(data.type as NpcInfo['type'])) throw new Error(`The server returned an invalid ${label} response.`);
+  return data;
+}
+
+export function entityListResponse(value: unknown, kind: 'players'): PlayerInfo[];
+export function entityListResponse(value: unknown, kind: 'npcs'): NpcInfo[];
+export function entityListResponse(value: unknown, kind: 'players' | 'npcs'): EditableInfo[] {
+  const data = record(value, `${kind} list`);
+  const entries = data[kind];
+  if (!Array.isArray(entries)) throw new Error(`The server returned an invalid ${kind} list response.`);
+  return entries.map((entry) => kind === 'players'
+    ? normalizePlayerDraft(infoRecord(entry, kind, `${kind} list`) as Partial<PlayerInfo>)
+    : normalizeNpcDraft(infoRecord(entry, kind, `${kind} list`) as Partial<NpcInfo>));
+}
+
+export function locationsResponse(value: unknown): InfoLocation[] {
+  const data = record(value, 'locations');
+  if (!Array.isArray(data.locations)) throw new Error('The server returned an invalid locations response.');
+  return data.locations.map((entry) => {
+    const location = record(entry, 'locations');
+    if ((location.id !== undefined && typeof location.id !== 'string' && typeof location.id !== 'number')
+      || typeof location.name !== 'string' || typeof location.relation !== 'string' || typeof location.background !== 'string') {
+      throw new Error('The server returned an invalid locations response.');
+    }
+    return normalizeLocation(location as Partial<InfoLocation>);
+  });
+}
+
+export function saveResponse(value: unknown, kind: 'players'): PlayerInfo;
+export function saveResponse(value: unknown, kind: 'npcs'): NpcInfo;
+export function saveResponse(value: unknown, kind: 'players' | 'npcs'): EditableInfo {
+  const data = record(value, `${kind} save`);
+  const singular = kind === 'players' ? 'player' : 'npc';
+  if (!(singular in data)) throw new Error(`The server returned an invalid ${kind} save response.`);
+  const entity = infoRecord(data[singular], kind, `${kind} save`);
+  return kind === 'players' ? normalizePlayerDraft(entity as Partial<PlayerInfo>) : normalizeNpcDraft(entity as Partial<NpcInfo>);
+}
+
+export function backgroundResponse(value: unknown, kind: 'players'): Partial<PlayerInfo>;
+export function backgroundResponse(value: unknown, kind: 'npcs'): Partial<NpcInfo>;
+export function backgroundResponse(value: unknown, kind: 'players' | 'npcs'): Partial<EditableInfo> {
+  const data = infoRecord(value, kind, `${kind} background`);
+  const fields = ['name', 'gender', 'physical_description', 'background', 'str', 'dex', 'con', 'int', 'wis', 'cha', 'hp', 'level', 'alignment', 'classes', 'titles', 'races', 'locations', ...(kind === 'npcs' ? ['type'] : [])];
+  return Object.fromEntries(fields.filter((field) => field in data).map((field) => [field, data[field]])) as Partial<EditableInfo>;
+}
+
+export function statsResponse(value: unknown): Pick<EditableInfo, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'> {
+  const data = record(value, 'stats');
+  for (const ability of abilityNames) {
+    if (!Number.isInteger(data[ability]) || Number(data[ability]) < 0 || Number(data[ability]) > 20) throw new Error('The server returned an invalid stats response.');
+  }
+  return Object.fromEntries(abilityNames.map((ability) => [ability, data[ability]])) as Pick<EditableInfo, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>;
+}
+
+export function locationError(location: Pick<InfoLocation, 'name' | 'relation' | 'background'>): string | null {
+  if (!location.name.trim() || !location.relation.trim() || !location.background.trim()) return 'All location fields are required.';
+  if (location.name.length > VALIDATION_LIMITS.shortText || location.relation.length > VALIDATION_LIMITS.locationText || location.background.length > VALIDATION_LIMITS.locationText) return 'Location fields exceed their character limits.';
+  return null;
+}

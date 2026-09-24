@@ -3,23 +3,20 @@ import api from "../../api";
 import type { InfoLocation, PlayerInfo } from "../components/player_info";
 import { createEmptyPlayer } from "../components/player_info";
 import { normalizePlayer } from "../reducers/infoReducer";
+import { entityListResponse, imageFileError, imageUploadResponse, locationsResponse, playerSavePayload, saveResponse } from '../validation/character';
 
 export const playerListQueryKey = ["players"] as const;
 
 type SavePlayerInput = { player: PlayerInfo; imageFile?: File | null };
 
-function normalizeLocations(locations: InfoLocation[] | undefined): InfoLocation[] {
-  return normalizePlayer({ locations }).locations;
-}
-
 export async function fetchPlayers(): Promise<PlayerInfo[]> {
   const response = await api.get("/api/players");
-  return (response.data.players || []).map((player: PlayerInfo) => normalizePlayer(player));
+  return entityListResponse(response.data, 'players');
 }
 
 export async function fetchPlayerLocations(playerId: string): Promise<InfoLocation[]> {
   const response = await api.get(`/api/players/${playerId}/locations`);
-  return normalizeLocations(response.data.locations || []);
+  return locationsResponse(response.data);
 }
 
 export async function deletePlayer(playerId: string) {
@@ -29,18 +26,21 @@ export async function deletePlayer(playerId: string) {
 export async function savePlayer({ player, imageFile }: SavePlayerInput): Promise<PlayerInfo> {
   let payload = normalizePlayer(player);
   if (imageFile) {
+    const error = imageFileError(imageFile);
+    if (error) throw new Error(error);
     const formData = new FormData();
     formData.append("image", imageFile);
     const imageResponse = await api.post("/api/players/images", formData);
-    payload = { ...payload, image_url: imageResponse.data.imageUrl, image_path: imageResponse.data.imagePath };
+    const image = imageUploadResponse(imageResponse.data);
+    payload = { ...payload, image_url: image.imageUrl, image_path: image.imagePath };
   }
 
   const hasPersistedId = payload.id && payload.id !== "0";
   const response = hasPersistedId
-    ? await api.put(`/api/players/${payload.id}`, payload)
-    : await api.post("/api/players", payload);
+    ? await api.put(`/api/players/${payload.id}`, playerSavePayload(payload))
+    : await api.post("/api/players", playerSavePayload(payload));
 
-  return normalizePlayer(response.data.player || { ...payload, id: String(response.data.player_id) });
+  return saveResponse(response.data, 'players');
 }
 
 export function usePlayersQuery() {

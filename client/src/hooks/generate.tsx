@@ -2,6 +2,7 @@ import api from "../../api";
 import type { EditableInfo, NpcInfo, PlayerInfo } from "../components/player_info";
 import axios from "axios";
 import { copyCharacterInfo, createPlaceholderCharacter } from "../data/placeholderCharacter";
+import { backgroundResponse, generationPayload, imageUploadResponse, statsGenerationPayload, statsResponse } from '../validation/character';
 
 export type InfoKind = "players" | "npcs";
 
@@ -52,12 +53,8 @@ export async function generate_stats<T extends EditableInfo>(
 
   if (bonuses > 0) {
     try {
-      const response = await api.post(`/api/${kind}/generation/stats`, {
-        stats: { str: updated.str, dex: updated.dex, con: updated.con, int: updated.int, wis: updated.wis, cha: updated.cha },
-        ASbonuses: bonuses,
-        classes: updated.classes,
-      });
-      Object.assign(updated, response.data);
+      const response = await api.post(`/api/${kind}/generation/stats`, statsGenerationPayload(updated));
+      Object.assign(updated, statsResponse(response.data));
     } catch (error) {
       return fallbackFor503(error, fallbackInfo, kind);
     }
@@ -67,9 +64,8 @@ export async function generate_stats<T extends EditableInfo>(
 
 export async function generate_player_background(info: PlayerInfo): Promise<GenerationResult<PlayerInfo>> {
   try {
-    const { data } = await api.post("/api/players/generation/background", info);
-    const playerData = { ...data };
-    delete playerData.type;
+    const { data } = await api.post("/api/players/generation/background", generationPayload(info, 'players'));
+    const playerData = backgroundResponse(data, 'players');
     return { info: { ...info, ...playerData }, usedFallback: false };
   } catch (error) {
     return fallbackFor503(error, info, "players");
@@ -78,8 +74,8 @@ export async function generate_player_background(info: PlayerInfo): Promise<Gene
 
 export async function generate_npc_background(info: NpcInfo): Promise<GenerationResult<NpcInfo>> {
   try {
-    const { data } = await api.post("/api/npcs/generation/background", info);
-    return { info: { ...info, ...data }, usedFallback: false };
+    const { data } = await api.post("/api/npcs/generation/background", generationPayload(info, 'npcs'));
+    return { info: { ...info, ...backgroundResponse(data, 'npcs') }, usedFallback: false };
   } catch (error) {
     return fallbackFor503(error, info, "npcs");
   }
@@ -91,8 +87,9 @@ export async function generate_appearance<T extends EditableInfo>(
   fallbackInfo: T = info,
 ): Promise<GenerationResult<T>> {
   try {
-    const response = await api.post(`/api/${kind}/generation/appearance`, info);
-    return { info: { ...info, image_url: response.data.imageUrl }, usedFallback: false };
+    const response = await api.post(`/api/${kind}/generation/appearance`, generationPayload(info, kind));
+    const image = imageUploadResponse(response.data);
+    return { info: { ...info, image_url: image.imageUrl, image_path: image.imagePath }, usedFallback: false };
   } catch (error) {
     return fallbackFor503(error, fallbackInfo, kind);
   }

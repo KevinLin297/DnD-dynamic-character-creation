@@ -6,16 +6,16 @@ describe('API route families', () => {
     const routes = readFileSync(new URL('../routes.js', import.meta.url), 'utf8');
     for (const path of ['/players', '/npcs']) expect(routes).toContain(`registerInfoRoutes('${path}'`);
     for (const fragment of [
-      "router.get(path, handlers.list)",
-      "router.post(path, handlers.save)",
-      "router.get(`${path}/:infoId`, handlers.get)",
-      "router.put(`${path}/:infoId`, handlers.save)",
-      "router.delete(`${path}/:infoId`, handlers.remove)",
-      "router.get(`${path}/:infoId/locations`, handlers.locations)",
-      "router.post(`${path}/generation/background`, handlers.background)",
-      "router.post(`${path}/generation/stats`, handlers.stats)",
-      "router.post(`${path}/generation/appearance`, handlers.appearance)",
-      "router.post(`${path}/images`, upload.single('image'), submit_image)",
+      "router.get(path, validate(contracts.none), handlers.list)",
+      "router.post(path, validate(create), handlers.save)",
+      "router.get(`${path}/:infoId`, validate(contracts.infoId), handlers.get)",
+      "router.put(`${path}/:infoId`, validate(update), handlers.save)",
+      "router.delete(`${path}/:infoId`, validate(contracts.infoId), handlers.remove)",
+      "router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations)",
+      "router.post(`${path}/generation/background`, validate(background), handlers.background)",
+      "router.post(`${path}/generation/stats`, validate(contracts.stats), handlers.stats)",
+      "router.post(`${path}/generation/appearance`, validate(appearance), handlers.appearance)",
+      "router.post(`${path}/images`, upload.single('image'), validate(contracts.image), validateImage, submit_image)",
     ]) {
       expect(routes).toContain(fragment);
     }
