@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { checkInfoAccess } from './services/infoAccess.js';
 import { NPC_TYPES, prepareInfoInsert, publicInfo } from './services/infoData.js';
 import { parseGeminiJson } from './services/aiResponse.js';
+import { generationErrorResponse } from './services/generationError.js';
 
 dotenv.config();
 
@@ -96,9 +97,8 @@ async function generateBackground(req, res, kind) {
     return res.json(result);
   } catch (error) {
     console.error('Error generating background:', error);
-    return res.status(error.status === 429 ? 429 : 500).json({
-      error: error.status === 429 ? 'Rate limit exceeded. Please try again later.' : 'An unexpected error occurred',
-    });
+    const response = generationErrorResponse(error, true);
+    return res.status(response.status).json({ error: response.error });
   }
 }
 
@@ -115,9 +115,8 @@ async function generateStats(req, res) {
     return res.json(parseGeminiJson(response.text));
   } catch (error) {
     console.error('Error generating stats:', error);
-    return res.status(error.status === 429 ? 429 : 500).json({
-      error: error.status === 429 ? 'Rate limit exceeded. Please try again later.' : 'An unexpected error occurred',
-    });
+    const response = generationErrorResponse(error, true);
+    return res.status(response.status).json({ error: response.error });
   }
 }
 
@@ -148,7 +147,8 @@ async function generateAppearance(req, res, kind) {
     return res.json({ imageUrl: data.publicUrl, imagePath: filePath });
   } catch (error) {
     console.error('Error generating appearance:', error);
-    return res.status(500).json({ error: 'An unexpected error occurred' });
+    const response = generationErrorResponse(error);
+    return res.status(response.status).json({ error: response.error });
   }
 }
 
