@@ -31,28 +31,19 @@ export default function Char_list() {
     return (
         <div className="character-list">
             <section id="char_list">
-                <h2>Character List</h2>
+                <h2>Player List</h2>
                 <p>
-                    Welcome to the character list page! Here, you can view and manage all of your created
-                    characters for your Dungeons & Dragons adventures. Whether you're looking to review your
-                    characters' stats, update their information, or delete characters you no longer need,
-                    this is the place to do it.
-                </p>
-                <p>
-                    You can click on any character to view their details, including their race, class,
-                    abilities, equipment, and spells. You can also edit their information or delete them from
-                    your list. Keep track of all your characters in one convenient location and easily access
-                    them for your next D&D campaign!
+                    View, edit, or remove your saved player characters. NPCs are managed in the separate NPC list.
                 </p>
             </section>
 
             <section className="character-list-section">
                 {charlist.length === 0 ? (
-                    <p className="empty-message">No characters found.</p>
+                    <p className="empty-message">No players found.</p>
                 ) : (
                     <div className="character-grid">
-                        {charlist.map((character, index) => (
-                            <div className="character-card" key={index}>
+                        {charlist.map((character) => (
+                            <div className="character-card" key={character.id}>
                                 <div className="character-card-top">
                                     <div className="character-image-box">
                                         {character.image_url ? (
@@ -144,7 +135,7 @@ export default function Char_list() {
             </section>
             <LoadingModal
                 isOpen={isLoading || isRefetching || editMutation.isPending || removeMutation.isPending}
-                description="Loading characters..."
+                description="Loading players..."
             />
         </div>
     );

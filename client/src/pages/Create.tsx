@@ -4,7 +4,7 @@ import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
-import  {generate_player_background, generate_npc_background, generate_stats, generate_appearance, type InfoKind} from '../hooks/generate.tsx';
+import  {runGenerationWorkflow, type InfoKind} from '../hooks/generate.tsx';
 import type { AbilityName, EditableInfo, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
 import { classOptions, npcTypeOptions } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
@@ -291,54 +291,18 @@ export function CreatePage({ kind }: CreatePageProps) {
       return;
     }
 
-    let updatedChar = normalizeInfo({ ...charInfo });
-
-    //generate background
-    if (updatedChar.name === '' || updatedChar.locations.length === 0 || updatedChar.background === ''|| updatedChar.titles.length === 0 || updatedChar.races.length === 0 || updatedChar.gender === ''|| updatedChar.alignment === ''  || updatedChar.classes.length === 0) {
-      try {
-        updatedChar = isNpc
-          ? await generate_npc_background(normalizeNpc(updatedChar))
-          : await generate_player_background(normalizePlayer(updatedChar));
-      }
-      catch (error) {
-        console.error('Error generating character:', error);
-        failPop('Failed to generate character. Please try again.');
-        setLoading(false);
-        return;
-      }
-    }
-
-    // create stats and classes
-    if(updatedChar.str === 0 || updatedChar.dex === 0 || updatedChar.con === 0 || updatedChar.int === 0 || updatedChar.wis === 0 || updatedChar.cha === 0 || updatedChar.hp === 0) {
-      try {
-        updatedChar = await generate_stats(updatedChar, kind);
-      }
-      catch (error) {
-        console.error('Error generating character:', error);
-        failPop('Failed to generate character. Please try again.');
-        setLoading(false);
-        return;
-      }
-    }
-
-    // lwok cant work rn since image gen costs money but should owrk otherwise
     const imageGenerationEnabled = import.meta.env.VITE_ENABLE_IMAGE_GENERATION === 'true';
-    if (updatedChar.image_url === '' && imageGenerationEnabled) {
-      console.log("attemping image generation");
-      try {
-        updatedChar = await generate_appearance(updatedChar, kind);
-      } catch (error) {
-        console.error('Error generating character:', error);
-        failPop('Failed to generate character appearance. Please try again.');
-        setLoading(false);
-        return;
-      }
-    }
-
-    dispatch({ type: 'REPLACE', info: normalizeInfo(updatedChar) } as PlayerAction | NpcAction);
-    successPop('Character generation complete!');
+    const generated = await runGenerationWorkflow({
+      info: charInfo,
+      kind,
+      imageGenerationEnabled,
+      onFailure: failPop,
+      onSuccess: (updatedInfo) => {
+        dispatch({ type: 'REPLACE', info: normalizeInfo(updatedInfo) } as PlayerAction | NpcAction);
+      },
+    });
+    if (generated) successPop('Character generation complete!');
     setLoading(false);
-    return;
   }
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {

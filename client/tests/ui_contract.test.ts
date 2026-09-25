@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const readPageFile = (fileName: string) => readFileSync(
@@ -112,21 +112,31 @@ describe('page UI contracts', () => {
     expect(home).toContain("import './Home.css'");
     expect(home).toContain('to="/create"');
     expect(home).toContain('to="/char_list"');
+    expect(home).toContain('to="/create-npc"');
+    expect(home).toContain('to="/npc_list"');
     expect(home).toContain('username');
     expect(home).toContain('<LoadingModal isOpen={loading}');
   });
 
-  it('registers discoverable Map, Dialogue, and Combat template routes', () => {
+  it('removes campaign placeholder routes and registers separate player and NPC lists', () => {
     const app = readClientFile('App.tsx');
-    const template = readClientFile('components/feature_template.tsx');
 
-    for (const [path, component] of [['map', 'Map'], ['dialogue', 'Dialogue'], ['combat', 'Combat']]) {
-      expect(app).toContain(`<NavLink to="/${path}"`);
-      expect(app).toContain(`<Route path="/${path}" element={<${component} />} />`);
-      expect(readPageFile(`${component}.tsx`)).toContain('<FeatureTemplate');
+    for (const removedPath of ['/map', '/dialogue', '/combat']) {
+      expect(app).not.toContain(removedPath);
     }
-    expect(template).toContain('className="feature-template-workspace"');
-    expect(template).not.toContain('<button');
+    for (const removedFile of [
+      'pages/Map.tsx',
+      'pages/Dialogue.tsx',
+      'pages/Combat.tsx',
+      'components/feature_template.tsx',
+      'components/feature_template.css',
+    ]) {
+      expect(existsSync(new URL(`../src/${removedFile}`, import.meta.url))).toBe(false);
+    }
+    expect(app).toContain('<NavLink to="/char_list"');
+    expect(app).toContain('<NavLink to="/npc_list"');
+    expect(app).toContain('<Route path="/char_list" element={<Char_list />} />');
+    expect(app).toContain('<Route path="/npc_list" element={<Npc_list />} />');
     expect(readClientFile('App.css')).toContain('overflow-y: auto');
   });
 
@@ -164,6 +174,29 @@ describe('page UI contracts', () => {
     expect(createNpc).toContain('<CreatePage kind="npcs" />');
     expect(create).toContain('const storageKey = isNpc ? \'npcDraft\' : \'playerDraft\';');
     expect(create).toContain("{isNpc && 'type' in charInfo && (");
+  });
+
+  it('shows the sanitized failure popup for 503 errors before replacing the draft', () => {
+    const create = readPageFile('Create.tsx');
+    const generation = readClientFile('hooks/generate.tsx');
+    expect(create).toContain('runGenerationWorkflow({');
+    expect(create).toContain('onFailure: failPop');
+    expect(create).toContain("dispatch({ type: 'REPLACE'");
+    expect(generation).toContain('AI generation is temporarily unavailable. Please try again later.');
+  });
+
+  it('keeps player and NPC list editing separate and displays NPC type', () => {
+    const playerList = readPageFile('Char_list.tsx');
+    const npcList = readPageFile('Npc_list.tsx');
+
+    expect(playerList).toContain('<h2>Player List</h2>');
+    expect(playerList).toContain('usePlayersQuery()');
+    expect(playerList).not.toContain('useNpcsQuery');
+    expect(npcList).toContain('<h2>NPC List</h2>');
+    expect(npcList).toContain('useNpcsQuery()');
+    expect(npcList).toContain('<strong>Type:</strong> {npc.type}');
+    expect(npcList).toContain('localStorage.setItem("npcDraft"');
+    expect(npcList).toContain('navigate("/create-npc")');
   });
 
   it('navigates to Create only after the edit location fetch succeeds', () => {

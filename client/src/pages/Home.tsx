@@ -9,10 +9,10 @@ export default function Home() {
     return (
         <div className="home-page">
             <section id="home" className="home-hero">
-                <p className="home-eyebrow">Your adventuring workshop</p>
+                <p className="home-eyebrow">Your character manager</p>
                 <h1>Welcome{username ? `, ${username}` : ''}!</h1>
                 <p className="home-intro">
-                    Create memorable Dungeons & Dragons characters, shape their stories, and keep every hero ready for the next campaign.
+                    Create and manage your Dungeons & Dragons players and NPCs in separate, focused lists.
                 </p>
             </section>
 
@@ -20,15 +20,27 @@ export default function Home() {
                 <h2 id="home-actions-heading">Where would you like to begin?</h2>
                 <div className="home-card-grid">
                     <article className="home-card">
-                        <h3>Create a character</h3>
-                        <p>Build a new adventurer, choose their details, and generate the pieces you want help with.</p>
-                        <Link className="home-card-link" to="/create">Start creating</Link>
+                        <h3>Create a player</h3>
+                        <p>Build a player character, choose their details, and generate the pieces you want help with.</p>
+                        <Link className="home-card-link" to="/create">Create player</Link>
                     </article>
 
                     <article className="home-card">
-                        <h3>View your characters</h3>
-                        <p>Return to saved characters to review their stories, make updates, or manage your roster.</p>
-                        <Link className="home-card-link" to="/char_list">Open character list</Link>
+                        <h3>View your players</h3>
+                        <p>Review, edit, or remove the player characters in your roster.</p>
+                        <Link className="home-card-link" to="/char_list">Open player list</Link>
+                    </article>
+
+                    <article className="home-card">
+                        <h3>Create an NPC</h3>
+                        <p>Build an ally, neutral character, or enemy without mixing it into your player roster.</p>
+                        <Link className="home-card-link" to="/create-npc">Create NPC</Link>
+                    </article>
+
+                    <article className="home-card">
+                        <h3>View your NPCs</h3>
+                        <p>Review, edit, or remove your saved non-player characters.</p>
+                        <Link className="home-card-link" to="/npc_list">Open NPC list</Link>
                     </article>
                 </div>
             </section>

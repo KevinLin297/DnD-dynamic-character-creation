@@ -1,7 +1,96 @@
 import api from "../../api";
 import type { EditableInfo, NpcInfo, PlayerInfo } from "../components/player_info";
+import { normalizeNpc, normalizePlayer } from "../reducers/infoReducer";
 
 export type InfoKind = "players" | "npcs";
+
+export const GENERATION_UNAVAILABLE_MESSAGE = "AI generation is temporarily unavailable. Please try again later.";
+
+export function generationFailureMessage(error: unknown, fallback: string): string {
+  if (
+    typeof error === "object"
+    && error !== null
+    && "response" in error
+    && typeof error.response === "object"
+    && error.response !== null
+    && "status" in error.response
+    && error.response.status === 503
+  ) {
+    return GENERATION_UNAVAILABLE_MESSAGE;
+  }
+  return fallback;
+}
+
+type GenerationWorkflowOptions = {
+  info: EditableInfo;
+  kind: InfoKind;
+  imageGenerationEnabled: boolean;
+  onSuccess: (info: EditableInfo) => void;
+  onFailure: (message: string) => void;
+};
+
+export async function runGenerationWorkflow({
+  info,
+  kind,
+  imageGenerationEnabled,
+  onSuccess,
+  onFailure,
+}: GenerationWorkflowOptions): Promise<boolean> {
+  const isNpc = kind === "npcs";
+  let updatedInfo: EditableInfo = isNpc ? normalizeNpc(info) : normalizePlayer(info);
+
+  if (
+    updatedInfo.name === ""
+    || updatedInfo.locations.length === 0
+    || updatedInfo.background === ""
+    || updatedInfo.titles.length === 0
+    || updatedInfo.races.length === 0
+    || updatedInfo.gender === ""
+    || updatedInfo.alignment === ""
+    || updatedInfo.classes.length === 0
+  ) {
+    try {
+      updatedInfo = isNpc
+        ? await generate_npc_background(normalizeNpc(updatedInfo))
+        : await generate_player_background(normalizePlayer(updatedInfo));
+    } catch (error) {
+      console.error("Error generating character:", error);
+      onFailure(generationFailureMessage(error, "Failed to generate character. Please try again."));
+      return false;
+    }
+  }
+
+  if (
+    updatedInfo.str === 0
+    || updatedInfo.dex === 0
+    || updatedInfo.con === 0
+    || updatedInfo.int === 0
+    || updatedInfo.wis === 0
+    || updatedInfo.cha === 0
+    || updatedInfo.hp === 0
+  ) {
+    try {
+      updatedInfo = await generate_stats(updatedInfo, kind);
+    } catch (error) {
+      console.error("Error generating character:", error);
+      onFailure(generationFailureMessage(error, "Failed to generate character. Please try again."));
+      return false;
+    }
+  }
+
+  if (updatedInfo.image_url === "" && imageGenerationEnabled) {
+    try {
+      updatedInfo = await generate_appearance(updatedInfo, kind);
+    } catch (error) {
+      console.error("Error generating character:", error);
+      onFailure(generationFailureMessage(error, "Failed to generate character appearance. Please try again."));
+      return false;
+    }
+  }
+
+  onSuccess(updatedInfo);
+  return true;
+}
 
 export async function generate_stats<T extends EditableInfo>(info: T, kind: InfoKind): Promise<T> {
   const updated = {

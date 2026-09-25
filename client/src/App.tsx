@@ -1,15 +1,13 @@
 import Create from './pages/Create.tsx'
 import CreateNpc from './pages/CreateNpc.tsx'
 import Char_list from './pages/Char_list.tsx'
+import Npc_list from './pages/Npc_list.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
 import Sign_In from './pages/Sign_In.tsx'
-import Map from './pages/Map.tsx'
-import Dialogue from './pages/Dialogue.tsx'
-import Combat from './pages/Combat.tsx'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
-import { GiCharacter, GiConversation, GiCrossedSwords, GiDiceTwentyFacesTwenty, GiTreasureMap } from 'react-icons/gi'
+import { GiCharacter, GiDiceTwentyFacesTwenty } from 'react-icons/gi'
 import { FaUsers } from 'react-icons/fa6'
 import { FiLogOut } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
@@ -64,7 +62,7 @@ function App() {
           </NavLink>
           <NavLink to="/create" className='tabdisplay'> 
             <span> <GiCharacter className='icon' aria-hidden="true" focusable="false"/> </span>
-            <span className='linktext'>Create Character </span>
+            <span className='linktext'>Create Player </span>
           </NavLink>
           <NavLink to="/create-npc" className='tabdisplay'>
             <span> <GiCharacter className='icon' aria-hidden="true" focusable="false"/> </span>
@@ -72,19 +70,11 @@ function App() {
           </NavLink>
           <NavLink to="/char_list" className='tabdisplay'> 
             <span> <FaUsers className='icon' aria-hidden="true" focusable="false"/> </span>
-            <span className='linktext'>Character List </span>
+            <span className='linktext'>Player List </span>
           </NavLink>
-          <NavLink to="/map" className='tabdisplay'>
-            <span> <GiTreasureMap className='icon' aria-hidden="true" focusable="false"/> </span>
-            <span className='linktext'>Map</span>
-          </NavLink>
-          <NavLink to="/dialogue" className='tabdisplay'>
-            <span> <GiConversation className='icon' aria-hidden="true" focusable="false"/> </span>
-            <span className='linktext'>Dialogue</span>
-          </NavLink>
-          <NavLink to="/combat" className='tabdisplay'>
-            <span> <GiCrossedSwords className='icon' aria-hidden="true" focusable="false"/> </span>
-            <span className='linktext'>Combat</span>
+          <NavLink to="/npc_list" className='tabdisplay'>
+            <span> <FaUsers className='icon' aria-hidden="true" focusable="false"/> </span>
+            <span className='linktext'>NPC List </span>
           </NavLink>
           <NavLink to="/" className='tabdisplay' onClick={() => 
             handleLogout()
@@ -102,9 +92,7 @@ function App() {
           <Route path="/create" element={<Create />} />
           <Route path="/create-npc" element={<CreateNpc />} />
           <Route path="/char_list" element={<Char_list />} />
-          <Route path="/map" element={<Map />} />
-          <Route path="/dialogue" element={<Dialogue />} />
-          <Route path="/combat" element={<Combat />} />
+          <Route path="/npc_list" element={<Npc_list />} />
         </Routes>
       </main>
     </div>

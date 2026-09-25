@@ -11,6 +11,18 @@ dotenv.config();
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
+export const GENERATION_UNAVAILABLE_MESSAGE = 'AI generation is temporarily unavailable. Please try again later.';
+
+function generationErrorResponse(error, includeRateLimit = true) {
+  if (error?.status === 503) {
+    return { status: 503, error: GENERATION_UNAVAILABLE_MESSAGE };
+  }
+  if (includeRateLimit && error?.status === 429) {
+    return { status: 429, error: 'Rate limit exceeded. Please try again later.' };
+  }
+  return { status: 500, error: 'An unexpected error occurred' };
+}
+
 const configs = {
   players: {
     table: 'players',
@@ -96,9 +108,8 @@ async function generateBackground(req, res, kind) {
     return res.json(result);
   } catch (error) {
     console.error('Error generating background:', error);
-    return res.status(error.status === 429 ? 429 : 500).json({
-      error: error.status === 429 ? 'Rate limit exceeded. Please try again later.' : 'An unexpected error occurred',
-    });
+    const failure = generationErrorResponse(error);
+    return res.status(failure.status).json({ error: failure.error });
   }
 }
 
@@ -115,9 +126,8 @@ async function generateStats(req, res) {
     return res.json(parseGeminiJson(response.text));
   } catch (error) {
     console.error('Error generating stats:', error);
-    return res.status(error.status === 429 ? 429 : 500).json({
-      error: error.status === 429 ? 'Rate limit exceeded. Please try again later.' : 'An unexpected error occurred',
-    });
+    const failure = generationErrorResponse(error);
+    return res.status(failure.status).json({ error: failure.error });
   }
 }
 
@@ -148,7 +158,8 @@ async function generateAppearance(req, res, kind) {
     return res.json({ imageUrl: data.publicUrl, imagePath: filePath });
   } catch (error) {
     console.error('Error generating appearance:', error);
-    return res.status(500).json({ error: 'An unexpected error occurred' });
+    const failure = generationErrorResponse(error, false);
+    return res.status(failure.status).json({ error: failure.error });
   }
 }
 
