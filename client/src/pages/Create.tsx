@@ -4,7 +4,7 @@ import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
-import { CharacterGenerationError, complete_character_generation, PLACEHOLDER_DISCLOSURE, type InfoKind } from '../hooks/generate.tsx';
+import { PLACEHOLDER_DISCLOSURE, runGenerationWorkflow, type InfoKind } from '../hooks/generate.tsx';
 import type { AbilityName, EditableInfo, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
 import { classOptions, npcTypeOptions } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
@@ -292,23 +292,19 @@ export function CreatePage({ kind }: CreatePageProps) {
       return;
     }
 
-    const updatedChar = normalizeInfo({ ...charInfo });
     const imageGenerationEnabled = import.meta.env.VITE_ENABLE_IMAGE_GENERATION === 'true';
-    try {
-      const result = await complete_character_generation(updatedChar, kind, imageGenerationEnabled);
-      dispatch({ type: 'REPLACE', info: normalizeInfo(result.info) } as PlayerAction | NpcAction);
-      successPop(result.usedFallback ? PLACEHOLDER_DISCLOSURE : 'Character generation complete!');
-    } catch (error) {
-      console.error('Error generating character:', error);
-      failPop(error instanceof CharacterGenerationError && error.stage === 'appearance'
-        ? 'Failed to generate character appearance. Please try again.'
-        : 'Failed to generate character. Please try again.');
-      setLoading(false);
-      return;
-    }
+    await runGenerationWorkflow({
+      info: charInfo,
+      kind,
+      imageGenerationEnabled,
+      onFailure: failPop,
+      onSuccess: (updatedInfo, usedFallback) => {
+        dispatch({ type: 'REPLACE', info: normalizeInfo(updatedInfo) } as PlayerAction | NpcAction);
+        successPop(usedFallback ? PLACEHOLDER_DISCLOSURE : 'Character generation complete!');
+      },
+    });
 
     setLoading(false);
-    return;
   }
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {

@@ -2,7 +2,6 @@
 
 ## Description
 DnD Dynamic Character Creation is a full-stack web app for creating, generating, saving, editing, and managing Dungeons & Dragons players and NPCs.
-The project will eventually incorporate a browser game style campaign with procedural events and characters.
 The project combines manual character customization with AI-assisted generation for background and stat allocation, supports image upload for character portraits, and stores persistent data in Supabase.
 
 The repository is organized as a monorepo with:
@@ -24,7 +23,7 @@ The repository is organized as a monorepo with:
 	- Appearance generation endpoint scaffold
 - Image upload pipeline to Supabase Storage
 - Full character save/update flow with complete replacement of local cached character
-- Character list page with TanStack Query for fetching, cache updates, and mutations
+- Separate player and NPC list pages with TanStack Query for fetching, cache updates, and mutations
 - Delete and edit flows with local storage and query cache synchronization
 
 ## Tech Stack
@@ -54,12 +53,10 @@ The repository is organized as a monorepo with:
 - Dedicated character detail view route/page
 - Selective generation
 - Rate-limiting via redis for Image generation
-- possible campaign with dialogue 
 - Dono-button
 - Richer AI generation controls (tone, campaign style, constraints)
 - Image regeneration and old image cleanup lifecycle
 - Optimistic updates and toast notifications for key mutations
-- Role or permission extensions for shared campaign data
 
 ## Setup Instructions
 ### 1. Prerequisites

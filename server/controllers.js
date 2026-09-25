@@ -12,6 +12,8 @@ dotenv.config();
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
+export const GENERATION_UNAVAILABLE_MESSAGE = 'AI generation is temporarily unavailable. Please try again later.';
+
 const configs = {
   players: {
     table: 'players',
@@ -83,7 +85,7 @@ Input:
 }
 
 async function generateBackground(req, res, kind) {
-  const body = req.validated.body;
+  const body = req.validated?.body ?? req.body;
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3.1-flash-lite',
@@ -107,7 +109,7 @@ export const generate_player_background = (req, res) => generateBackground(req, 
 export const generate_npc_background = (req, res) => generateBackground(req, res, 'npcs');
 
 async function generateStats(req, res) {
-  const { ASbonuses, stats, classes } = req.validated.body;
+  const { ASbonuses, stats, classes } = req.validated?.body ?? req.body;
   const prompt = `Allocate exactly ${JSON.stringify(blankIfEmpty(ASbonuses))} Dungeons & Dragons ability-score bonus points according to the supplied classes. Return only JSON with numeric str, dex, con, int, wis, and cha fields. Stats: ${JSON.stringify(blankIfEmpty(stats))}. Classes: ${JSON.stringify(blankIfEmpty(classes))}.`;
   try {
     const response = await ai.models.generateContent({
@@ -126,7 +128,7 @@ export const generate_player_stats = generateStats;
 export const generate_npc_stats = generateStats;
 
 async function generateAppearance(req, res, kind) {
-  const info = publicInfo(req.validated.body, kind);
+  const info = publicInfo(req.validated?.body ?? req.body, kind);
   const prompt = `Generate only an image representing this Dungeons & Dragons ${kind === 'npcs' ? 'NPC' : 'player'}: ${JSON.stringify(info)}`;
   try {
     const response = await ai.models.generateContent({

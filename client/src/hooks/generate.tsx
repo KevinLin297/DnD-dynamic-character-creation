@@ -11,7 +11,26 @@ export type GenerationResult<T extends EditableInfo> = {
   usedFallback: boolean;
 };
 
+export const GENERATION_UNAVAILABLE_MESSAGE = "AI generation is temporarily unavailable. Please try again later.";
 export const PLACEHOLDER_DISCLOSURE = "AI generation is temporarily unavailable. A placeholder character was used.";
+
+export function generationFailureMessage(error: unknown, fallback: string): string {
+  if (typeof error === "object" && error !== null) {
+    if (
+      "response" in error
+      && typeof error.response === "object"
+      && error.response !== null
+      && "status" in error.response
+      && error.response.status === 503
+    ) {
+      return GENERATION_UNAVAILABLE_MESSAGE;
+    }
+    if ("cause" in error && generationFailureMessage(error.cause, fallback) === GENERATION_UNAVAILABLE_MESSAGE) {
+      return GENERATION_UNAVAILABLE_MESSAGE;
+    }
+  }
+  return fallback;
+}
 
 function fallbackFor503<T extends EditableInfo>(error: unknown, info: T, kind: InfoKind): GenerationResult<T> {
   if (!axios.isAxiosError(error) || error.response?.status !== 503) throw error;
@@ -19,6 +38,35 @@ function fallbackFor503<T extends EditableInfo>(error: unknown, info: T, kind: I
     info: createPlaceholderCharacter(info, kind) as T,
     usedFallback: true,
   };
+}
+
+type GenerationWorkflowOptions = {
+  info: EditableInfo;
+  kind: InfoKind;
+  imageGenerationEnabled: boolean;
+  onSuccess: (info: EditableInfo, usedFallback: boolean) => void;
+  onFailure: (message: string) => void;
+};
+
+export async function runGenerationWorkflow({
+  info,
+  kind,
+  imageGenerationEnabled,
+  onSuccess,
+  onFailure,
+}: GenerationWorkflowOptions): Promise<boolean> {
+  try {
+    const result = await complete_character_generation(info, kind, imageGenerationEnabled);
+    onSuccess(result.info, result.usedFallback);
+    return true;
+  } catch (error) {
+    console.error("Error generating character:", error);
+    const fallback = error instanceof CharacterGenerationError && error.stage === "appearance"
+      ? "Failed to generate character appearance. Please try again."
+      : "Failed to generate character. Please try again.";
+    onFailure(generationFailureMessage(error, fallback));
+    return false;
+  }
 }
 
 export async function generate_stats<T extends EditableInfo>(
