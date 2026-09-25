@@ -4,7 +4,7 @@ import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
-import  {runGenerationWorkflow, type InfoKind} from '../hooks/generate.tsx';
+import { PLACEHOLDER_DISCLOSURE, runGenerationWorkflow, type InfoKind } from '../hooks/generate.tsx';
 import type { AbilityName, EditableInfo, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
 import { classOptions, npcTypeOptions } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
@@ -18,6 +18,7 @@ import {
   sanitizeNpcForStorage,
   sanitizePlayerForStorage,
 } from '../reducers/infoReducer.ts';
+import { imageFileError, locationError as validateLocation, VALIDATION_LIMITS } from '../validation/character.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -131,8 +132,9 @@ export function CreatePage({ kind }: CreatePageProps) {
     } 
     else {
       if (name === 'level'|| name === 'hp') {
-        if (parseInt(value) > 20) {
-          value = '20';
+        const maximum = name === 'hp' ? VALIDATION_LIMITS.hp : 20;
+        if (parseInt(value) > maximum) {
+          value = String(maximum);
         }
         else if (value === '') {
           value = '0';
@@ -193,6 +195,12 @@ export function CreatePage({ kind }: CreatePageProps) {
   async function fileChangeHandler(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files ? e.target.files[0] : null;
     if (!file) return;
+    const error = imageFileError(file);
+    if (error) {
+      failPop(error);
+      e.target.value = '';
+      return;
+    }
 
     if (previewImageUrl) {
       URL.revokeObjectURL(previewImageUrl);
@@ -202,18 +210,11 @@ export function CreatePage({ kind }: CreatePageProps) {
     setPreviewImageUrl(URL.createObjectURL(file));
   }
 
-  function createClientId() {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return crypto.randomUUID();
-    }
-
-    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  }
-
   const addLocation = () => {
-    if (locationName.trim() === '' || locationRelation.trim() === '' || locationBackground.trim() === '') {
-      setLocationError('All location fields are required.');
-      setpopupMessage('All location fields are required.');
+    const error = validateLocation({ name: locationName, relation: locationRelation, background: locationBackground });
+    if (error) {
+      setLocationError(error);
+      setpopupMessage(error);
       return;
     }
 
@@ -235,7 +236,7 @@ export function CreatePage({ kind }: CreatePageProps) {
         type: 'ADD_LOCATION',
         location: {
           id: locationId,
-          clientId: createClientId(),
+          clientId: '',
           name: locationName,
           relation: locationRelation,
           background: locationBackground,
@@ -292,16 +293,17 @@ export function CreatePage({ kind }: CreatePageProps) {
     }
 
     const imageGenerationEnabled = import.meta.env.VITE_ENABLE_IMAGE_GENERATION === 'true';
-    const generated = await runGenerationWorkflow({
+    await runGenerationWorkflow({
       info: charInfo,
       kind,
       imageGenerationEnabled,
       onFailure: failPop,
-      onSuccess: (updatedInfo) => {
+      onSuccess: (updatedInfo, usedFallback) => {
         dispatch({ type: 'REPLACE', info: normalizeInfo(updatedInfo) } as PlayerAction | NpcAction);
+        successPop(usedFallback ? PLACEHOLDER_DISCLOSURE : 'Character generation complete!');
       },
     });
-    if (generated) successPop('Character generation complete!');
+
     setLoading(false);
   }
 
@@ -370,7 +372,7 @@ export function CreatePage({ kind }: CreatePageProps) {
             <div className="top-form-row">
               <div className='character-form-grid'>
                 <label >Character Name:</label>
-                <input className='form-input' type="text" autoCorrect='off' id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
+                <input className='form-input' type="text" autoCorrect='off' maxLength={VALIDATION_LIMITS.shortText} id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
                 {isNpc && 'type' in charInfo && (
                   <>
                     <label>NPC Type:</label>
@@ -400,22 +402,22 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <option value="Chaotic Evil">Chaotic Evil</option>
                 </select>
                 <label >Character Level:</label>
-                <input className='form-input' type="number" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
+                <input className='form-input' type="number" min="0" max="20" step="1" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
 
                 <label >Character HP:</label>
-                <input className='form-input' type="number" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
+                <input className='form-input' type="number" min="0" max={VALIDATION_LIMITS.hp} step="1" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
                 <label >Character Strength:</label>
-                <input className='form-input' type="number" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>  
+                <input className='form-input' type="number" min="0" max="20" step="1" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>
                 <label >Character Dexterity:</label>
-                <input className='form-input' type="number" id="dex" name="dex" value={String(charInfo.dex)} onChange={changeHandler}/>
+                <input className='form-input' type="number" min="0" max="20" step="1" id="dex" name="dex" value={String(charInfo.dex)} onChange={changeHandler}/>
                 <label >Character Constitution:</label>
-                <input className='form-input' type="number" id="con" name="con" value={String(charInfo.con)} onChange={changeHandler}/>
+                <input className='form-input' type="number" min="0" max="20" step="1" id="con" name="con" value={String(charInfo.con)} onChange={changeHandler}/>
                 <label >Character Intelligence:</label>
-                <input className='form-input' type="number" id="int" name="int" value={String(charInfo.int)} onChange={changeHandler}/>
+                <input className='form-input' type="number" min="0" max="20" step="1" id="int" name="int" value={String(charInfo.int)} onChange={changeHandler}/>
                 <label >Character Wisdom:</label>
-                <input className='form-input' type="number" id="wis" name="wis" value={String(charInfo.wis)} onChange={changeHandler}/>
+                <input className='form-input' type="number" min="0" max="20" step="1" id="wis" name="wis" value={String(charInfo.wis)} onChange={changeHandler}/>
                 <label >Character Charisma:</label>
-                <input className='form-input' type="number" id="cha" name="cha" value={String(charInfo.cha)} onChange={changeHandler}/>
+                <input className='form-input' type="number" min="0" max="20" step="1" id="cha" name="cha" value={String(charInfo.cha)} onChange={changeHandler}/>
               </div>
 
                 <div className='create-appearance'>
@@ -432,12 +434,13 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <textarea 
                     className='appearance-input'
                     name="physical_description"
+                    maxLength={VALIDATION_LIMITS.text}
                     value={charInfo.physical_description}
                     onChange={(e) => textareaChangeHandler(e)}
                     placeholder="Describe your character's appearance, character limit 500"
                   />
                   <div className="appearance-file-actions">
-                    <input className='appearance-file' type="file" id="avatar" name="avatar" accept="image/*" onChange={(e) => fileChangeHandler(e)}/>
+                    <input className='appearance-file' type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp" onChange={(e) => fileChangeHandler(e)}/>
                     <button
                       disabled={saveloading || loading}
                       type="button"
@@ -463,6 +466,7 @@ export function CreatePage({ kind }: CreatePageProps) {
               <textarea                
                 className='background-input'
                 name="background"
+                maxLength={VALIDATION_LIMITS.text}
                 value={charInfo.background}
                 onChange={(e) => {
                   textareaChangeHandler(e);
@@ -515,6 +519,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <td>
                     <textarea
                       name="locationName"
+                      maxLength={VALIDATION_LIMITS.shortText}
                       value={locationName}
                       onChange={(e) => setLocationName(e.target.value)}
                       onKeyDown={handleEnterKey}
@@ -525,6 +530,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <td>
                     <textarea
                       name="locationRelation"
+                      maxLength={VALIDATION_LIMITS.locationText}
                       value={locationRelation}
                       onChange={(e) => setLocationRelation(e.target.value)}
                       placeholder="Relation, character limit 250"
@@ -534,6 +540,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <td>
                     <textarea
                       name="locationBackground"
+                      maxLength={VALIDATION_LIMITS.locationText}
                       value={locationBackground}
                       onChange={(e) => setLocationBackground(e.target.value)}
                       placeholder="Background, character limit 250"

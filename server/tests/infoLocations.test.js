@@ -38,7 +38,7 @@ describe('entity location endpoints', () => {
     supabaseMock.from.mockImplementation((table) => table === ownerTable ? owner : location);
     const res = response();
 
-    await handler({ params: { infoId: 'info-1' }, user: { id: 'user-1' } }, res);
+    await handler({ validated: { params: { infoId: 'info-1' } }, user: { id: 'user-1' } }, res);
 
     expect(supabaseMock.from).toHaveBeenNthCalledWith(1, ownerTable);
     expect(supabaseMock.from).toHaveBeenNthCalledWith(2, locationTable);
@@ -49,7 +49,7 @@ describe('entity location endpoints', () => {
     const owner = ownerQuery({ data: null, error: null });
     supabaseMock.from.mockReturnValue(owner);
     const res = response();
-    await get_npc_locations({ params: { infoId: 'npc-1' }, user: { id: 'user-2' } }, res);
+    await get_npc_locations({ validated: { params: { infoId: 'npc-1' } }, user: { id: 'user-2' } }, res);
     expect(supabaseMock.from).toHaveBeenCalledTimes(1);
     expect(res.status).toHaveBeenCalledWith(404);
   });

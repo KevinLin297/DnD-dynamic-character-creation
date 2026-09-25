@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import router from './routes.js';
+import { validate } from './validation/middleware.js';
+import { contracts } from './validation/schemas.js';
 dotenv.config();
 
 const app = express();
@@ -15,13 +17,13 @@ app.use(cors(corsOptions));
 
 app.use(express.json());
 
-app.get('/health', (_req, res) => {
+app.get('/health', validate(contracts.none), (_req, res) => {
     res.status(200).json({ status: 'ok' });
 });
 
 app.use("/api", router)
 
-app.get('/api/data', (req, res) => {
+app.get('/api/data', validate(contracts.none), (_req, res) => {
     res.json({ message: 'Hello from the server!' });
 });
 

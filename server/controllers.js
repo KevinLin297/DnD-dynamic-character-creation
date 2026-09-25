@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { checkInfoAccess } from './services/infoAccess.js';
 import { NPC_TYPES, prepareInfoInsert, publicInfo } from './services/infoData.js';
 import { parseGeminiJson } from './services/aiResponse.js';
+import { generationErrorResponse } from './services/generationError.js';
 
 dotenv.config();
 
@@ -12,16 +13,6 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SEC
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export const GENERATION_UNAVAILABLE_MESSAGE = 'AI generation is temporarily unavailable. Please try again later.';
-
-function generationErrorResponse(error, includeRateLimit = true) {
-  if (error?.status === 503) {
-    return { status: 503, error: GENERATION_UNAVAILABLE_MESSAGE };
-  }
-  if (includeRateLimit && error?.status === 429) {
-    return { status: 429, error: 'Rate limit exceeded. Please try again later.' };
-  }
-  return { status: 500, error: 'An unexpected error occurred' };
-}
 
 const configs = {
   players: {
@@ -94,10 +85,11 @@ Input:
 }
 
 async function generateBackground(req, res, kind) {
+  const body = req.validated?.body ?? req.body;
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3.1-flash-lite',
-      contents: [{ text: generationPrompt(req.body, kind) }],
+      contents: [{ text: generationPrompt(body, kind) }],
     });
     const result = parseGeminiJson(response.text);
     if (kind === 'players') {
@@ -108,8 +100,8 @@ async function generateBackground(req, res, kind) {
     return res.json(result);
   } catch (error) {
     console.error('Error generating background:', error);
-    const failure = generationErrorResponse(error);
-    return res.status(failure.status).json({ error: failure.error });
+    const response = generationErrorResponse(error, true);
+    return res.status(response.status).json({ error: response.error });
   }
 }
 
@@ -117,7 +109,8 @@ export const generate_player_background = (req, res) => generateBackground(req, 
 export const generate_npc_background = (req, res) => generateBackground(req, res, 'npcs');
 
 async function generateStats(req, res) {
-  const prompt = `Allocate exactly ${JSON.stringify(blankIfEmpty(req.body.ASbonuses))} Dungeons & Dragons ability-score bonus points according to the supplied classes. Return only JSON with numeric str, dex, con, int, wis, and cha fields. Stats: ${JSON.stringify(blankIfEmpty(req.body.stats))}. Classes: ${JSON.stringify(blankIfEmpty(req.body.classes))}.`;
+  const { ASbonuses, stats, classes } = req.validated?.body ?? req.body;
+  const prompt = `Allocate exactly ${JSON.stringify(blankIfEmpty(ASbonuses))} Dungeons & Dragons ability-score bonus points according to the supplied classes. Return only JSON with numeric str, dex, con, int, wis, and cha fields. Stats: ${JSON.stringify(blankIfEmpty(stats))}. Classes: ${JSON.stringify(blankIfEmpty(classes))}.`;
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3.1-flash-lite',
@@ -126,8 +119,8 @@ async function generateStats(req, res) {
     return res.json(parseGeminiJson(response.text));
   } catch (error) {
     console.error('Error generating stats:', error);
-    const failure = generationErrorResponse(error);
-    return res.status(failure.status).json({ error: failure.error });
+    const response = generationErrorResponse(error, true);
+    return res.status(response.status).json({ error: response.error });
   }
 }
 
@@ -135,7 +128,7 @@ export const generate_player_stats = generateStats;
 export const generate_npc_stats = generateStats;
 
 async function generateAppearance(req, res, kind) {
-  const info = publicInfo(req.body, kind);
+  const info = publicInfo(req.validated?.body ?? req.body, kind);
   const prompt = `Generate only an image representing this Dungeons & Dragons ${kind === 'npcs' ? 'NPC' : 'player'}: ${JSON.stringify(info)}`;
   try {
     const response = await ai.models.generateContent({
@@ -158,8 +151,8 @@ async function generateAppearance(req, res, kind) {
     return res.json({ imageUrl: data.publicUrl, imagePath: filePath });
   } catch (error) {
     console.error('Error generating appearance:', error);
-    const failure = generationErrorResponse(error, false);
-    return res.status(failure.status).json({ error: failure.error });
+    const response = generationErrorResponse(error);
+    return res.status(response.status).json({ error: response.error });
   }
 }
 
@@ -168,11 +161,10 @@ export const generate_npc_appearance = (req, res) => generateAppearance(req, res
 
 export async function submit_image(req, res) {
   try {
-    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
-    const extension = req.file.originalname.split('.').pop();
-    const filePath = `${req.user.id}/${crypto.randomUUID()}.${extension}`;
-    const { error } = await supabase.storage.from('char_images').upload(filePath, req.file.buffer, {
-      contentType: req.file.mimetype,
+    const file = req.validated.file;
+    const filePath = `${req.user.id}/${crypto.randomUUID()}.${file.extension}`;
+    const { error } = await supabase.storage.from('char_images').upload(filePath, file.buffer, {
+      contentType: file.mimeType,
       upsert: false,
     });
     if (error) return res.status(500).json({ error: 'Failed to upload image' });
@@ -211,9 +203,10 @@ async function syncLocations(config, infoId, locations) {
 async function saveInfo(req, res, kind) {
   const config = configs[kind];
   const userId = req.user.id;
-  const infoId = req.params.infoId || req.body.id;
+  const { body, params } = req.validated;
+  const infoId = params.infoId;
   try {
-    const { infoRow, locations } = prepareInfoInsert({ ...req.body, id: infoId }, userId, kind);
+    const { infoRow, locations } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
     if (infoId && infoId !== '0' && infoId !== 0) {
       if (!await checkInfoAccess(supabase, config.table, infoId, userId)) {
         return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
@@ -266,7 +259,7 @@ async function listInfo(req, res, kind) {
 
 async function getInfo(req, res, kind) {
   const config = configs[kind];
-  const infoId = req.params.infoId;
+  const infoId = req.validated.params.infoId;
   try {
     if (!await checkInfoAccess(supabase, config.table, infoId, req.user.id)) {
       return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
@@ -285,7 +278,7 @@ async function getInfo(req, res, kind) {
 
 async function getLocations(req, res, kind) {
   const config = configs[kind];
-  const infoId = req.params.infoId;
+  const infoId = req.validated.params.infoId;
   try {
     if (!await checkInfoAccess(supabase, config.table, infoId, req.user.id)) {
       return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
@@ -301,7 +294,7 @@ async function getLocations(req, res, kind) {
 
 async function deleteInfo(req, res, kind) {
   const config = configs[kind];
-  const infoId = req.params.infoId;
+  const infoId = req.validated.params.infoId;
   try {
     if (!await checkInfoAccess(supabase, config.table, infoId, req.user.id)) {
       return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
