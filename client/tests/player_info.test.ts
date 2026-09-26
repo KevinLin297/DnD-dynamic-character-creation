@@ -5,7 +5,7 @@ import { normalizeNpc, normalizePlayer } from '../src/reducers/infoReducer';
 describe('player and NPC models', () => {
   it('creates players without a type field', () => {
     const player = createEmptyPlayer();
-    expect(player).toMatchObject({ id: '0', str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, hp: 0, level: 0 });
+    expect(player).toMatchObject({ id: '0', str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, current_hp: 0, max_hp: 0, level: 0 });
     expect(player).not.toHaveProperty('type');
     expect(normalizePlayer({ ...player, type: 'Non-Player Enemy' } as never)).not.toHaveProperty('type');
   });
@@ -27,5 +27,9 @@ describe('player and NPC models', () => {
 
   it('exposes all supported class options', () => {
     expect(classOptions).toHaveLength(12);
+  });
+
+  it('migrates legacy local draft HP into current and max HP', () => {
+    expect(normalizePlayer({ hp: 23 } as never)).toMatchObject({ current_hp: 23, max_hp: 23 });
   });
 });

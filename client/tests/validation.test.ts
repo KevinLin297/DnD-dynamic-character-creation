@@ -3,6 +3,7 @@ import { createEmptyNpc, createEmptyPlayer } from '../src/components/player_info
 import {
   imageFileError,
   entityListResponse,
+  generationPayload,
   backgroundResponse,
   locationError,
   locationsResponse,
@@ -21,11 +22,20 @@ describe('client character validation', () => {
   });
 
   it('strips UI and server-owned IDs from create/update save payloads', () => {
-    const player = { ...createEmptyPlayer(), id: 'player-1', hp: 120, locations: [{ id: 'location-1', clientId: 'ui-id', name: 'Home', relation: 'Home', background: 'Village' }] };
+    const player = {
+      ...createEmptyPlayer(), id: 'player-1', current_hp: 80, max_hp: 120,
+      statuses: ['Poisoned'], spell_slots: { '1': 4, '2': 3, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
+      locations: [{ id: 'location-1', clientId: 'ui-id', name: 'Home', relation: 'Home', background: 'Village' }],
+      inventory: [{ id: 'item-1', clientId: 'item-ui', name: 'Sword', item_type: 'Weapon', str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 }],
+    };
     const payload = playerSavePayload(player);
     expect(payload).not.toHaveProperty('id');
     expect(payload.locations[0]).toEqual({ id: 'location-1', name: 'Home', relation: 'Home', background: 'Village' });
-    expect(payload.hp).toBe(120);
+    expect(payload.max_hp).toBe(120);
+    expect(payload.statuses).toEqual(['Poisoned']);
+    expect(payload.spell_slots['2']).toBe(3);
+    expect(payload.inventory[0]).toEqual({ id: 'item-1', name: 'Sword', item_type: 'Weapon', str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 });
+    expect(generationPayload(player, 'players')).not.toEqual(expect.objectContaining({ current_hp: expect.anything(), statuses: expect.anything(), spell_slots: expect.anything(), inventory: expect.anything() }));
     expect(npcSavePayload({ ...createEmptyNpc(), id: 'npc-1' })).not.toHaveProperty('id');
   });
 
@@ -36,8 +46,8 @@ describe('client character validation', () => {
   });
 
   it('normalizes valid entity, save, location, and generated API responses', () => {
-    const player = { ...createEmptyPlayer(), id: 'player-1', name: 'Mara', hp: 120, user_id: 'server-only' };
-    expect(entityListResponse({ players: [player] }, 'players')[0]).toMatchObject({ id: 'player-1', name: 'Mara', hp: 120 });
+    const player = { ...createEmptyPlayer(), id: 'player-1', name: 'Mara', current_hp: 80, max_hp: 120, user_id: 'server-only' };
+    expect(entityListResponse({ players: [player] }, 'players')[0]).toMatchObject({ id: 'player-1', name: 'Mara', max_hp: 120 });
     expect(saveResponse({ player }, 'players')).not.toHaveProperty('user_id');
     expect(locationsResponse({ locations: [{ id: 'loc-1', name: 'Home', relation: 'Home', background: 'Village' }] })[0].clientId).toEqual(expect.any(String));
     expect(backgroundResponse({ name: 'Generated', classes: ['Wizard'] }, 'players')).toMatchObject({ name: 'Generated' });

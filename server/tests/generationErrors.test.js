@@ -10,10 +10,8 @@ vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => ({ storage: 
 
 import {
   GENERATION_UNAVAILABLE_MESSAGE,
-  generate_npc_appearance,
   generate_npc_background,
   generate_npc_stats,
-  generate_player_appearance,
   generate_player_background,
   generate_player_stats,
 } from '../controllers.js';
@@ -33,10 +31,8 @@ describe('generation error responses', () => {
   it.each([
     ['player background', generate_player_background],
     ['player stats', generate_player_stats],
-    ['player appearance', generate_player_appearance],
     ['NPC background', generate_npc_background],
     ['NPC stats', generate_npc_stats],
-    ['NPC appearance', generate_npc_appearance],
   ])('preserves an upstream 503 for %s without exposing provider details', async (_endpoint, handler) => {
     generateContentMock.mockRejectedValue({ status: 503, message: 'secret provider failure' });
     const res = response();
@@ -64,13 +60,5 @@ describe('generation error responses', () => {
       expect(res.status).toHaveBeenCalledWith(500);
       expect(res.json).toHaveBeenCalledWith({ error: 'An unexpected error occurred' });
     }
-  });
-
-  it('preserves the existing generic appearance failure for non-503 errors', async () => {
-    generateContentMock.mockRejectedValue({ status: 429 });
-    const res = response();
-    await generate_player_appearance({ body: {}, user: { id: 'user-1' } }, res);
-    expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({ error: 'An unexpected error occurred' });
   });
 });

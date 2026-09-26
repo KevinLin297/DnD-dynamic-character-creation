@@ -62,6 +62,13 @@ export default function Npc_list() {
 
                                         <div className="character-actions">
                                             <button
+                                                className="character-action-button"
+                                                onClick={() => navigate(`/play-npc/${npc.id}`)}
+                                                disabled={busy}
+                                            >
+                                                Play
+                                            </button>
+                                            <button
                                                 className="character-action-button character-edit-button"
                                                 onClick={() => handleEditNpc(npc)}
                                                 disabled={busy}

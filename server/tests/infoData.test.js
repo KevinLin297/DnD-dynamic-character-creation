@@ -5,7 +5,13 @@ describe('info payload preparation', () => {
   it('strips server-owned fields and type from player rows', () => {
     const locations = [{ id: 'location-1', name: 'Waterdeep' }];
     const result = prepareInfoInsert({ id: '0', user_id: 'spoofed', type: 'Non-Player Enemy', name: 'Arannis', locations }, 'user-1', 'players');
-    expect(result).toEqual({ infoRow: { name: 'Arannis', user_id: 'user-1' }, locations });
+    expect(result).toEqual({ infoRow: { name: 'Arannis', user_id: 'user-1' }, locations, inventory: [] });
+  });
+
+  it('separates inventory and strips spoofed owner fields', () => {
+    const inventory = [{ name: 'Sword' }];
+    expect(prepareInfoInsert({ name: 'Arannis', inventory, player_id: 'other', npc_id: 'other' }, 'user-1', 'players'))
+      .toEqual({ infoRow: { name: 'Arannis', user_id: 'user-1' }, locations: [], inventory });
   });
 
   it('keeps an allowed NPC type', () => {

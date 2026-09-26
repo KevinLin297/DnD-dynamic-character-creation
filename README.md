@@ -12,19 +12,20 @@ The repository is organized as a monorepo with:
 - Authentication-aware API requests via Supabase session tokens
 - Separate player (`/create`) and NPC (`/create-npc`) creation forms with:
 	- Core metadata (name, alignment, and gender, plus an NPC-only type)
-	- Ability scores, level, and HP
+	- Ability scores, level, current/max HP, statuses, and level 1–9 spell slots
 	- Background and appearance text
 	- Classes, races, and titles lists
 	- Multi-location relationship entries
+	- Inventory items with type, effectiveness, and ability-score modifiers
 - Reducer-based character state management in the client
 - AI-assisted generation endpoints for:
 	- Background details
 	- Stat allocation support
-	- Appearance generation endpoint scaffold
 - Image upload pipeline to Supabase Storage
 - Full character save/update flow with complete replacement of local cached character
 - Separate player and NPC list pages with TanStack Query for fetching, cache updates, and mutations
 - Delete and edit flows with local storage and query cache synchronization
+- Authenticated read-only play sheets for players and NPCs
 
 ## Tech Stack
 ### Frontend
@@ -50,12 +51,9 @@ The repository is organized as a monorepo with:
 ## Planned Features
 - Route-level and field-level API validation (schema-based)
 - Better API versioning and OpenAPI documentation
-- Dedicated character detail view route/page
 - Selective generation
-- Rate-limiting via redis for Image generation
 - Dono-button
 - Richer AI generation controls (tone, campaign style, constraints)
-- Image regeneration and old image cleanup lifecycle
 - Optimistic updates and toast notifications for key mutations
 
 ## Setup Instructions
@@ -132,7 +130,7 @@ Base path: `/api`
 ### Player Routes
 - `GET /players` -> List the current user's players
 - `POST /players` -> Create a player
-- `GET /players/:infoId` -> Fetch a player and their locations
+- `GET /players/:infoId` -> Fetch a player with locations and inventory
 - `PUT /players/:infoId` -> Update a player
 - `DELETE /players/:infoId` -> Delete a player
 - `GET /players/:infoId/locations` -> Fetch a player's locations
@@ -140,21 +138,21 @@ Base path: `/api`
 ### NPC Routes
 - `GET /npcs` -> List the current user's NPCs
 - `POST /npcs` -> Create an NPC
-- `GET /npcs/:infoId` -> Fetch an NPC and their locations
+- `GET /npcs/:infoId` -> Fetch an NPC with locations and inventory
 - `PUT /npcs/:infoId` -> Update an NPC
 - `DELETE /npcs/:infoId` -> Delete an NPC
 - `GET /npcs/:infoId/locations` -> Fetch an NPC's locations
 
 ### Generation Routes
-- `POST /players/generation/{background|stats|appearance}`
-- `POST /npcs/generation/{background|stats|appearance}`
+- `POST /players/generation/{background|stats}`
+- `POST /npcs/generation/{background|stats}`
 
 ### Image Route
 - `POST /players/images` -> Upload a player image
 - `POST /npcs/images` -> Upload an NPC image
 
 ### Database Migration
-The migration in `supabase/migrations/202609190001_split_players_and_npcs.sql` preserves existing IDs while splitting legacy `characters` and `locations` data into `players`, `player_locations`, `npcs`, and `npc_locations`. Apply it through the normal Supabase migration workflow after backing up the database; the application does not apply migrations at runtime.
+The migrations preserve existing IDs while splitting players and NPCs, then migrate HP to current/max values and add statuses, spell slots, and securely owned inventory items. Apply them through the normal Supabase migration workflow after backing up the database; the application does not apply migrations at runtime.
 
 ## Available Scripts
 ### Client

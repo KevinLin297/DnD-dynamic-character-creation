@@ -21,6 +21,7 @@ const configs = {
     foreignKey: 'player_id',
     singular: 'player',
     plural: 'players',
+    itemOwnerKey: 'player_id',
   },
   npcs: {
     table: 'npcs',
@@ -28,6 +29,7 @@ const configs = {
     foreignKey: 'npc_id',
     singular: 'npc',
     plural: 'npcs',
+    itemOwnerKey: 'npc_id',
   },
 };
 
@@ -127,38 +129,6 @@ async function generateStats(req, res) {
 export const generate_player_stats = generateStats;
 export const generate_npc_stats = generateStats;
 
-async function generateAppearance(req, res, kind) {
-  const info = publicInfo(req.validated?.body ?? req.body, kind);
-  const prompt = `Generate only an image representing this Dungeons & Dragons ${kind === 'npcs' ? 'NPC' : 'player'}: ${JSON.stringify(info)}`;
-  try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash-lite',
-      contents: [{ text: prompt }],
-    });
-    const parts = response.candidates?.[0]?.content?.parts || [];
-    const imagePart = parts.find((part) => part.inlineData);
-    if (!imagePart) return res.status(502).json({ error: 'Failed to generate image' });
-
-    const imageBuffer = Buffer.from(imagePart.inlineData.data, 'base64');
-    const extension = imagePart.inlineData.mimeType.split('/')[1];
-    const filePath = `${req.user.id}/${crypto.randomUUID()}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from('char_images').upload(filePath, imageBuffer, {
-      contentType: imagePart.inlineData.mimeType,
-      upsert: false,
-    });
-    if (uploadError) return res.status(500).json({ error: 'Failed to upload image' });
-    const { data } = supabase.storage.from('char_images').getPublicUrl(filePath);
-    return res.json({ imageUrl: data.publicUrl, imagePath: filePath });
-  } catch (error) {
-    console.error('Error generating appearance:', error);
-    const response = generationErrorResponse(error);
-    return res.status(response.status).json({ error: response.error });
-  }
-}
-
-export const generate_player_appearance = (req, res) => generateAppearance(req, res, 'players');
-export const generate_npc_appearance = (req, res) => generateAppearance(req, res, 'npcs');
-
 export async function submit_image(req, res) {
   try {
     const file = req.validated.file;
@@ -178,6 +148,18 @@ export async function submit_image(req, res) {
 
 async function fetchLocations(config, infoId) {
   return supabase.from(config.locationTable).select().eq(config.foreignKey, infoId);
+}
+
+function publicItem(item) {
+  const result = { ...item };
+  delete result.player_id;
+  delete result.npc_id;
+  return result;
+}
+
+async function fetchItems(config, infoId) {
+  const { data, error } = await supabase.from('items').select().eq(config.itemOwnerKey, infoId);
+  return { data: (data || []).map(publicItem), error };
 }
 
 async function syncLocations(config, infoId, locations) {
@@ -200,13 +182,30 @@ async function syncLocations(config, infoId, locations) {
   }
 }
 
+async function syncItems(config, infoId, inventory) {
+  const submittedIds = inventory.map((item) => item.id).filter((id) => id && String(id) !== '0').map(String);
+  let deleteQuery = supabase.from('items').delete().eq(config.itemOwnerKey, infoId);
+  if (submittedIds.length > 0) deleteQuery = deleteQuery.not('id', 'in', `(${submittedIds.join(',')})`);
+  const { error: deleteError } = await deleteQuery;
+  if (deleteError) throw deleteError;
+
+  for (const item of inventory) {
+    const { id: _id, ...values } = item;
+    const query = item.id && String(item.id) !== '0'
+      ? supabase.from('items').update(values).eq('id', item.id).eq(config.itemOwnerKey, infoId)
+      : supabase.from('items').insert([{ ...values, [config.itemOwnerKey]: infoId }]);
+    const { error } = await query;
+    if (error) throw error;
+  }
+}
+
 async function saveInfo(req, res, kind) {
   const config = configs[kind];
   const userId = req.user.id;
   const { body, params } = req.validated;
   const infoId = params.infoId;
   try {
-    const { infoRow, locations } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
+    const { infoRow, locations, inventory } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
     if (infoId && infoId !== '0' && infoId !== 0) {
       if (!await checkInfoAccess(supabase, config.table, infoId, userId)) {
         return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
@@ -216,27 +215,33 @@ async function saveInfo(req, res, kind) {
       if (error) throw error;
       if (!data?.length) return res.status(404).json({ error: `${config.singular} not found` });
       await syncLocations(config, infoId, locations);
+      await syncItems(config, infoId, inventory);
       const { data: savedInfo, error: savedError } = await supabase.from(config.table).select()
         .eq('id', infoId).eq('user_id', userId).single();
       if (savedError) throw savedError;
       const { data: savedLocations, error: locationError } = await fetchLocations(config, infoId);
       if (locationError) throw locationError;
+      const { data: savedItems, error: itemError } = await fetchItems(config, infoId);
+      if (itemError) throw itemError;
       return res.json({
         message: `${config.singular} updated successfully`,
         [`${config.singular}_id`]: infoId,
-        [config.singular]: { ...publicInfo(savedInfo, kind), locations: savedLocations },
+        [config.singular]: { ...publicInfo(savedInfo, kind), locations: savedLocations, inventory: savedItems },
       });
     }
 
     const { data: inserted, error } = await supabase.from(config.table).insert(infoRow).select().single();
     if (error) throw error;
     await syncLocations(config, inserted.id, locations);
+    await syncItems(config, inserted.id, inventory);
     const { data: savedLocations, error: locationError } = await fetchLocations(config, inserted.id);
     if (locationError) throw locationError;
+    const { data: savedItems, error: itemError } = await fetchItems(config, inserted.id);
+    if (itemError) throw itemError;
     return res.status(201).json({
       message: `${config.singular} created successfully`,
       [`${config.singular}_id`]: inserted.id,
-      [config.singular]: { ...publicInfo(inserted, kind), locations: savedLocations },
+      [config.singular]: { ...publicInfo(inserted, kind), locations: savedLocations, inventory: savedItems },
     });
   } catch (error) {
     if (error instanceof TypeError) return res.status(400).json({ error: error.message });
@@ -269,7 +274,9 @@ async function getInfo(req, res, kind) {
     if (error) throw error;
     const { data: locations, error: locationError } = await fetchLocations(config, infoId);
     if (locationError) throw locationError;
-    return res.json({ [config.singular]: { ...publicInfo(data, kind), locations } });
+    const { data: inventory, error: itemError } = await fetchItems(config, infoId);
+    if (itemError) throw itemError;
+    return res.json({ [config.singular]: { ...publicInfo(data, kind), locations, inventory } });
   } catch (error) {
     console.error(`Error fetching ${config.singular}:`, error);
     return res.status(500).json({ error: `Failed to fetch ${config.singular}` });
@@ -301,6 +308,8 @@ async function deleteInfo(req, res, kind) {
     }
     const { error: locationError } = await supabase.from(config.locationTable).delete().eq(config.foreignKey, infoId);
     if (locationError) throw locationError;
+    const { error: itemError } = await supabase.from('items').delete().eq(config.itemOwnerKey, infoId);
+    if (itemError) throw itemError;
     const { error } = await supabase.from(config.table).delete().eq('id', infoId).eq('user_id', req.user.id);
     if (error) throw error;
     return res.json({ message: `${config.singular} deleted successfully` });

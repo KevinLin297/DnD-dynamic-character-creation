@@ -68,6 +68,7 @@ export default function ListAttr({
           <input
             className="form-input list-control"
             type="text"
+            maxLength={120}
             onKeyDown={handleEnterKey}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}

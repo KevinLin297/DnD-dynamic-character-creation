@@ -14,10 +14,10 @@ describe('API route families', () => {
       "router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations)",
       "router.post(`${path}/generation/background`, validate(background), handlers.background)",
       "router.post(`${path}/generation/stats`, validate(contracts.stats), handlers.stats)",
-      "router.post(`${path}/generation/appearance`, validate(appearance), handlers.appearance)",
       "router.post(`${path}/images`, upload.single('image'), validate(contracts.image), validateImage, submit_image)",
     ]) {
       expect(routes).toContain(fragment);
     }
+    expect(routes).not.toContain('/generation/appearance');
   });
 });

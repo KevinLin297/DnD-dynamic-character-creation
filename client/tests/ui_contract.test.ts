@@ -93,7 +93,7 @@ describe('page UI contracts', () => {
     expect(appStyles).toContain('--field-bg: #0d0f12');
     expect(appStyles).toContain("font: 18px/145% 'Trebuchet MS'");
     expect(createStyles).toMatch(/\.form \.form-select,[\s\S]*?\.form \.form-input\s*\{[^}]*height:\s*40px[^}]*background:\s*var\(--field-bg\)/s);
-    expect(createStyles).toMatch(/\.list-attr-group\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
+    expect(createStyles).toMatch(/\.list-attr-group\s*\{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/s);
     expect(listStyles).toMatch(/\.list-attr\s*\{[^}]*width:\s*100%[^}]*min-height:\s*190px/s);
     expect(createStyles).toMatch(/\.location-input-row textarea\s*\{[^}]*min-height:\s*100px/s);
     expect(createStyles).toMatch(/\.locations-table\s*\{[^}]*border-top:\s*0/s);
@@ -199,7 +199,7 @@ describe('page UI contracts', () => {
     expect(npcList).toContain('navigate("/create-npc")');
   });
 
-  it('navigates to Create only after the edit location fetch succeeds', () => {
+  it('navigates to Create only after the complete entity fetch succeeds', () => {
     const characterList = readPageFile('Char_list.tsx');
     const editHandler = characterList.slice(
       characterList.indexOf('const handleEditCharacter'),
@@ -209,5 +209,16 @@ describe('page UI contracts', () => {
     expect(editHandler).toContain('editMutation.mutate(character, {');
     expect(editHandler).toMatch(/onSuccess:[\s\S]*?localStorage\.setItem[\s\S]*?navigate\("\/create"\)/);
     expect(editHandler.indexOf('navigate("/create")')).toBeGreaterThan(editHandler.indexOf('onSuccess:'));
+  });
+
+  it('registers read-only play pages and links them from both lists', () => {
+    const app = readClientFile('App.tsx');
+    expect(app).toContain('/play-character/:infoId');
+    expect(app).toContain('/play-npc/:infoId');
+    expect(readPageFile('Char_list.tsx')).toContain('`/play-character/${character.id}`');
+    expect(readPageFile('Npc_list.tsx')).toContain('`/play-npc/${npc.id}`');
+    const play = readClientFile('components/PlayInfo.tsx');
+    expect(play).toContain('role="progressbar"');
+    expect(play).not.toContain('onChange=');
   });
 });

@@ -4,9 +4,9 @@ import { BiX } from 'react-icons/bi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
-import { PLACEHOLDER_DISCLOSURE, runGenerationWorkflow, type InfoKind } from '../hooks/generate.tsx';
-import type { AbilityName, EditableInfo, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
-import { classOptions, npcTypeOptions } from '../components/player_info.ts';
+import { runGenerationWorkflow, type InfoKind } from '../hooks/generate.tsx';
+import type { AbilityName, EditableInfo, InventoryItem, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
+import { classOptions, npcTypeOptions, spellLevels } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
 import { useSavePlayerMutation } from '../hooks/usePlayers.ts';
 import { useSaveNpcMutation } from '../hooks/useNpcs.ts';
@@ -18,7 +18,7 @@ import {
   sanitizeNpcForStorage,
   sanitizePlayerForStorage,
 } from '../reducers/infoReducer.ts';
-import { imageFileError, locationError as validateLocation, VALIDATION_LIMITS } from '../validation/character.ts';
+import { imageFileError, itemError as validateItem, locationError as validateLocation, normalizeItem, VALIDATION_LIMITS } from '../validation/character.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -44,7 +44,8 @@ export function CreatePage({ kind }: CreatePageProps) {
     'background',
     'image_url',
     'image_path',
-    'hp',
+    'current_hp',
+    'max_hp',
     'level',
     'alignment',
     ...(isNpc ? ['type' as const] : []),
@@ -95,6 +96,10 @@ export function CreatePage({ kind }: CreatePageProps) {
   const [editingLocationClientId, setEditingLocationClientId] = useState('');
 
   const [locationError, setLocationError] = useState(''); 
+  const emptyItem = (): InventoryItem => normalizeItem();
+  const [itemDraft, setItemDraft] = useState<InventoryItem>(emptyItem);
+  const [editingItemClientId, setEditingItemClientId] = useState('');
+  const [inventoryError, setInventoryError] = useState('');
 
   const[imageFile, setImageFile] = useState<File | null>(null);
   const saveloading = savePlayerMutation.isPending || saveNpcMutation.isPending;
@@ -131,8 +136,8 @@ export function CreatePage({ kind }: CreatePageProps) {
       });
     } 
     else {
-      if (name === 'level'|| name === 'hp') {
-        const maximum = name === 'hp' ? VALIDATION_LIMITS.hp : 20;
+      if (name === 'level'|| name === 'current_hp' || name === 'max_hp') {
+        const maximum = name === 'level' ? 20 : VALIDATION_LIMITS.hp;
         if (parseInt(value) > maximum) {
           value = String(maximum);
         }
@@ -254,11 +259,25 @@ export function CreatePage({ kind }: CreatePageProps) {
     dispatch({ type: 'REMOVE_LOCATION', clientId });
   }
 
-  function addToList(field: "classes" | "races" | "titles", value: string) {
+  const saveItemDraft = () => {
+    const item = normalizeItem(itemDraft);
+    const error = validateItem(item);
+    if (error) { setInventoryError(error); return; }
+    dispatch({ type: editingItemClientId ? 'UPDATE_ITEM' : 'ADD_ITEM', item } as PlayerAction | NpcAction);
+    setItemDraft(emptyItem());
+    setEditingItemClientId('');
+    setInventoryError('');
+  };
+
+  const updateItemNumber = (field: keyof InventoryItem, value: string) => {
+    setItemDraft((current) => ({ ...current, [field]: Number(value) }));
+  };
+
+  function addToList(field: "classes" | "races" | "titles" | "statuses", value: string) {
     dispatch({ type: 'ADD_LIST_ITEM', field, value });
   }
 
-  function removeFromList(field: "classes" | "races" | "titles", indexToRemove: number) {
+  function removeFromList(field: "classes" | "races" | "titles" | "statuses", indexToRemove: number) {
     dispatch({ type: 'REMOVE_LIST_ITEM', field, index: indexToRemove });
   }
 
@@ -272,6 +291,9 @@ export function CreatePage({ kind }: CreatePageProps) {
     setLocationName('');
     setLocationRelation('');
     setLocationBackground('');
+    setItemDraft(emptyItem());
+    setEditingItemClientId('');
+    setInventoryError('');
     setImageFile(null);
     if (previewImageUrl) {
       URL.revokeObjectURL(previewImageUrl);
@@ -285,22 +307,20 @@ export function CreatePage({ kind }: CreatePageProps) {
 
     // generate characte based on filled out fields, any empty fields will be generated as befitting of the filled out fields, any invalidations will issue a warning and ask for confirmation prior to generation
     // validate if ability score and hp values are valid for character level
-    const validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
+    const validationResult = validChar(charInfo, charInfo.max_hp, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
       failPop(`Character generation failed: ${validationResult}. Please fix the errors and try again.`);
       setLoading(false); 
       return;
     }
 
-    const imageGenerationEnabled = import.meta.env.VITE_ENABLE_IMAGE_GENERATION === 'true';
     await runGenerationWorkflow({
       info: charInfo,
       kind,
-      imageGenerationEnabled,
       onFailure: failPop,
-      onSuccess: (updatedInfo, usedFallback) => {
+      onSuccess: (updatedInfo) => {
         dispatch({ type: 'REPLACE', info: normalizeInfo(updatedInfo) } as PlayerAction | NpcAction);
-        successPop(usedFallback ? PLACEHOLDER_DISCLOSURE : 'Character generation complete!');
+        successPop('Character generation complete!');
       },
     });
 
@@ -314,7 +334,11 @@ export function CreatePage({ kind }: CreatePageProps) {
 
   async function save(){
     // save has to return the characters char id to update in the future
-    const validationResult = validChar(charInfo, charInfo.hp, charInfo.level, charInfo.classes);
+    const validationResult = validChar(charInfo, charInfo.max_hp, charInfo.level, charInfo.classes);
+    if (charInfo.current_hp > charInfo.max_hp) {
+      failPop('Failed to save character: Current HP cannot exceed Max HP.');
+      return;
+    }
     if (validationResult != "valid") {
       failPop(`Failed to save character: ${validationResult}. Please fix the errors and try again.`);
       return;
@@ -361,7 +385,7 @@ export function CreatePage({ kind }: CreatePageProps) {
         <div className="background-display">
           <h3>{isNpc ? 'NPC Info' : 'Player Info'}</h3>
           <p className="create-instructions">
-            Fill out the form below to create your character's information. Any non-filled fields will be auto generated as befitting any present fields.
+            Fill out the form below to create your character. Generate can fill missing background details and stats; portraits are uploaded manually.
           </p>
           <p className="create-instructions">
             Any invalidations in character level in relation to hp or ability modifiers will issue a warning prior to generation.
@@ -404,8 +428,10 @@ export function CreatePage({ kind }: CreatePageProps) {
                 <label >Character Level:</label>
                 <input className='form-input' type="number" min="0" max="20" step="1" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
 
-                <label >Character HP:</label>
-                <input className='form-input' type="number" min="0" max={VALIDATION_LIMITS.hp} step="1" id="hp" name="hp" value={charInfo.hp} onChange={changeHandler}/>
+                <label>Current HP:</label>
+                <input className='form-input' type="number" min="0" max={charInfo.max_hp} step="1" id="current_hp" name="current_hp" value={charInfo.current_hp} onChange={changeHandler}/>
+                <label>Max HP:</label>
+                <input className='form-input' type="number" min="0" max={VALIDATION_LIMITS.hp} step="1" id="max_hp" name="max_hp" value={charInfo.max_hp} onChange={changeHandler}/>
                 <label >Character Strength:</label>
                 <input className='form-input' type="number" min="0" max="20" step="1" id="str" name="str" value={String(charInfo.str)} onChange={changeHandler}/>
                 <label >Character Dexterity:</label>
@@ -426,7 +452,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                     {(previewImageUrl || charInfo.image_url) !== '' ? (
                       <img src={previewImageUrl || charInfo.image_url} alt="Character" className="create-character-image" />
                     ) : (
-                      <div className="placeholder-image">Character will be generated based of your character info, even without description. File upload without description will not cause generation. The image will only be generated if there is no current image.</div>
+                      <div className="placeholder-image">Upload a portrait for this character.</div>
                     )
                     }
                   </div>
@@ -501,7 +527,34 @@ export function CreatePage({ kind }: CreatePageProps) {
                 onAdd={(value) => addToList("titles", value)}
                 onRemove={(index) => removeFromList("titles", index)}
               />
+
+              <ListAttr
+                label="Status"
+                inputType="text"
+                placeholder="Status"
+                values={charInfo.statuses}
+                onAdd={(value) => addToList("statuses", value)}
+                onRemove={(index) => removeFromList("statuses", index)}
+              />
             </div>
+
+            <section className="spell-slots-section">
+              <h3>Spell Slots</h3>
+              <div className="spell-slot-grid">
+                {spellLevels.map((spellLevel) => (
+                  <label key={spellLevel}>Level {spellLevel}
+                    <input
+                      className="form-input"
+                      type="number"
+                      min="0"
+                      max={VALIDATION_LIMITS.spellSlots}
+                      value={charInfo.spell_slots[spellLevel]}
+                      onChange={(event) => dispatch({ type: 'SET_SPELL_SLOT', level: spellLevel, value: Math.max(0, Math.min(VALIDATION_LIMITS.spellSlots, Number(event.target.value) || 0)) })}
+                    />
+                  </label>
+                ))}
+              </div>
+            </section>
 
             <section className="locations-section">
             <h3>Locations</h3>
@@ -589,6 +642,37 @@ export function CreatePage({ kind }: CreatePageProps) {
                 ))}
               </tbody>
             </table>
+          </section>
+
+          <section className="inventory-section">
+            <h3>Inventory</h3>
+            {inventoryError && <p className="error-message">{inventoryError}</p>}
+            <div className="inventory-editor">
+              <input className="form-input" maxLength={VALIDATION_LIMITS.shortText} placeholder="Item name" value={itemDraft.name} onChange={(event) => setItemDraft((item) => ({ ...item, name: event.target.value }))} />
+              <input className="form-input" maxLength={VALIDATION_LIMITS.shortText} placeholder="Item type" value={itemDraft.item_type} onChange={(event) => setItemDraft((item) => ({ ...item, item_type: event.target.value }))} />
+              {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ability) => (
+                <label key={ability}>{ability.toUpperCase()} modifier
+                  <input className="form-input" type="number" min={-VALIDATION_LIMITS.modifier} max={VALIDATION_LIMITS.modifier} value={itemDraft[`${ability}_modifier`]} onChange={(event) => updateItemNumber(`${ability}_modifier`, event.target.value)} />
+                </label>
+              ))}
+              <label>Effectiveness
+                <input className="form-input" type="number" min="0" max={VALIDATION_LIMITS.effectiveness} value={itemDraft.effectiveness} onChange={(event) => updateItemNumber('effectiveness', event.target.value)} />
+              </label>
+              <button className="button" disabled={saveloading || loading} type="button" onClick={saveItemDraft}>{editingItemClientId ? 'Update Item' : 'Add Item'}</button>
+            </div>
+            {charInfo.inventory.length === 0 ? <p>No inventory items.</p> : (
+              <div className="inventory-list">
+                {charInfo.inventory.map((item) => (
+                  <article className="inventory-card" key={item.clientId}>
+                    <strong>{item.name}</strong> <span>({item.item_type})</span>
+                    <p>Effectiveness: {item.effectiveness}</p>
+                    <p>{(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ability) => `${ability.toUpperCase()} ${item[`${ability}_modifier`] >= 0 ? '+' : ''}${item[`${ability}_modifier`]}`).join(' · ')}</p>
+                    <button type="button" disabled={saveloading || loading} onClick={() => { setItemDraft(item); setEditingItemClientId(item.clientId); }}>Edit</button>
+                    <button type="button" disabled={saveloading || loading} onClick={() => dispatch({ type: 'REMOVE_ITEM', clientId: item.clientId })}>Remove</button>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
 
               <div className="create-form-actions">

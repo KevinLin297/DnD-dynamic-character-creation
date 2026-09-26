@@ -5,6 +5,8 @@ import Npc_list from './pages/Npc_list.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
 import Sign_In from './pages/Sign_In.tsx'
+import PlayCharacter from './pages/PlayCharacter.tsx'
+import PlayNpc from './pages/PlayNpc.tsx'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
 import { GiCharacter, GiDiceTwentyFacesTwenty } from 'react-icons/gi'
@@ -93,6 +95,8 @@ function App() {
           <Route path="/create-npc" element={<CreateNpc />} />
           <Route path="/char_list" element={<Char_list />} />
           <Route path="/npc_list" element={<Npc_list />} />
+          <Route path="/play-character/:infoId" element={<PlayCharacter />} />
+          <Route path="/play-npc/:infoId" element={<PlayNpc />} />
         </Routes>
       </main>
     </div>

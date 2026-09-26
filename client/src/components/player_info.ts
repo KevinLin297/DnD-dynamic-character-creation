@@ -14,6 +14,24 @@ export type InfoLocation = {
   background: string;
 };
 
+export const spellLevels = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
+export type SpellLevel = (typeof spellLevels)[number];
+export type SpellSlots = Record<SpellLevel, number>;
+
+export type InventoryItem = {
+  id: string;
+  clientId: string;
+  name: string;
+  item_type: string;
+  str_modifier: number;
+  dex_modifier: number;
+  con_modifier: number;
+  int_modifier: number;
+  wis_modifier: number;
+  cha_modifier: number;
+  effectiveness: number;
+};
+
 type SharedInfo = {
   id: string;
   name: string;
@@ -28,13 +46,17 @@ type SharedInfo = {
   int: number;
   wis: number;
   cha: number;
-  hp: number;
+  current_hp: number;
+  max_hp: number;
   level: number;
   alignment: string;
   classes: string[];
   titles: string[];
   races: string[];
+  statuses: string[];
+  spell_slots: SpellSlots;
   locations: InfoLocation[];
+  inventory: InventoryItem[];
 };
 
 export type PlayerInfo = SharedInfo;
@@ -56,7 +78,8 @@ export type PlayerField =
   | "background"
   | "image_url"
   | "image_path"
-  | "hp"
+  | "current_hp"
+  | "max_hp"
   | "level"
   | "alignment";
 
@@ -64,11 +87,15 @@ export type NpcField = PlayerField | "type";
 
 type SharedAction =
   | { type: "SET_ABILITY"; ability: AbilityName; value: number }
-  | { type: "ADD_LIST_ITEM"; field: "classes" | "races" | "titles"; value: string }
-  | { type: "REMOVE_LIST_ITEM"; field: "classes" | "races" | "titles"; index: number }
+  | { type: "ADD_LIST_ITEM"; field: "classes" | "races" | "titles" | "statuses"; value: string }
+  | { type: "REMOVE_LIST_ITEM"; field: "classes" | "races" | "titles" | "statuses"; index: number }
+  | { type: "SET_SPELL_SLOT"; level: SpellLevel; value: number }
   | { type: "ADD_LOCATION"; location: InfoLocation }
   | { type: "UPDATE_LOCATION"; location: InfoLocation }
   | { type: "REMOVE_LOCATION"; clientId: string }
+  | { type: "ADD_ITEM"; item: InventoryItem }
+  | { type: "UPDATE_ITEM"; item: InventoryItem }
+  | { type: "REMOVE_ITEM"; clientId: string }
   | { type: "RESET" };
 
 export type PlayerAction =
@@ -95,17 +122,25 @@ const emptySharedInfo: SharedInfo = {
   int: 0,
   wis: 0,
   cha: 0,
-  hp: 0,
+  current_hp: 0,
+  max_hp: 0,
   level: 0,
   alignment: "",
   classes: [],
   titles: [],
   races: [],
+  statuses: [],
+  spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
   locations: [],
+  inventory: [],
 };
 
 export function createEmptyPlayer(): PlayerInfo {
-  return { ...emptySharedInfo, classes: [], titles: [], races: [], locations: [] };
+  return {
+    ...emptySharedInfo,
+    classes: [], titles: [], races: [], statuses: [], locations: [], inventory: [],
+    spell_slots: { ...emptySharedInfo.spell_slots },
+  };
 }
 
 export function createEmptyNpc(): NpcInfo {

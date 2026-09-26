@@ -11,13 +11,14 @@ function run(middleware, request) {
 
 const player = {
   name: '', gender: '', physical_description: '', background: '', image_url: '', image_path: '',
-  str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, hp: 0, level: 0, alignment: '',
-  classes: [], titles: [], races: [], locations: [],
+  str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, current_hp: 0, max_hp: 0, level: 0, alignment: '',
+  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, locations: [], inventory: [],
 };
 
 describe('central request contracts', () => {
   it('declares a contract for every route category', () => {
-    expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'playerAppearance', 'npcAppearance', 'stats', 'image']));
+    expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'stats', 'image']));
+    expect(contracts).not.toHaveProperty('playerAppearance');
   });
 
   it('rejects server-owned and unknown fields before a save controller runs', async () => {
@@ -27,10 +28,17 @@ describe('central request contracts', () => {
   });
 
   it('sanitizes valid entity IDs and bodies onto req.validated', async () => {
-    const request = { params: { infoId: ' player-1 ' }, body: { ...player, hp: 120 } };
+    const request = { params: { infoId: ' player-1 ' }, body: { ...player, current_hp: 80, max_hp: 120 } };
     const result = await run(validate(contracts.playerUpdate), request);
     expect(result.status).toBe(200);
-    expect(request.validated).toEqual({ params: { infoId: 'player-1' }, body: { ...player, hp: 120 } });
+    expect(request.validated).toEqual({ params: { infoId: 'player-1' }, body: { ...player, current_hp: 80, max_hp: 120 } });
+  });
+
+  it('rejects current HP above max HP and item owner spoofing', async () => {
+    const hp = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, current_hp: 11, max_hp: 10 } });
+    expect(hp.status).toBe(400);
+    const spoofed = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, inventory: [{ id: '1', player_id: 'other', name: 'Sword', item_type: 'Weapon', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 50 }] } });
+    expect(spoofed.status).toBe(400);
   });
 
   it('rejects invalid NPC types, score values, and location client IDs', async () => {

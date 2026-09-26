@@ -4,10 +4,8 @@ import { authMiddleware } from './auth/authMiddleware.js';
 import {
   delete_npc,
   delete_player,
-  generate_npc_appearance,
   generate_npc_background,
   generate_npc_stats,
-  generate_player_appearance,
   generate_player_background,
   generate_player_stats,
   get_npc,
@@ -33,7 +31,6 @@ function registerInfoRoutes(path, handlers) {
   const create = path === '/players' ? contracts.playerCreate : contracts.npcCreate;
   const update = path === '/players' ? contracts.playerUpdate : contracts.npcUpdate;
   const background = path === '/players' ? contracts.playerBackground : contracts.npcBackground;
-  const appearance = path === '/players' ? contracts.playerAppearance : contracts.npcAppearance;
   router.get(path, validate(contracts.none), handlers.list);
   router.post(path, validate(create), handlers.save);
   router.get(`${path}/:infoId`, validate(contracts.infoId), handlers.get);
@@ -42,7 +39,6 @@ function registerInfoRoutes(path, handlers) {
   router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations);
   router.post(`${path}/generation/background`, validate(background), handlers.background);
   router.post(`${path}/generation/stats`, validate(contracts.stats), handlers.stats);
-  router.post(`${path}/generation/appearance`, validate(appearance), handlers.appearance);
   router.post(`${path}/images`, upload.single('image'), validate(contracts.image), validateImage, submit_image);
 }
 
@@ -54,7 +50,6 @@ registerInfoRoutes('/players', {
   locations: get_player_locations,
   background: generate_player_background,
   stats: generate_player_stats,
-  appearance: generate_player_appearance,
 });
 
 registerInfoRoutes('/npcs', {
@@ -65,7 +60,6 @@ registerInfoRoutes('/npcs', {
   locations: get_npc_locations,
   background: generate_npc_background,
   stats: generate_npc_stats,
-  appearance: generate_npc_appearance,
 });
 
 router.use(validationErrorHandler);
