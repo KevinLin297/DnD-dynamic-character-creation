@@ -14,6 +14,8 @@ import {
   get_player_locations,
   list_npcs,
   list_players,
+  play_npc_action,
+  play_player_action,
   save_npc,
   save_player,
   submit_image,
@@ -37,6 +39,7 @@ function registerInfoRoutes(path, handlers) {
   router.put(`${path}/:infoId`, validate(update), handlers.save);
   router.delete(`${path}/:infoId`, validate(contracts.infoId), handlers.remove);
   router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations);
+  router.post(`${path}/:infoId/actions`, validate(contracts.playAction), handlers.action);
   router.post(`${path}/generation/background`, validate(background), handlers.background);
   router.post(`${path}/generation/stats`, validate(contracts.stats), handlers.stats);
   router.post(`${path}/images`, upload.single('image'), validate(contracts.image), validateImage, submit_image);
@@ -50,6 +53,7 @@ registerInfoRoutes('/players', {
   locations: get_player_locations,
   background: generate_player_background,
   stats: generate_player_stats,
+  action: play_player_action,
 });
 
 registerInfoRoutes('/npcs', {
@@ -60,6 +64,7 @@ registerInfoRoutes('/npcs', {
   locations: get_npc_locations,
   background: generate_npc_background,
   stats: generate_npc_stats,
+  action: play_npc_action,
 });
 
 router.use(validationErrorHandler);

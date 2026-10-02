@@ -61,4 +61,14 @@ describe('generation error responses', () => {
       expect(res.json).toHaveBeenCalledWith({ error: 'An unexpected error occurred' });
     }
   });
+
+  it('returns a sanitized bad-gateway response for malformed provider output', async () => {
+    generateContentMock.mockResolvedValue({ text: '{"name":"Incomplete"}' });
+    for (const handler of [generate_player_background, generate_player_stats]) {
+      const res = response();
+      await handler({ body: { ASbonuses: 1, stats: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, classes: [] }, user: { id: 'user-1' } }, res);
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ error: 'The generation provider returned an invalid response.' });
+    }
+  });
 });

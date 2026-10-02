@@ -12,12 +12,12 @@ function run(middleware, request) {
 const player = {
   name: '', gender: '', physical_description: '', background: '', image_url: '', image_path: '',
   str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, current_hp: 0, max_hp: 0, level: 0, alignment: '',
-  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, locations: [], inventory: [],
+  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, locations: [], inventory: [], skills: [],
 };
 
 describe('central request contracts', () => {
   it('declares a contract for every route category', () => {
-    expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'stats', 'image']));
+    expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'playAction', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'stats', 'image']));
     expect(contracts).not.toHaveProperty('playerAppearance');
   });
 
@@ -41,6 +41,20 @@ describe('central request contracts', () => {
     expect(spoofed.status).toBe(400);
   });
 
+  it('accepts bounded skills and rejects client IDs, owner spoofing, and invalid effects', async () => {
+    const valid = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, skills: [{ id: '42', name: 'Arcana', description: 'Recognize magical lore.' }] } });
+    expect(valid.status).toBe(200);
+    for (const skill of [
+      { clientId: 'ui-only', name: 'Arcana', description: 'Lore' },
+      { player_id: 'other', name: 'Arcana', description: 'Lore' },
+      { name: '', description: 'Lore' },
+      { name: 'Arcana', description: '' },
+    ]) {
+      const result = await run(validate(contracts.npcCreate), { params: {}, body: { ...player, type: 'Non-Player Ally', skills: [skill] } });
+      expect(result.status).toBe(400);
+    }
+  });
+
   it('rejects invalid NPC types, score values, and location client IDs', async () => {
     const npc = { ...player, type: 'Monster', str: 21, locations: [{ name: 'Inn', relation: 'Home', background: 'Safe', clientId: 'ui-only' }] };
     const result = await run(validate(contracts.npcCreate), { params: {}, body: npc });
@@ -53,6 +67,22 @@ describe('central request contracts', () => {
     expect(badStats.status).toBe(400);
     const badImage = await run(validateImage, { file: { buffer: Buffer.from('file'), size: 4, mimetype: 'image/svg+xml' } });
     expect(badImage.status).toBe(400);
+  });
+
+  it('accepts strict bounded play actions and rejects spoofed fields', async () => {
+    const valid = await run(validate(contracts.playAction), { params: { infoId: ' player-1 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' npc-1 ', amount: 12 } });
+    expect(valid.status).toBe(200);
+    expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', amount: 12 });
+    for (const body of [
+      { type: 'damage', amount: 0 },
+      { type: 'heal', amount: 501 },
+      { type: 'add_status', status: ' ' },
+      { type: 'use_spell_slot', level: '10' },
+      { type: 'damage', amount: 2, user_id: 'other-user' },
+      { type: 'unknown' },
+    ]) {
+      expect((await run(validate(contracts.playAction), { params: { infoId: 'player-1' }, body })).status).toBe(400);
+    }
   });
 
   it('rejects spoofed MIME types and malformed allowed-format image bytes', async () => {

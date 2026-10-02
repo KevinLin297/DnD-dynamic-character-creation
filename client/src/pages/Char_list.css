@@ -1,5 +1,6 @@
 .character-list {
   width: 100%;
+  min-width: 0;
 }
 
 .character-list-header,
@@ -18,7 +19,7 @@
 }
 
 .character-list-section {
-  width: min(1080px, 95%);
+  width: min(1440px, 100%);
   margin: 0 auto;
 }
 

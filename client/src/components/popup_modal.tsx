@@ -7,9 +7,11 @@ interface PopupModalProps {
 	isSuccess: boolean;
 	message: string;
 	onClose: () => void;
+	title?: string;
+	variant?: "status" | "roll";
 }
 
-const PopupModal: React.FC<PopupModalProps> = ({ isOpen, isSuccess, message, onClose }) => {
+const PopupModal: React.FC<PopupModalProps> = ({ isOpen, isSuccess, message, onClose, title, variant = "status" }) => {
 	if (!isOpen) return null;
 
 	return (
@@ -19,7 +21,7 @@ const PopupModal: React.FC<PopupModalProps> = ({ isOpen, isSuccess, message, onC
 			onClick={onClose}
 		>
 			<div
-				className={`popup-modal ${isSuccess ? "popup-modal--success" : "popup-modal--failure"}`}
+				className={`popup-modal ${variant === "roll" ? "popup-modal--roll" : isSuccess ? "popup-modal--success" : "popup-modal--failure"}`}
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="popup-modal-title"
@@ -35,7 +37,7 @@ const PopupModal: React.FC<PopupModalProps> = ({ isOpen, isSuccess, message, onC
 				</button>
 
 				<h3 id="popup-modal-title" className="popup-modal__title">
-					{isSuccess ? "Success" : "Failure"}
+					{title || (isSuccess ? "Success" : "Failure")}
 				</h3>
 
 				<p className="popup-modal__message">{message}</p>

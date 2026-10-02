@@ -9,6 +9,10 @@ const playDataMigration = readFileSync(
   new URL('../../supabase/migrations/202609260001_character_play_data.sql', import.meta.url),
   'utf8',
 ).toLowerCase();
+const skillsMigration = readFileSync(
+  new URL('../../supabase/migrations/202609270001_character_skills.sql', import.meta.url),
+  'utf8',
+).toLowerCase();
 
 describe('player and NPC split migration', () => {
   it('removes the legacy default and rejects null NPC types before adding the allowlist', () => {
@@ -31,5 +35,24 @@ describe('play data migration', () => {
     expect(playDataMigration).toContain('num_nonnulls(player_id, npc_id) = 1');
     expect(playDataMigration).toContain('on delete cascade');
     expect(playDataMigration).toContain('alter table public.items enable row level security');
+  });
+});
+
+describe('skills migration', () => {
+  it('enforces polymorphic ownership, cascading cleanup, RLS, indexes, and grants', () => {
+    expect(skillsMigration.trim().startsWith('begin;')).toBe(true);
+    expect(skillsMigration.trim().endsWith('commit;')).toBe(true);
+    expect(skillsMigration).toContain('create table public.skills');
+    expect(skillsMigration).toContain('num_nonnulls(player_id, npc_id) = 1');
+    expect(skillsMigration.match(/on delete cascade/g)).toHaveLength(2);
+    expect(skillsMigration).toContain('create index skills_player_id_idx');
+    expect(skillsMigration).toContain('create index skills_npc_id_idx');
+    expect(skillsMigration).toContain('alter table public.skills enable row level security');
+    expect(skillsMigration.match(/create policy/g)).toHaveLength(4);
+    expect(skillsMigration).toContain('players.user_id = auth.uid()');
+    expect(skillsMigration).toContain('npcs.user_id = auth.uid()');
+    expect(skillsMigration).toContain('to authenticated, service_role');
+    expect(skillsMigration).toContain('sequence public.skills_id_seq');
+    expect(skillsMigration).not.toContain('passive');
   });
 });

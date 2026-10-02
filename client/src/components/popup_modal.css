@@ -31,6 +31,13 @@
 	border-color: #dc2626;
 }
 
+.popup-modal--roll {
+	border-color: var(--accent);
+	background:
+		radial-gradient(circle at top, rgba(117, 207, 255, 0.14), transparent 58%),
+		var(--surface-raised);
+}
+
 .popup-modal__close {
 	position: absolute;
 	top: 0.5rem;
@@ -64,6 +71,10 @@
 
 .popup-modal--failure .popup-modal__title {
 	color: var(--danger);
+}
+
+.popup-modal--roll .popup-modal__title {
+	color: var(--text-heading);
 }
 
 .popup-modal__message {

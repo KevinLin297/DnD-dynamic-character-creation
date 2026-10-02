@@ -9,12 +9,21 @@ import {
   locationsResponse,
   normalizePlayerDraft,
   npcSavePayload,
+  parseEffectivenessInput,
+  playActionResponse,
   playerSavePayload,
   saveResponse,
   statsResponse,
 } from '../src/validation/character';
 
 describe('client character validation', () => {
+  it('accepts only effectiveness integers in the persisted range', () => {
+    expect(['0', '7', '100'].map(parseEffectivenessInput)).toEqual([0, 7, 100]);
+    for (const value of ['', '1.5', '-1', '+1', '1e2', ' 7', '7 ', '101', 'abc']) {
+      expect(parseEffectivenessInput(value)).toBeNull();
+    }
+  });
+
   it('keeps old partial drafts usable while bounding numeric values', () => {
     const player = normalizePlayerDraft({ name: 42 as never, str: 99, locations: [{ name: 'Home' } as never] });
     expect(player).toMatchObject({ id: '0', name: '', str: 20 });
@@ -27,6 +36,7 @@ describe('client character validation', () => {
       statuses: ['Poisoned'], spell_slots: { '1': 4, '2': 3, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
       locations: [{ id: 'location-1', clientId: 'ui-id', name: 'Home', relation: 'Home', background: 'Village' }],
       inventory: [{ id: 'item-1', clientId: 'item-ui', name: 'Sword', item_type: 'Weapon', str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 }],
+      skills: [{ id: 'skill-1', clientId: 'skill-ui', name: 'Arcana', description: 'Recall magical lore.' }],
     };
     const payload = playerSavePayload(player);
     expect(payload).not.toHaveProperty('id');
@@ -35,8 +45,21 @@ describe('client character validation', () => {
     expect(payload.statuses).toEqual(['Poisoned']);
     expect(payload.spell_slots['2']).toBe(3);
     expect(payload.inventory[0]).toEqual({ id: 'item-1', name: 'Sword', item_type: 'Weapon', str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 });
-    expect(generationPayload(player, 'players')).not.toEqual(expect.objectContaining({ current_hp: expect.anything(), statuses: expect.anything(), spell_slots: expect.anything(), inventory: expect.anything() }));
+    expect(payload.skills[0]).toEqual({ id: 'skill-1', name: 'Arcana', description: 'Recall magical lore.' });
+    expect(generationPayload({ ...player, passives: [{ name: 'Alert', description: 'Cannot be surprised.' }] } as never, 'players')).not.toEqual(expect.objectContaining({ current_hp: expect.anything(), statuses: expect.anything(), spell_slots: expect.anything(), inventory: expect.anything(), skills: expect.anything(), passives: expect.anything() }));
     expect(npcSavePayload({ ...createEmptyNpc(), id: 'npc-1' })).not.toHaveProperty('id');
+  });
+
+  it('normalizes missing skills and rejects malformed skill API responses', () => {
+    expect(normalizePlayerDraft({ name: 'Legacy draft' }).skills).toEqual([]);
+    expect(() => saveResponse({ player: { ...createEmptyPlayer(), skills: [{ id: '1', name: '', description: 'Effect' }] } }, 'players')).toThrow('invalid players save');
+  });
+
+  it('accepts authoritative play state and rejects malformed action responses', () => {
+    const state = { kind: 'players', id: 'player-1', current_hp: 4, max_hp: 10, statuses: ['Hidden'], spell_slots: { '1': 1, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 } };
+    expect(playActionResponse({ actor: state })).toEqual({ actor: state });
+    expect(() => playActionResponse({ actor: { ...state, current_hp: 11 } })).toThrow('invalid play action actor');
+    expect(() => playActionResponse({ actor: state, user_id: 'other-user' })).toThrow('invalid play action');
   });
 
   it('uses matching image and location constraints', () => {

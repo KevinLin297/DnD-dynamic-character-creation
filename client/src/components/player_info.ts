@@ -32,6 +32,13 @@ export type InventoryItem = {
   effectiveness: number;
 };
 
+export type Skill = {
+  id: string;
+  clientId: string;
+  name: string;
+  description: string;
+};
+
 type SharedInfo = {
   id: string;
   name: string;
@@ -57,6 +64,7 @@ type SharedInfo = {
   spell_slots: SpellSlots;
   locations: InfoLocation[];
   inventory: InventoryItem[];
+  skills: Skill[];
 };
 
 export type PlayerInfo = SharedInfo;
@@ -70,6 +78,20 @@ export const npcTypeOptions = [
 export type NpcType = (typeof npcTypeOptions)[number];
 export type NpcInfo = SharedInfo & { type: NpcType };
 export type EditableInfo = PlayerInfo | NpcInfo;
+export type PlayEntityKind = 'players' | 'npcs';
+
+export type PlayAction =
+  | { type: 'damage'; amount: number }
+  | { type: 'heal'; amount: number }
+  | { type: 'add_status'; status: string }
+  | { type: 'remove_status'; status: string }
+  | { type: 'use_spell_slot'; level: SpellLevel }
+  | { type: 'restore_spell_slot'; level: SpellLevel }
+  | { type: 'deal_damage'; targetKind: PlayEntityKind; targetId: string; amount: number };
+
+export type PlayState = Pick<EditableInfo, 'id' | 'current_hp' | 'max_hp' | 'statuses' | 'spell_slots'> & {
+  kind: PlayEntityKind;
+};
 
 export type PlayerField =
   | "name"
@@ -96,6 +118,8 @@ type SharedAction =
   | { type: "ADD_ITEM"; item: InventoryItem }
   | { type: "UPDATE_ITEM"; item: InventoryItem }
   | { type: "REMOVE_ITEM"; clientId: string }
+  | { type: "ADD_SKILL"; skill: Skill }
+  | { type: "REMOVE_SKILL"; clientId: string }
   | { type: "RESET" };
 
 export type PlayerAction =
@@ -133,12 +157,13 @@ const emptySharedInfo: SharedInfo = {
   spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
   locations: [],
   inventory: [],
+  skills: [],
 };
 
 export function createEmptyPlayer(): PlayerInfo {
   return {
     ...emptySharedInfo,
-    classes: [], titles: [], races: [], statuses: [], locations: [], inventory: [],
+    classes: [], titles: [], races: [], statuses: [], locations: [], inventory: [], skills: [],
     spell_slots: { ...emptySharedInfo.spell_slots },
   };
 }

@@ -12,6 +12,7 @@ describe('API route families', () => {
       "router.put(`${path}/:infoId`, validate(update), handlers.save)",
       "router.delete(`${path}/:infoId`, validate(contracts.infoId), handlers.remove)",
       "router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations)",
+      "router.post(`${path}/:infoId/actions`, validate(contracts.playAction), handlers.action)",
       "router.post(`${path}/generation/background`, validate(background), handlers.background)",
       "router.post(`${path}/generation/stats`, validate(contracts.stats), handlers.stats)",
       "router.post(`${path}/images`, upload.single('image'), validate(contracts.image), validateImage, submit_image)",

@@ -76,6 +76,7 @@ export default function Char_list() {
 
                                         <div className="character-actions">
                                             <button
+                                                type="button"
                                                 className="character-action-button"
                                                 onClick={() => navigate(`/play-character/${character.id}`)}
                                                 disabled={editMutation.isPending || removeMutation.isPending}
@@ -83,6 +84,7 @@ export default function Char_list() {
                                                 Play
                                             </button>
                                             <button
+                                                type="button"
                                                 className="character-action-button character-edit-button"
                                                 onClick={() => handleEditCharacter(character)}
                                                 disabled={editMutation.isPending || removeMutation.isPending}
@@ -91,6 +93,7 @@ export default function Char_list() {
                                             </button>
 
                                             <button
+                                                type="button"
                                                 className="character-action-button character-remove-button"
                                                 onClick={() => handleRemoveCharacter(character)}
                                                 disabled={editMutation.isPending || removeMutation.isPending}

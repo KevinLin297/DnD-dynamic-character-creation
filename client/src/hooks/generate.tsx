@@ -76,9 +76,9 @@ export async function generate_stats<T extends EditableInfo>(
     const hitDie = updated.classes.includes("Barbarian") ? 12
       : updated.classes.some((entry) => ["Fighter", "Paladin", "Ranger"].includes(entry)) ? 10
         : updated.classes.some((entry) => ["Cleric", "Druid", "Monk", "Rogue", "Warlock"].includes(entry)) ? 8 : 6;
-    updated.max_hp = hitDie + constitutionBonus;
+    updated.max_hp = Math.max(1, hitDie + constitutionBonus);
     for (let level = 1; level < updated.level; level += 1) {
-      updated.max_hp += Math.floor(Math.random() * hitDie) + 1 + constitutionBonus;
+      updated.max_hp += Math.max(1, Math.floor(Math.random() * hitDie) + 1 + constitutionBonus);
     }
     updated.current_hp = updated.max_hp;
   }

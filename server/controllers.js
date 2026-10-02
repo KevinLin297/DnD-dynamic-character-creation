@@ -4,8 +4,9 @@ import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { checkInfoAccess } from './services/infoAccess.js';
 import { NPC_TYPES, prepareInfoInsert, publicInfo } from './services/infoData.js';
-import { parseGeminiJson } from './services/aiResponse.js';
+import { InvalidGenerationResponseError, parseGeminiJson, validateGeneratedBackground, validateGeneratedStats } from './services/aiResponse.js';
 import { generationErrorResponse } from './services/generationError.js';
+import { applyPlayAction, PlayActionError, publicPlayState } from './services/playActions.js';
 
 dotenv.config();
 
@@ -22,6 +23,7 @@ const configs = {
     singular: 'player',
     plural: 'players',
     itemOwnerKey: 'player_id',
+    skillOwnerKey: 'player_id',
   },
   npcs: {
     table: 'npcs',
@@ -30,6 +32,7 @@ const configs = {
     singular: 'npc',
     plural: 'npcs',
     itemOwnerKey: 'npc_id',
+    skillOwnerKey: 'npc_id',
   },
 };
 
@@ -93,15 +96,11 @@ async function generateBackground(req, res, kind) {
       model: 'gemini-3.1-flash-lite',
       contents: [{ text: generationPrompt(body, kind) }],
     });
-    const result = parseGeminiJson(response.text);
-    if (kind === 'players') {
-      delete result.type;
-    } else if (!NPC_TYPES.has(result.type)) {
-      return res.status(502).json({ error: 'Generation returned an unsupported NPC type' });
-    }
+    const result = validateGeneratedBackground(parseGeminiJson(response.text), kind, body);
     return res.json(result);
   } catch (error) {
     console.error('Error generating background:', error);
+    if (error instanceof InvalidGenerationResponseError) return res.status(502).json({ error: error.message });
     const response = generationErrorResponse(error, true);
     return res.status(response.status).json({ error: response.error });
   }
@@ -118,9 +117,10 @@ async function generateStats(req, res) {
       model: 'gemini-3.1-flash-lite',
       contents: [{ text: prompt }],
     });
-    return res.json(parseGeminiJson(response.text));
+    return res.json(validateGeneratedStats(parseGeminiJson(response.text), { ASbonuses, stats }));
   } catch (error) {
     console.error('Error generating stats:', error);
+    if (error instanceof InvalidGenerationResponseError) return res.status(502).json({ error: error.message });
     const response = generationErrorResponse(error, true);
     return res.status(response.status).json({ error: response.error });
   }
@@ -162,6 +162,31 @@ async function fetchItems(config, infoId) {
   return { data: (data || []).map(publicItem), error };
 }
 
+function publicSkill(skill) {
+  const result = { ...skill };
+  delete result.player_id;
+  delete result.npc_id;
+  return result;
+}
+
+async function fetchSkills(config, infoId) {
+  const { data, error } = await supabase.from('skills').select().eq(config.skillOwnerKey, infoId);
+  return { data: (data || []).map(publicSkill), error };
+}
+
+export function isMissingSkillsSchemaError(error) {
+  if (!error || typeof error !== 'object') return false;
+  const code = typeof error.code === 'string' ? error.code.toUpperCase() : '';
+  const message = typeof error.message === 'string' ? error.message : '';
+  if (code === '42P01') {
+    return /relation\s+["']?(?:public\.)?skills["']?\s+does not exist/i.test(message);
+  }
+  if (code === 'PGRST205') {
+    return /could not find the table\s+["']?(?:public\.)?skills["']?\s+in the schema cache/i.test(message);
+  }
+  return false;
+}
+
 async function syncLocations(config, infoId, locations) {
   const submittedIds = locations
     .map((location) => location.id)
@@ -199,23 +224,68 @@ async function syncItems(config, infoId, inventory) {
   }
 }
 
+async function assertOwnedChildren(table, ownerKey, infoId, entries, label) {
+  const submittedIds = entries.map((entry) => entry.id).filter((id) => id && String(id) !== '0').map(String);
+  if (submittedIds.length > 0) {
+    const { data: owned, error: ownedError } = await supabase.from(table).select('id')
+      .eq(ownerKey, infoId).in('id', submittedIds);
+    if (ownedError) throw ownedError;
+    const ownedIds = new Set((owned || []).map((entry) => String(entry.id)));
+    if (submittedIds.some((id) => !ownedIds.has(id))) throw new TypeError(`One or more submitted ${label} do not belong to this character.`);
+  }
+  return submittedIds;
+}
+
+function hasPersistedIds(entries) {
+  return entries.some((entry) => entry.id && String(entry.id) !== '0');
+}
+
+async function syncSkills(config, infoId, skills) {
+  const submittedIds = skills.map((skill) => skill.id).filter((id) => id && String(id) !== '0').map(String);
+  let deleteQuery = supabase.from('skills').delete().eq(config.skillOwnerKey, infoId);
+  if (submittedIds.length > 0) deleteQuery = deleteQuery.not('id', 'in', `(${submittedIds.join(',')})`);
+  const { error: deleteError } = await deleteQuery;
+  if (deleteError) {
+    if (isMissingSkillsSchemaError(deleteError) && skills.length === 0) {
+      console.warn(`Skills unavailable while saving ${config.singular}. Apply migration 202609270001_character_skills.sql and refresh the Supabase schema cache.`);
+      return false;
+    }
+    throw deleteError;
+  }
+
+  for (const skill of skills) {
+    const { id: _id, ...values } = skill;
+    const query = skill.id && String(skill.id) !== '0'
+      ? supabase.from('skills').update(values).eq('id', skill.id).eq(config.skillOwnerKey, infoId)
+      : supabase.from('skills').insert([{ ...values, [config.skillOwnerKey]: infoId }]);
+    const { error } = await query;
+    if (error) throw error;
+  }
+  return true;
+}
+
 async function saveInfo(req, res, kind) {
   const config = configs[kind];
   const userId = req.user.id;
   const { body, params } = req.validated;
   const infoId = params.infoId;
+  let createdInfoId = null;
   try {
-    const { infoRow, locations, inventory } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
+    const { infoRow, locations, inventory, skills } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
     if (infoId && infoId !== '0' && infoId !== 0) {
       if (!await checkInfoAccess(supabase, config.table, infoId, userId)) {
         return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
       }
+      await assertOwnedChildren(config.locationTable, config.foreignKey, infoId, locations, 'locations');
+      await assertOwnedChildren('items', config.itemOwnerKey, infoId, inventory, 'items');
+      await assertOwnedChildren('skills', config.skillOwnerKey, infoId, skills, 'skills');
       const { data, error } = await supabase.from(config.table).update(infoRow)
         .eq('id', infoId).eq('user_id', userId).select('id');
       if (error) throw error;
       if (!data?.length) return res.status(404).json({ error: `${config.singular} not found` });
       await syncLocations(config, infoId, locations);
       await syncItems(config, infoId, inventory);
+      const skillsAvailable = await syncSkills(config, infoId, skills);
       const { data: savedInfo, error: savedError } = await supabase.from(config.table).select()
         .eq('id', infoId).eq('user_id', userId).single();
       if (savedError) throw savedError;
@@ -223,28 +293,54 @@ async function saveInfo(req, res, kind) {
       if (locationError) throw locationError;
       const { data: savedItems, error: itemError } = await fetchItems(config, infoId);
       if (itemError) throw itemError;
+      let savedSkills = [];
+      if (skillsAvailable) {
+        const { data, error: skillError } = await fetchSkills(config, infoId);
+        if (skillError) throw skillError;
+        savedSkills = data;
+      }
       return res.json({
         message: `${config.singular} updated successfully`,
         [`${config.singular}_id`]: infoId,
-        [config.singular]: { ...publicInfo(savedInfo, kind), locations: savedLocations, inventory: savedItems },
+        [config.singular]: { ...publicInfo(savedInfo, kind), locations: savedLocations, inventory: savedItems, skills: savedSkills },
       });
     }
 
+    if (hasPersistedIds(locations) || hasPersistedIds(inventory) || hasPersistedIds(skills)) {
+      return res.status(400).json({ error: 'New characters cannot reference existing locations, items, or skills.' });
+    }
     const { data: inserted, error } = await supabase.from(config.table).insert(infoRow).select().single();
     if (error) throw error;
+    createdInfoId = inserted.id;
     await syncLocations(config, inserted.id, locations);
     await syncItems(config, inserted.id, inventory);
+    const skillsAvailable = await syncSkills(config, inserted.id, skills);
     const { data: savedLocations, error: locationError } = await fetchLocations(config, inserted.id);
     if (locationError) throw locationError;
     const { data: savedItems, error: itemError } = await fetchItems(config, inserted.id);
     if (itemError) throw itemError;
+    let savedSkills = [];
+    if (skillsAvailable) {
+      const { data, error: skillError } = await fetchSkills(config, inserted.id);
+      if (skillError) throw skillError;
+      savedSkills = data;
+    }
     return res.status(201).json({
       message: `${config.singular} created successfully`,
       [`${config.singular}_id`]: inserted.id,
-      [config.singular]: { ...publicInfo(inserted, kind), locations: savedLocations, inventory: savedItems },
+      [config.singular]: { ...publicInfo(inserted, kind), locations: savedLocations, inventory: savedItems, skills: savedSkills },
     });
   } catch (error) {
+    if (createdInfoId) {
+      try {
+        const { error: cleanupError } = await supabase.from(config.table).delete().eq('id', createdInfoId).eq('user_id', userId);
+        if (cleanupError) console.error(`Failed to roll back incomplete ${config.singular} creation:`, cleanupError);
+      } catch (cleanupError) {
+        console.error(`Failed to roll back incomplete ${config.singular} creation:`, cleanupError);
+      }
+    }
     if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+    if (isMissingSkillsSchemaError(error)) return res.status(503).json({ error: 'Skills storage is not ready. Apply the pending database migration and try again.' });
     console.error(`Error saving ${config.singular}:`, error);
     return res.status(500).json({ error: `Failed to save ${config.singular}` });
   }
@@ -276,7 +372,13 @@ async function getInfo(req, res, kind) {
     if (locationError) throw locationError;
     const { data: inventory, error: itemError } = await fetchItems(config, infoId);
     if (itemError) throw itemError;
-    return res.json({ [config.singular]: { ...publicInfo(data, kind), locations, inventory } });
+    let { data: skills, error: skillError } = await fetchSkills(config, infoId);
+    if (skillError) {
+      if (!isMissingSkillsSchemaError(skillError)) throw skillError;
+      console.warn(`Skills unavailable while fetching ${config.singular} ${infoId}. Apply migration 202609270001_character_skills.sql and refresh the Supabase schema cache.`);
+      skills = [];
+    }
+    return res.json({ [config.singular]: { ...publicInfo(data, kind), locations, inventory, skills } });
   } catch (error) {
     console.error(`Error fetching ${config.singular}:`, error);
     return res.status(500).json({ error: `Failed to fetch ${config.singular}` });
@@ -310,12 +412,70 @@ async function deleteInfo(req, res, kind) {
     if (locationError) throw locationError;
     const { error: itemError } = await supabase.from('items').delete().eq(config.itemOwnerKey, infoId);
     if (itemError) throw itemError;
+    const { error: skillError } = await supabase.from('skills').delete().eq(config.skillOwnerKey, infoId);
+    if (skillError) throw skillError;
     const { error } = await supabase.from(config.table).delete().eq('id', infoId).eq('user_id', req.user.id);
     if (error) throw error;
     return res.json({ message: `${config.singular} deleted successfully` });
   } catch (error) {
     console.error(`Error deleting ${config.singular}:`, error);
     return res.status(500).json({ error: `Failed to delete ${config.singular}` });
+  }
+}
+
+async function fetchOwnedPlayRow(config, infoId, userId) {
+  return supabase.from(config.table).select('id,current_hp,max_hp,statuses,spell_slots')
+    .eq('id', infoId).eq('user_id', userId).maybeSingle();
+}
+
+async function updatePlayRow(config, infoId, userId, values) {
+  return supabase.from(config.table).update(values).eq('id', infoId).eq('user_id', userId)
+    .select('id,current_hp,max_hp,statuses,spell_slots').single();
+}
+
+async function playAction(req, res, kind) {
+  const config = configs[kind];
+  const actorId = req.validated.params.infoId;
+  const action = req.validated.body;
+  const userId = req.user.id;
+  try {
+    const { data: actor, error: actorError } = await fetchOwnedPlayRow(config, actorId, userId);
+    if (actorError) throw actorError;
+    if (!actor) return res.status(404).json({ error: `${config.singular} not found` });
+
+    if (action.type === 'deal_damage') {
+      if (action.targetKind === kind && String(action.targetId) === String(actorId)) {
+        return res.status(400).json({ error: 'Choose another character as the damage target.' });
+      }
+      const targetConfig = configs[action.targetKind];
+      const { data: target, error: targetError } = await fetchOwnedPlayRow(targetConfig, action.targetId, userId);
+      if (targetError) throw targetError;
+      if (!target) return res.status(404).json({ error: 'Damage target not found' });
+      const { data: updatedTarget, error: updateError } = await updatePlayRow(
+        targetConfig,
+        action.targetId,
+        userId,
+        applyPlayAction(target, { type: 'damage', amount: action.amount }),
+      );
+      if (updateError) throw updateError;
+      return res.json({
+        actor: { kind, ...publicPlayState(actor) },
+        target: { kind: action.targetKind, ...publicPlayState(updatedTarget) },
+      });
+    }
+
+    const { data: updatedActor, error: updateError } = await updatePlayRow(
+      config,
+      actorId,
+      userId,
+      applyPlayAction(actor, action),
+    );
+    if (updateError) throw updateError;
+    return res.json({ actor: { kind, ...publicPlayState(updatedActor) } });
+  } catch (error) {
+    if (error instanceof PlayActionError) return res.status(error.status).json({ error: error.message });
+    console.error(`Error applying ${config.singular} play action:`, error);
+    return res.status(500).json({ error: `Failed to update ${config.singular}` });
   }
 }
 
@@ -329,3 +489,5 @@ export const get_player_locations = (req, res) => getLocations(req, res, 'player
 export const get_npc_locations = (req, res) => getLocations(req, res, 'npcs');
 export const delete_player = (req, res) => deleteInfo(req, res, 'players');
 export const delete_npc = (req, res) => deleteInfo(req, res, 'npcs');
+export const play_player_action = (req, res) => playAction(req, res, 'players');
+export const play_npc_action = (req, res) => playAction(req, res, 'npcs');

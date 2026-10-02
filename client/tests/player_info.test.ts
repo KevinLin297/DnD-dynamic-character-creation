@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { classOptions, createEmptyNpc, createEmptyPlayer, npcTypeOptions } from '../src/components/player_info';
-import { normalizeNpc, normalizePlayer } from '../src/reducers/infoReducer';
+import { classOptions, createEmptyNpc, createEmptyPlayer, npcTypeOptions, type InventoryItem, type Skill } from '../src/components/player_info';
+import { normalizeNpc, normalizePlayer, playerReducer } from '../src/reducers/infoReducer';
+
+const inventoryItem = (clientId: string, name: string): InventoryItem => ({
+  id: '',
+  clientId,
+  name,
+  item_type: 'Gear',
+  str_modifier: 1,
+  dex_modifier: 0,
+  con_modifier: 0,
+  int_modifier: 0,
+  wis_modifier: 0,
+  cha_modifier: 0,
+  effectiveness: 5,
+});
 
 describe('player and NPC models', () => {
   it('creates players without a type field', () => {
@@ -31,5 +45,40 @@ describe('player and NPC models', () => {
 
   it('migrates legacy local draft HP into current and max HP', () => {
     expect(normalizePlayer({ hp: 23 } as never)).toMatchObject({ current_hp: 23, max_hp: 23 });
+  });
+
+  it('adds multiple inventory items and removes only the selected item', () => {
+    const first = inventoryItem('item-one', 'Rope');
+    const second = inventoryItem('item-two', 'Lantern');
+    const withFirst = playerReducer(createEmptyPlayer(), { type: 'ADD_ITEM', item: first });
+    const withBoth = playerReducer(withFirst, { type: 'ADD_ITEM', item: second });
+    const afterRemoval = playerReducer(withBoth, { type: 'REMOVE_ITEM', clientId: first.clientId });
+
+    expect(withBoth.inventory.map((item) => item.name)).toEqual(['Rope', 'Lantern']);
+    expect(afterRemoval.inventory).toHaveLength(1);
+    expect(afterRemoval.inventory[0]).toMatchObject({ clientId: second.clientId, name: 'Lantern' });
+  });
+
+  it('updates an inventory item in place without duplicating it', () => {
+    const original = inventoryItem('item-one', 'Rope');
+    const withItem = playerReducer(createEmptyPlayer(), { type: 'ADD_ITEM', item: original });
+    const updated = playerReducer(withItem, {
+      type: 'UPDATE_ITEM',
+      item: { ...original, name: 'Silk Rope', effectiveness: 8 },
+    });
+
+    expect(updated.inventory).toHaveLength(1);
+    expect(updated.inventory[0]).toMatchObject({ clientId: original.clientId, name: 'Silk Rope', effectiveness: 8 });
+  });
+
+  it('adds multiple skills and removes only the selected skill', () => {
+    const first: Skill = { id: '', clientId: 'skill-one', name: 'Arcana', description: 'Recall magical lore.' };
+    const second: Skill = { id: '', clientId: 'skill-two', name: 'Stealth', description: 'Move without notice.' };
+    const withFirst = playerReducer(createEmptyPlayer(), { type: 'ADD_SKILL', skill: first });
+    const withBoth = playerReducer(withFirst, { type: 'ADD_SKILL', skill: second });
+    const afterRemoval = playerReducer(withBoth, { type: 'REMOVE_SKILL', clientId: first.clientId });
+
+    expect(withBoth.skills.map((skill) => skill.name)).toEqual(['Arcana', 'Stealth']);
+    expect(afterRemoval.skills).toEqual([second]);
   });
 });

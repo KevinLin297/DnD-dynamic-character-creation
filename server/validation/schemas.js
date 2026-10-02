@@ -8,7 +8,9 @@ export const LIMITS = Object.freeze({
   listItems: 20,
   locations: 50,
   statuses: 50,
+  statusText: 160,
   items: 100,
+  skills: 100,
   spellSlots: 99,
   hp: 500,
   imageBytes: 5 * 1024 * 1024,
@@ -25,7 +27,7 @@ const id = string(LIMITS.id).min(1);
 const score = z.number().int().min(0).max(20);
 const hitPoints = z.number().int().min(0).max(LIMITS.hp);
 const list = z.array(string()).max(LIMITS.listItems);
-const statuses = z.array(string().min(1)).max(LIMITS.statuses);
+const statuses = z.array(string(LIMITS.statusText).min(1)).max(LIMITS.statuses);
 const spellSlots = z.object(Object.fromEntries(
   Array.from({ length: 9 }, (_, index) => [String(index + 1), z.number().int().min(0).max(LIMITS.spellSlots)]),
 )).strict();
@@ -50,6 +52,12 @@ const item = z.object({
   wis_modifier: modifier,
   cha_modifier: modifier,
   effectiveness: z.number().int().min(0).max(100),
+}).strict();
+
+const skill = z.object({
+  id: itemId.optional(),
+  name: string().min(1),
+  description: string(LIMITS.text).min(1),
 }).strict();
 
 const sharedInfo = {
@@ -77,6 +85,7 @@ const sharedInfo = {
   spell_slots: spellSlots,
   locations: z.array(location).max(LIMITS.locations),
   inventory: z.array(item).max(LIMITS.items),
+  skills: z.array(skill).max(LIMITS.skills),
 };
 
 const validHp = (value, context) => {
@@ -102,10 +111,28 @@ const statsBody = z.object({
 
 const noInput = z.object({}).strict();
 const infoParams = z.object({ infoId: id }).strict();
+const actionAmount = z.number().int().min(1).max(LIMITS.hp);
+const statusValue = string(LIMITS.statusText).min(1);
+const spellLevel = z.enum(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+const playAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('damage'), amount: actionAmount }).strict(),
+  z.object({ type: z.literal('heal'), amount: actionAmount }).strict(),
+  z.object({ type: z.literal('add_status'), status: statusValue }).strict(),
+  z.object({ type: z.literal('remove_status'), status: statusValue }).strict(),
+  z.object({ type: z.literal('use_spell_slot'), level: spellLevel }).strict(),
+  z.object({ type: z.literal('restore_spell_slot'), level: spellLevel }).strict(),
+  z.object({
+    type: z.literal('deal_damage'),
+    targetKind: z.enum(['players', 'npcs']),
+    targetId: id,
+    amount: actionAmount,
+  }).strict(),
+]);
 
 export const contracts = {
   none: { params: noInput, body: noInput },
   infoId: { params: infoParams, body: noInput },
+  playAction: { params: infoParams, body: playAction },
   playerCreate: { params: noInput, body: writableInfo },
   playerUpdate: { params: infoParams, body: writableInfo },
   npcCreate: { params: noInput, body: writableNpcInfo },

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyPlayer } from '../src/components/player_info';
 
 const { apiPostMock } = vi.hoisted(() => ({ apiPostMock: vi.fn() }));
@@ -17,10 +17,13 @@ function completePlayer() {
 
 describe('character generation', () => {
   beforeEach(() => apiPostMock.mockReset());
+  afterEach(() => vi.restoreAllMocks());
 
   it('does not call an appearance endpoint for a complete character', async () => {
-    const result = await complete_character_generation(completePlayer(), 'players');
+    const player = { ...completePlayer(), skills: [{ id: '1', clientId: 'skill-1', name: 'Arcana', description: 'Recall magical lore.' }] };
+    const result = await complete_character_generation(player, 'players');
     expect(result.info.name).toBe('Kept Name');
+    expect(result.info.skills).toEqual(player.skills);
     expect(apiPostMock).not.toHaveBeenCalled();
   });
 
@@ -35,5 +38,19 @@ describe('character generation', () => {
     const result = await complete_character_generation({ ...completePlayer(), max_hp: 0, current_hp: 0 }, 'players');
     expect(result.info.max_hp).toBeGreaterThan(0);
     expect(result.info.current_hp).toBe(result.info.max_hp);
+  });
+
+  it('never subtracts hit points when a low-CON character gains a level', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const result = await complete_character_generation({
+      ...completePlayer(),
+      classes: ['Wizard'],
+      con: 4,
+      level: 3,
+      max_hp: 0,
+      current_hp: 0,
+    }, 'players');
+    expect(result.info.max_hp).toBe(5);
+    expect(result.info.current_hp).toBe(5);
   });
 });

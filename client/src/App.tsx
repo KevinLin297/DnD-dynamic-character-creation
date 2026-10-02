@@ -55,8 +55,8 @@ function App() {
       {!hidesidebar && (
         <aside className="sidebar">
           <h2 className='tabdisplay sidebar-title'>
-            <span> <GiDiceTwentyFacesTwenty className='icon' aria-hidden="true" focusable="false"/> </span>
-            <span className='linktext'>D&D Character Creator </span>
+            <span> <GiDiceTwentyFacesTwenty className='icon sidebar-brand-icon' aria-hidden="true" focusable="false"/> </span>
+            <span className='linktext sidebar-brand-text'><span>DND Character</span><span>Creator</span></span>
           </h2>
           <NavLink to="/home" className='tabdisplay'> 
             <span> <SiGooglehome className='icon' aria-hidden="true" focusable="false"/> </span>
@@ -95,7 +95,9 @@ function App() {
           <Route path="/create-npc" element={<CreateNpc />} />
           <Route path="/char_list" element={<Char_list />} />
           <Route path="/npc_list" element={<Npc_list />} />
+          <Route path="/play-character" element={<PlayCharacter />} />
           <Route path="/play-character/:infoId" element={<PlayCharacter />} />
+          <Route path="/play-npc" element={<PlayNpc />} />
           <Route path="/play-npc/:infoId" element={<PlayNpc />} />
         </Routes>
       </main>

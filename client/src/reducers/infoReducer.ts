@@ -11,6 +11,7 @@ import {
   draftForStorage,
   normalizeItem,
   normalizeLocation,
+  normalizeSkill,
   normalizeNpcDraft,
   normalizePlayerDraft,
   VALIDATION_LIMITS,
@@ -62,6 +63,11 @@ function reduceCommon<T extends EditableInfo>(state: T, action: CommonAction): T
     }
     case "REMOVE_ITEM":
       return { ...state, inventory: state.inventory.filter((item) => item.clientId !== action.clientId) };
+    case "ADD_SKILL":
+      if (state.skills.length >= VALIDATION_LIMITS.skills) return state;
+      return { ...state, skills: [...state.skills, normalizeSkill(action.skill)] };
+    case "REMOVE_SKILL":
+      return { ...state, skills: state.skills.filter((skill) => skill.clientId !== action.clientId) };
   }
 }
 

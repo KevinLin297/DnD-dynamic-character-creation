@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { LIMITS, NPC_TYPES } from '../validation/schemas.js';
+
 export function parseGeminiJson(responseText) {
     if (typeof responseText !== 'string' || responseText.trim() === '') {
         throw new Error('Gemini returned an empty response.');
@@ -15,4 +18,71 @@ export function parseGeminiJson(responseText) {
     }
 
     return parsed;
+}
+
+const generatedText = (maximum = LIMITS.shortText) => z.string().trim().min(1).max(maximum);
+const generatedLocation = z.object({
+    name: generatedText(),
+    relation: generatedText(LIMITS.locationText),
+    background: generatedText(LIMITS.locationText),
+}).strict();
+const generatedBackgroundFields = {
+    name: generatedText(),
+    physical_description: generatedText(LIMITS.text),
+    background: generatedText(LIMITS.text),
+    locations: z.array(generatedLocation).min(1).max(LIMITS.locations),
+    races: z.array(generatedText()).min(1).max(LIMITS.listItems),
+    alignment: generatedText(),
+    titles: z.array(generatedText()).min(1).max(LIMITS.listItems),
+    classes: z.array(generatedText()).min(1).max(LIMITS.listItems),
+    gender: generatedText(),
+};
+const playerBackground = z.object(generatedBackgroundFields).strict();
+const npcBackground = z.object({ ...generatedBackgroundFields, type: z.enum(NPC_TYPES) }).strict();
+const generatedStats = z.object({
+    str: z.number().int().min(0).max(20),
+    dex: z.number().int().min(0).max(20),
+    con: z.number().int().min(0).max(20),
+    int: z.number().int().min(0).max(20),
+    wis: z.number().int().min(0).max(20),
+    cha: z.number().int().min(0).max(20),
+}).strict();
+const backgroundFields = Object.keys(generatedBackgroundFields);
+const abilityFields = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+export class InvalidGenerationResponseError extends Error {
+    constructor(message = 'The generation provider returned an invalid response.') {
+        super(message);
+        this.name = 'InvalidGenerationResponseError';
+    }
+}
+
+function hasProvidedValue(value) {
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    return value !== undefined && value !== null;
+}
+
+export function validateGeneratedBackground(value, kind, supplied = {}) {
+    const schema = kind === 'npcs' ? npcBackground : playerBackground;
+    const parsed = schema.safeParse(value);
+    if (!parsed.success) throw new InvalidGenerationResponseError();
+    const result = { ...parsed.data };
+    for (const field of backgroundFields) {
+        if (hasProvidedValue(supplied[field])) result[field] = supplied[field];
+    }
+    if (kind === 'npcs' && hasProvidedValue(supplied.type)) result.type = supplied.type;
+    return result;
+}
+
+export function validateGeneratedStats(value, requested) {
+    const parsed = generatedStats.safeParse(value);
+    if (!parsed.success) throw new InvalidGenerationResponseError();
+    let allocated = 0;
+    for (const ability of abilityFields) {
+        if (parsed.data[ability] < requested.stats[ability]) throw new InvalidGenerationResponseError();
+        allocated += parsed.data[ability] - requested.stats[ability];
+    }
+    if (allocated !== requested.ASbonuses) throw new InvalidGenerationResponseError();
+    return parsed.data;
 }
