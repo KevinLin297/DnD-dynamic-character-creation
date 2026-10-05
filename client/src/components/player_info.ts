@@ -6,6 +6,48 @@ export type AbilityName =
   | "wis"
   | "cha";
 
+export type AbilityModifiers = Record<AbilityName, number>;
+
+export const itemTypeOptions = [
+  "Weapon",
+  "Armor",
+  "Shield",
+  "Headwear",
+  "Footwear",
+  "Accessory",
+  "Tool",
+  "Consumable",
+  "Quest Item",
+  "Miscellaneous",
+] as const;
+export type ItemType = (typeof itemTypeOptions)[number];
+
+export const equipmentSlots = ["main_hand", "off_hand", "armor", "head", "feet", "accessory"] as const;
+export type EquipmentSlot = (typeof equipmentSlots)[number];
+export type EquippedItems = Record<EquipmentSlot, string | null>;
+
+export const equipmentSlotLabels: Record<EquipmentSlot, string> = {
+  main_hand: "Main Hand",
+  off_hand: "Off Hand",
+  armor: "Armor",
+  head: "Head",
+  feet: "Feet",
+  accessory: "Accessory",
+};
+
+export const itemTypeSlots: Record<ItemType, readonly EquipmentSlot[]> = {
+  Weapon: ["main_hand", "off_hand"],
+  Armor: ["armor"],
+  Shield: ["off_hand"],
+  Headwear: ["head"],
+  Footwear: ["feet"],
+  Accessory: ["accessory"],
+  Tool: ["main_hand", "off_hand"],
+  Consumable: [],
+  "Quest Item": [],
+  Miscellaneous: [],
+};
+
 export type InfoLocation = {
   id: string;
   clientId: string;
@@ -22,7 +64,9 @@ export type InventoryItem = {
   id: string;
   clientId: string;
   name: string;
-  item_type: string;
+  item_type: ItemType;
+  description: string;
+  quantity: number;
   str_modifier: number;
   dex_modifier: number;
   con_modifier: number;
@@ -37,6 +81,23 @@ export type Skill = {
   clientId: string;
   name: string;
   description: string;
+  str_modifier: number;
+  dex_modifier: number;
+  con_modifier: number;
+  int_modifier: number;
+  wis_modifier: number;
+  cha_modifier: number;
+};
+
+export type StatusEffect = {
+  clientId: string;
+  name: string;
+  str_modifier: number;
+  dex_modifier: number;
+  con_modifier: number;
+  int_modifier: number;
+  wis_modifier: number;
+  cha_modifier: number;
 };
 
 type SharedInfo = {
@@ -60,8 +121,9 @@ type SharedInfo = {
   classes: string[];
   titles: string[];
   races: string[];
-  statuses: string[];
+  statuses: StatusEffect[];
   spell_slots: SpellSlots;
+  equipped_items: EquippedItems;
   locations: InfoLocation[];
   inventory: InventoryItem[];
   skills: Skill[];
@@ -83,13 +145,15 @@ export type PlayEntityKind = 'players' | 'npcs';
 export type PlayAction =
   | { type: 'damage'; amount: number }
   | { type: 'heal'; amount: number }
-  | { type: 'add_status'; status: string }
+  | { type: 'add_status'; status: Omit<StatusEffect, 'clientId'> }
   | { type: 'remove_status'; status: string }
+  | { type: 'equip_item'; slot: EquipmentSlot; itemId: string }
+  | { type: 'unequip_item'; slot: EquipmentSlot }
   | { type: 'use_spell_slot'; level: SpellLevel }
   | { type: 'restore_spell_slot'; level: SpellLevel }
   | { type: 'deal_damage'; targetKind: PlayEntityKind; targetId: string; amount: number };
 
-export type PlayState = Pick<EditableInfo, 'id' | 'current_hp' | 'max_hp' | 'statuses' | 'spell_slots'> & {
+export type PlayState = Pick<EditableInfo, 'id' | 'current_hp' | 'max_hp' | 'statuses' | 'spell_slots' | 'equipped_items'> & {
   kind: PlayEntityKind;
 };
 
@@ -109,8 +173,10 @@ export type NpcField = PlayerField | "type";
 
 type SharedAction =
   | { type: "SET_ABILITY"; ability: AbilityName; value: number }
-  | { type: "ADD_LIST_ITEM"; field: "classes" | "races" | "titles" | "statuses"; value: string }
-  | { type: "REMOVE_LIST_ITEM"; field: "classes" | "races" | "titles" | "statuses"; index: number }
+  | { type: "ADD_LIST_ITEM"; field: "classes" | "races" | "titles"; value: string }
+  | { type: "REMOVE_LIST_ITEM"; field: "classes" | "races" | "titles"; index: number }
+  | { type: "ADD_STATUS"; status: StatusEffect }
+  | { type: "REMOVE_STATUS"; clientId: string }
   | { type: "SET_SPELL_SLOT"; level: SpellLevel; value: number }
   | { type: "ADD_LOCATION"; location: InfoLocation }
   | { type: "UPDATE_LOCATION"; location: InfoLocation }
@@ -155,6 +221,7 @@ const emptySharedInfo: SharedInfo = {
   races: [],
   statuses: [],
   spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
+  equipped_items: { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null },
   locations: [],
   inventory: [],
   skills: [],
@@ -164,7 +231,7 @@ export function createEmptyPlayer(): PlayerInfo {
   return {
     ...emptySharedInfo,
     classes: [], titles: [], races: [], statuses: [], locations: [], inventory: [], skills: [],
-    spell_slots: { ...emptySharedInfo.spell_slots },
+    spell_slots: { ...emptySharedInfo.spell_slots }, equipped_items: { ...emptySharedInfo.equipped_items },
   };
 }
 

@@ -18,7 +18,7 @@ export function playActionError(error: unknown) {
 }
 
 function mergeState<T extends EditableInfo>(entity: T, state: PlayState): T {
-  return { ...entity, current_hp: state.current_hp, max_hp: state.max_hp, statuses: state.statuses, spell_slots: state.spell_slots };
+  return { ...entity, current_hp: state.current_hp, max_hp: state.max_hp, statuses: state.statuses, spell_slots: state.spell_slots, equipped_items: state.equipped_items };
 }
 
 export function usePlayActionMutation(kind: PlayEntityKind, infoId: string) {

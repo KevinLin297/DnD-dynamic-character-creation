@@ -480,6 +480,12 @@
   background: var(--accent-bg-strong);
 }
 
+.item-type-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+}
+
 .inventory-type-input .item-type-marker {
   width: 40px;
   height: 40px;
@@ -665,7 +671,7 @@
 .name-description-sections {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
 
@@ -715,6 +721,43 @@
 .entry-list-add {
   grid-column: 2;
   min-height: 42px;
+}
+
+.entry-modifier-editor {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(60px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.entry-modifier-editor label {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.entry-modifier-editor input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 3px;
+  text-align: center;
+}
+
+.entry-modifier-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.entry-modifier-list span { padding: 2px 7px; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+.entry-list-status .entry-modifier-list span,
+.entry-list-passive .entry-modifier-list span { color: #9bc6ff; background: rgba(78, 128, 196, .14); }
+
+@media (max-width: 720px) {
+  .name-description-sections { grid-template-columns: 1fr; }
+  .entry-modifier-editor { grid-template-columns: repeat(3, minmax(60px, 1fr)); }
 }
 
 .entry-list-grid {
@@ -795,42 +838,41 @@
 }
 
 .inventory-editor {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
   gap: 18px;
   padding: clamp(16px, 2vw, 24px);
 }
 
-.inventory-editor-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.inventory-editor-heading h4,
-.inventory-editor-heading p {
-  margin: 0;
-}
-
-.inventory-editor-heading > p {
-  max-width: 480px;
-  color: var(--text-muted);
-  text-align: right;
-}
-
 .inventory-identity-fields {
-  grid-template-columns: minmax(180px, 1fr) minmax(360px, 2.2fr) 120px;
-  align-items: end;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.inventory-identity-fields label,
+.inventory-card-heading,
+.inventory-heading,
+.inventory-saved-heading {
+  text-align: left;
+}
+
+.form .inventory-description-input .form-input {
+  height: auto;
+  min-height: 112px;
+  resize: vertical;
 }
 
 .inventory-effectiveness-input {
-  width: 120px;
-  justify-self: end;
+  width: 100%;
+  max-width: none;
+  grid-column: 2;
+  grid-row: 2;
 }
 
 .inventory-modifiers {
+  grid-column: 2;
+  grid-row: 1;
   padding: 12px 14px 14px;
 }
 
@@ -842,9 +884,8 @@
 }
 
 .inventory-modifier-grid {
-  grid-template-columns: repeat(6, minmax(72px, 96px));
-  grid-template-rows: none;
-  justify-content: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
 }
 
 .inventory-editor .inventory-modifier-cell {
@@ -858,6 +899,8 @@
 }
 
 .inventory-editor-actions {
+  grid-column: 1 / -1;
+  grid-row: 3;
   display: flex;
   justify-content: flex-end;
 }
@@ -899,7 +942,7 @@
 }
 
 .inventory-list {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .inventory-card {
@@ -907,19 +950,27 @@
 }
 
 .inventory-card-body {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 142px);
+  gap: 14px;
 }
 
-.inventory-card-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.inventory-card-details {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
 }
 
 .inventory-card-heading h4 {
-  margin: 14px 0;
+  margin: 10px 0 8px;
   font-size: 1.05rem;
+}
+
+.inventory-card-icon {
+  width: 40px;
+  height: 40px;
 }
 
 .inventory-item-type {
@@ -928,12 +979,27 @@
   font-size: .8rem;
 }
 
+.inventory-item-description {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: .8rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
 .inventory-card-modifiers {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 6px;
   padding: 0;
   border-left: 0;
+}
+
+.inventory-card-details .inventory-effectiveness {
+  box-sizing: border-box;
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 5px;
 }
 
 .inventory-card-modifiers div:not(.is-neutral) {
@@ -1109,17 +1175,25 @@
     grid-template-columns: 1fr;
   }
 
-  .inventory-identity-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .inventory-identity-fields,
+  .inventory-modifiers,
+  .inventory-effectiveness-input,
+  .inventory-editor-actions {
+    grid-column: 1;
+    grid-row: auto;
   }
 
-  .inventory-effectiveness-input {
-    grid-column: 1 / -1;
+  .inventory-identity-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .inventory-modifier-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+
+  .inventory-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
 }
@@ -1275,12 +1349,6 @@
 
   .inventory-editor-buttons { width: 100%; }
 
-  .inventory-editor-heading {
-    flex-direction: column;
-  }
-
-  .inventory-editor-heading > p { text-align: left; }
-
   .inventory-identity-fields {
     grid-template-columns: 1fr;
   }
@@ -1292,7 +1360,7 @@
   }
 
   .inventory-card-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(112px, 142px);
   }
 
   .inventory-card-modifiers {
@@ -1306,5 +1374,9 @@
   .inventory-modifier-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+
+  .inventory-list {
+    grid-template-columns: 1fr;
   }
 }

@@ -34,7 +34,7 @@ function response() {
 
 function arrangeDetail({ table, locationTable, row, skillsResult }) {
   const locations = [{ id: 'location-1', name: 'Keep', relation: 'Home', background: 'Stone' }];
-  const inventory = [{ id: 'item-1', name: 'Sword', item_type: 'Weapon', effectiveness: 7 }];
+  const inventory = [{ id: 'item-1', name: 'Sword', item_type: 'Weapon', description: 'A steel blade.', effectiveness: 7 }];
   supabaseMock.from
     .mockReturnValueOnce(ownerQuery({ data: { id: row.id, user_id: 'user-1' }, error: null }))
     .mockReturnValueOnce(detailQuery({ data: row, error: null }))

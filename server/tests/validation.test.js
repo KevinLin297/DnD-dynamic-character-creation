@@ -12,7 +12,7 @@ function run(middleware, request) {
 const player = {
   name: '', gender: '', physical_description: '', background: '', image_url: '', image_path: '',
   str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, current_hp: 0, max_hp: 0, level: 0, alignment: '',
-  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, locations: [], inventory: [], skills: [],
+  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, equipped_items: { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null }, locations: [], inventory: [], skills: [],
 };
 
 describe('central request contracts', () => {
@@ -37,12 +37,12 @@ describe('central request contracts', () => {
   it('rejects current HP above max HP and item owner spoofing', async () => {
     const hp = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, current_hp: 11, max_hp: 10 } });
     expect(hp.status).toBe(400);
-    const spoofed = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, inventory: [{ id: '1', player_id: 'other', name: 'Sword', item_type: 'Weapon', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 50 }] } });
+    const spoofed = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, inventory: [{ id: '1', player_id: 'other', name: 'Sword', item_type: 'Weapon', description: 'A steel blade.', quantity: 1, str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 50 }] } });
     expect(spoofed.status).toBe(400);
   });
 
   it('accepts bounded skills and rejects client IDs, owner spoofing, and invalid effects', async () => {
-    const valid = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, skills: [{ id: '42', name: 'Arcana', description: 'Recognize magical lore.' }] } });
+    const valid = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, skills: [{ id: '42', name: 'Arcana', description: 'Recognize magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }] } });
     expect(valid.status).toBe(200);
     for (const skill of [
       { clientId: 'ui-only', name: 'Arcana', description: 'Lore' },
@@ -53,6 +53,15 @@ describe('central request contracts', () => {
       const result = await run(validate(contracts.npcCreate), { params: {}, body: { ...player, type: 'Non-Player Ally', skills: [skill] } });
       expect(result.status).toBe(400);
     }
+  });
+
+  it('accepts bounded item descriptions for save and generation endpoints', async () => {
+    const inventory = [{ name: 'Sword', item_type: 'Weapon', description: 'A balanced steel blade.', quantity: 1, str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 }];
+    expect((await run(validate(contracts.playerCreate), { params: {}, body: { ...player, inventory } })).status).toBe(200);
+    expect((await run(validate(contracts.playerBackground), { params: {}, body: { inventory } })).status).toBe(200);
+    expect((await run(validate(contracts.playerCreate), { params: {}, body: { ...player, inventory: [{ ...inventory[0], description: 'x'.repeat(501) }] } })).status).toBe(400);
+    expect((await run(validate(contracts.playerCreate), { params: {}, body: { ...player, inventory: [{ ...inventory[0], item_type: 'Anything' }] } })).status).toBe(400);
+    expect((await run(validate(contracts.playerCreate), { params: {}, body: { ...player, inventory: [{ ...inventory[0], quantity: 0 }] } })).status).toBe(400);
   });
 
   it('rejects invalid NPC types, score values, and location client IDs', async () => {
@@ -73,6 +82,7 @@ describe('central request contracts', () => {
     const valid = await run(validate(contracts.playAction), { params: { infoId: ' player-1 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' npc-1 ', amount: 12 } });
     expect(valid.status).toBe(200);
     expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', amount: 12 });
+    expect((await run(validate(contracts.playAction), { params: { infoId: 'player-1' }, body: { type: 'equip_item', slot: 'main_hand', itemId: '42' } })).status).toBe(200);
     for (const body of [
       { type: 'damage', amount: 0 },
       { type: 'heal', amount: 501 },

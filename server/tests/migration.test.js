@@ -13,6 +13,14 @@ const skillsMigration = readFileSync(
   new URL('../../supabase/migrations/202609270001_character_skills.sql', import.meta.url),
   'utf8',
 ).toLowerCase();
+const itemDescriptionsMigration = readFileSync(
+  new URL('../../supabase/migrations/202610020001_item_descriptions.sql', import.meta.url),
+  'utf8',
+).toLowerCase();
+const equipmentMigration = readFileSync(
+  new URL('../../supabase/migrations/202610040001_equipment_and_effect_modifiers.sql', import.meta.url),
+  'utf8',
+).toLowerCase();
 
 describe('player and NPC split migration', () => {
   it('removes the legacy default and rejects null NPC types before adding the allowlist', () => {
@@ -54,5 +62,28 @@ describe('skills migration', () => {
     expect(skillsMigration).toContain('to authenticated, service_role');
     expect(skillsMigration).toContain('sequence public.skills_id_seq');
     expect(skillsMigration).not.toContain('passive');
+  });
+});
+
+describe('item descriptions migration', () => {
+  it('adds a backwards-compatible bounded description column', () => {
+    expect(itemDescriptionsMigration.trim().startsWith('begin;')).toBe(true);
+    expect(itemDescriptionsMigration.trim().endsWith('commit;')).toBe(true);
+    expect(itemDescriptionsMigration).toContain("add column description text not null default ''");
+    expect(itemDescriptionsMigration).toContain('char_length(description) <= 500');
+  });
+});
+
+describe('equipment and effect modifiers migration', () => {
+  it('preserves legacy statuses while constraining item types, quantities, equipment, and modifiers', () => {
+    expect(equipmentMigration.trim().startsWith('begin;')).toBe(true);
+    expect(equipmentMigration.trim().endsWith('commit;')).toBe(true);
+    expect(equipmentMigration).toContain('add column quantity integer not null default 1');
+    expect(equipmentMigration).toContain('items_type_allowed');
+    expect(equipmentMigration).toContain('skills_modifier_bounds');
+    expect(equipmentMigration).toContain('from unnest(character.statuses)');
+    expect(equipmentMigration).toContain('add column equipped_items jsonb not null');
+    expect(equipmentMigration).toContain('players_equipped_items_shape');
+    expect(equipmentMigration).toContain('npcs_equipped_items_shape');
   });
 });

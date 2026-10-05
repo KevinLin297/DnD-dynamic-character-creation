@@ -6,7 +6,7 @@ import { checkInfoAccess } from './services/infoAccess.js';
 import { NPC_TYPES, prepareInfoInsert, publicInfo } from './services/infoData.js';
 import { InvalidGenerationResponseError, parseGeminiJson, validateGeneratedBackground, validateGeneratedStats } from './services/aiResponse.js';
 import { generationErrorResponse } from './services/generationError.js';
-import { applyPlayAction, PlayActionError, publicPlayState } from './services/playActions.js';
+import { applyPlayAction, itemFitsSlot, PlayActionError, publicPlayState } from './services/playActions.js';
 
 dotenv.config();
 
@@ -43,6 +43,16 @@ export function blankIfEmpty(value) {
   return value;
 }
 
+function generationEntries(entries) {
+  if (!Array.isArray(entries)) return entries;
+  return entries.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+    const value = { ...entry };
+    delete value.id;
+    return value;
+  });
+}
+
 function generationPrompt(body, kind) {
   const npcRule = kind === 'npcs'
     ? '- Type must be exactly one of: Non-Player Enemy, Non-Player Neutral, Non-Player Ally.'
@@ -57,12 +67,17 @@ Rules:
 - Return only valid JSON without markdown or explanations.
 ${npcRule}
 - Classes: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock, Wizard.
+- Item types: Weapon, Armor, Shield, Headwear, Footwear, Accessory, Tool, Consumable, Quest Item, Miscellaneous.
+- Generate zero to three statuses and zero to three passives when they fit the character. Empty arrays are valid when none fit.
 Use this JSON shape:
 {
   "name": "string",${typeShape}
   "physical_description": "string",
   "background": "string",
   "locations": [{ "name": "string", "relation": "string", "background": "string" }],
+  "inventory": [{ "name": "string", "item_type": "Weapon", "description": "string", "quantity": 1, "str_modifier": 0, "dex_modifier": 0, "con_modifier": 0, "int_modifier": 0, "wis_modifier": 0, "cha_modifier": 0, "effectiveness": 0 }],
+  "statuses": [{ "name": "string", "str_modifier": 0, "dex_modifier": 0, "con_modifier": 0, "int_modifier": 0, "wis_modifier": 0, "cha_modifier": 0 }],
+  "skills": [{ "name": "string", "description": "string", "str_modifier": 0, "dex_modifier": 0, "con_modifier": 0, "int_modifier": 0, "wis_modifier": 0, "cha_modifier": 0 }],
   "races": ["string"],
   "alignment": "string",
   "titles": ["string"],
@@ -80,7 +95,10 @@ Input:
   "name": ${JSON.stringify(blankIfEmpty(body.name))},${typeInput}
   "physical_description": ${JSON.stringify(blankIfEmpty(body.physical_description))},
   "background": ${JSON.stringify(blankIfEmpty(body.background))},
-  "locations": ${JSON.stringify(blankIfEmpty(body.locations))},
+  "locations": ${JSON.stringify(blankIfEmpty(generationEntries(body.locations)))},
+  "inventory": ${JSON.stringify(blankIfEmpty(generationEntries(body.inventory)))},
+  "statuses": ${JSON.stringify(blankIfEmpty(body.statuses))},
+  "skills": ${JSON.stringify(blankIfEmpty(generationEntries(body.skills)))},
   "races": ${JSON.stringify(blankIfEmpty(body.races))},
   "alignment": ${JSON.stringify(blankIfEmpty(body.alignment))},
   "titles": ${JSON.stringify(blankIfEmpty(body.titles))},
@@ -89,13 +107,25 @@ Input:
 }`;
 }
 
+async function generateBackgroundContent(contents) {
+  const retryDelays = [400, 1000];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await ai.models.generateContent({
+        model: 'gemini-3.1-flash-lite',
+        contents,
+      });
+    } catch (error) {
+      if (error?.status !== 503 || attempt >= retryDelays.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+    }
+  }
+}
+
 async function generateBackground(req, res, kind) {
   const body = req.validated?.body ?? req.body;
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
-      contents: [{ text: generationPrompt(body, kind) }],
-    });
+    const response = await generateBackgroundContent([{ text: generationPrompt(body, kind) }]);
     const result = validateGeneratedBackground(parseGeminiJson(response.text), kind, body);
     return res.json(result);
   } catch (error) {
@@ -240,6 +270,25 @@ function hasPersistedIds(entries) {
   return entries.some((entry) => entry.id && String(entry.id) !== '0');
 }
 
+function clearMissingEquipment(infoRow, inventory) {
+  const itemIds = new Set(inventory.map((item) => item.id).filter(Boolean).map(String));
+  infoRow.equipped_items = Object.fromEntries(Object.entries(infoRow.equipped_items || {}).map(([slot, itemId]) => [slot, itemId !== null && itemIds.has(String(itemId)) ? String(itemId) : null]));
+}
+
+async function validateEquipmentAssignments(config, infoId, equippedItems) {
+  const assignments = Object.entries(equippedItems || {}).filter(([, itemId]) => itemId !== null);
+  const itemIds = assignments.map(([, itemId]) => String(itemId));
+  if (new Set(itemIds).size !== itemIds.length) throw new TypeError('An inventory item can be equipped in only one slot.');
+  if (itemIds.length === 0) return;
+  const { data, error } = await supabase.from('items').select('id,item_type').eq(config.itemOwnerKey, infoId).in('id', itemIds);
+  if (error) throw error;
+  const byId = new Map((data || []).map((item) => [String(item.id), item]));
+  for (const [slot, itemId] of assignments) {
+    const item = byId.get(String(itemId));
+    if (!item || !itemFitsSlot(item.item_type, slot)) throw new TypeError('One or more equipped items do not fit their assigned slots.');
+  }
+}
+
 async function syncSkills(config, infoId, skills) {
   const submittedIds = skills.map((skill) => skill.id).filter((id) => id && String(id) !== '0').map(String);
   let deleteQuery = supabase.from('skills').delete().eq(config.skillOwnerKey, infoId);
@@ -272,6 +321,7 @@ async function saveInfo(req, res, kind) {
   let createdInfoId = null;
   try {
     const { infoRow, locations, inventory, skills } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
+    clearMissingEquipment(infoRow, inventory);
     if (infoId && infoId !== '0' && infoId !== 0) {
       if (!await checkInfoAccess(supabase, config.table, infoId, userId)) {
         return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
@@ -279,6 +329,7 @@ async function saveInfo(req, res, kind) {
       await assertOwnedChildren(config.locationTable, config.foreignKey, infoId, locations, 'locations');
       await assertOwnedChildren('items', config.itemOwnerKey, infoId, inventory, 'items');
       await assertOwnedChildren('skills', config.skillOwnerKey, infoId, skills, 'skills');
+      await validateEquipmentAssignments(config, infoId, infoRow.equipped_items);
       const { data, error } = await supabase.from(config.table).update(infoRow)
         .eq('id', infoId).eq('user_id', userId).select('id');
       if (error) throw error;
@@ -424,13 +475,13 @@ async function deleteInfo(req, res, kind) {
 }
 
 async function fetchOwnedPlayRow(config, infoId, userId) {
-  return supabase.from(config.table).select('id,current_hp,max_hp,statuses,spell_slots')
+  return supabase.from(config.table).select('id,current_hp,max_hp,statuses,spell_slots,equipped_items')
     .eq('id', infoId).eq('user_id', userId).maybeSingle();
 }
 
 async function updatePlayRow(config, infoId, userId, values) {
   return supabase.from(config.table).update(values).eq('id', infoId).eq('user_id', userId)
-    .select('id,current_hp,max_hp,statuses,spell_slots').single();
+    .select('id,current_hp,max_hp,statuses,spell_slots,equipped_items').single();
 }
 
 async function playAction(req, res, kind) {
@@ -462,6 +513,14 @@ async function playAction(req, res, kind) {
         actor: { kind, ...publicPlayState(actor) },
         target: { kind: action.targetKind, ...publicPlayState(updatedTarget) },
       });
+    }
+
+    if (action.type === 'equip_item') {
+      const { data: item, error: itemError } = await supabase.from('items').select('id,item_type')
+        .eq('id', action.itemId).eq(config.itemOwnerKey, actorId).maybeSingle();
+      if (itemError) throw itemError;
+      if (!item) return res.status(404).json({ error: 'Inventory item not found' });
+      if (!itemFitsSlot(item.item_type, action.slot)) return res.status(400).json({ error: `${item.item_type} items cannot be equipped in that slot.` });
     }
 
     const { data: updatedActor, error: updateError } = await updatePlayRow(

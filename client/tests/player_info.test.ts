@@ -6,7 +6,9 @@ const inventoryItem = (clientId: string, name: string): InventoryItem => ({
   id: '',
   clientId,
   name,
-  item_type: 'Gear',
+  item_type: 'Tool',
+  description: 'Useful adventuring gear.',
+  quantity: 1,
   str_modifier: 1,
   dex_modifier: 0,
   con_modifier: 0,
@@ -72,8 +74,8 @@ describe('player and NPC models', () => {
   });
 
   it('adds multiple skills and removes only the selected skill', () => {
-    const first: Skill = { id: '', clientId: 'skill-one', name: 'Arcana', description: 'Recall magical lore.' };
-    const second: Skill = { id: '', clientId: 'skill-two', name: 'Stealth', description: 'Move without notice.' };
+    const first: Skill = { id: '', clientId: 'skill-one', name: 'Arcana', description: 'Recall magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 };
+    const second: Skill = { id: '', clientId: 'skill-two', name: 'Stealth', description: 'Move without notice.', str_modifier: 0, dex_modifier: 1, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 };
     const withFirst = playerReducer(createEmptyPlayer(), { type: 'ADD_SKILL', skill: first });
     const withBoth = playerReducer(withFirst, { type: 'ADD_SKILL', skill: second });
     const afterRemoval = playerReducer(withBoth, { type: 'REMOVE_SKILL', clientId: first.clientId });

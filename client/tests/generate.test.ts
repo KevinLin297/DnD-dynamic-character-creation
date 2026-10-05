@@ -12,6 +12,9 @@ function completePlayer() {
     background: 'Written', str: 12, dex: 12, con: 12, int: 12, wis: 12, cha: 12,
     current_hp: 9, max_hp: 9, level: 1, alignment: 'neutral good', classes: ['Fighter'],
     titles: ['Scout'], races: ['Human'], locations: [{ id: '1', clientId: '1', name: 'Home', relation: 'Home', background: 'Village' }],
+    inventory: [{ id: '1', clientId: 'item-1', name: 'Sword', item_type: 'Weapon', description: 'A dependable blade.', quantity: 1, str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 50 }],
+    statuses: [{ clientId: 'status-1', name: 'Focused', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }],
+    skills: [{ id: '1', clientId: 'skill-1', name: 'Arcana', description: 'Recall magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }],
   };
 }
 
@@ -20,7 +23,7 @@ describe('character generation', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('does not call an appearance endpoint for a complete character', async () => {
-    const player = { ...completePlayer(), skills: [{ id: '1', clientId: 'skill-1', name: 'Arcana', description: 'Recall magical lore.' }] };
+    const player = { ...completePlayer(), skills: [{ id: '1', clientId: 'skill-1', name: 'Arcana', description: 'Recall magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }] };
     const result = await complete_character_generation(player, 'players');
     expect(result.info.name).toBe('Kept Name');
     expect(result.info.skills).toEqual(player.skills);
@@ -32,6 +35,28 @@ describe('character generation', () => {
     const draft = createEmptyPlayer();
     await expect(complete_character_generation(draft, 'players')).rejects.toMatchObject<CharacterGenerationError>({ stage: 'background' });
     expect(draft).toEqual(createEmptyPlayer());
+  });
+
+  it('requests and applies generated inventory when a character has none', async () => {
+    const generatedItem = { name: 'Traveler’s Blade', item_type: 'Weapon', description: 'A road-worn longsword.', quantity: 1, str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 60 };
+    apiPostMock.mockResolvedValueOnce({ data: { inventory: [generatedItem] } });
+
+    const result = await complete_character_generation({ ...completePlayer(), inventory: [] }, 'players');
+
+    expect(apiPostMock).toHaveBeenCalledWith('/api/players/generation/background', expect.objectContaining({ inventory: [] }));
+    expect(result.info.inventory[0]).toMatchObject(generatedItem);
+  });
+
+  it('requests and applies generated statuses and passives when both are empty', async () => {
+    const generatedStatus = { name: 'Inspired', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 };
+    const generatedPassive = { name: 'Keen Mind', description: 'Remembers details precisely.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 };
+    apiPostMock.mockResolvedValueOnce({ data: { statuses: [generatedStatus], skills: [generatedPassive] } });
+
+    const result = await complete_character_generation({ ...completePlayer(), statuses: [], skills: [] }, 'players');
+
+    expect(apiPostMock).toHaveBeenCalledWith('/api/players/generation/background', expect.objectContaining({ statuses: [], skills: [] }));
+    expect(result.info.statuses).toEqual([generatedStatus]);
+    expect(result.info.skills).toEqual([generatedPassive]);
   });
 
   it('generates max HP and sets current HP when stats are incomplete', async () => {

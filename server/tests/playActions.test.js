@@ -5,8 +5,9 @@ const row = () => ({
   id: 'player-1',
   current_hp: 8,
   max_hp: 10,
-  statuses: ['Blessed'],
+  statuses: [{ name: 'Blessed', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 1, cha_modifier: 0 }],
   spell_slots: { '1': 1, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
+  equipped_items: { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null },
 });
 
 describe('play action state transitions', () => {
@@ -16,8 +17,10 @@ describe('play action state transitions', () => {
   });
 
   it('deduplicates statuses case-insensitively and removes a selected status', () => {
-    expect(applyPlayAction(row(), { type: 'add_status', status: 'blessed' })).toEqual({ statuses: ['Blessed'] });
-    expect(applyPlayAction(row(), { type: 'add_status', status: 'Hidden' })).toEqual({ statuses: ['Blessed', 'Hidden'] });
+    const blessed = { name: 'blessed', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 1, cha_modifier: 0 };
+    const hidden = { name: 'Hidden', str_modifier: 0, dex_modifier: 1, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 };
+    expect(applyPlayAction(row(), { type: 'add_status', status: blessed })).toEqual({ statuses: row().statuses });
+    expect(applyPlayAction(row(), { type: 'add_status', status: hidden })).toEqual({ statuses: [...row().statuses, hidden] });
     expect(applyPlayAction(row(), { type: 'remove_status', status: 'BLESSED' })).toEqual({ statuses: [] });
   });
 
@@ -27,6 +30,13 @@ describe('play action state transitions', () => {
     expect(() => applyPlayAction(row(), { type: 'use_spell_slot', level: '2' })).toThrow(PlayActionError);
     expect(() => applyPlayAction({ ...row(), spell_slots: { ...row().spell_slots, '2': 99 } }, { type: 'restore_spell_slot', level: '2' }))
       .toThrow('supported limit');
+  });
+
+  it('requires occupied equipment slots to be cleared before replacing an item', () => {
+    expect(applyPlayAction(row(), { type: 'equip_item', slot: 'main_hand', itemId: '42' }).equipped_items.main_hand).toBe('42');
+    const equipped = { ...row(), equipped_items: { ...row().equipped_items, main_hand: '42' } };
+    expect(() => applyPlayAction(equipped, { type: 'equip_item', slot: 'main_hand', itemId: '43' })).toThrow('already has an item equipped');
+    expect(applyPlayAction(equipped, { type: 'unequip_item', slot: 'main_hand' }).equipped_items.main_hand).toBeNull();
   });
 
   it('returns only authoritative play fields', () => {

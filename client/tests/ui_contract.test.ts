@@ -252,21 +252,29 @@ describe('page UI contracts', () => {
 
     expect(create).toContain('className="inventory-modifier-grid"');
     expect(create.match(/className="inventory-modifier-cell"/g)).toHaveLength(1);
-    expect(create).toContain('className="item-type-marker" aria-hidden="true"');
+    expect(create).toContain('<ItemTypeIcon type={item.item_type} className="item-type-icon inventory-card-icon" />');
     expect(create).toContain('aria-label={`Edit ${item.name}`}');
     expect(create).toContain('aria-label={`Remove ${item.name}`}');
     expect(create).toContain('onClick={() => removeItem(item.clientId)}');
-    expect(create).toContain('className="inventory-editor-heading"');
+    expect(create).not.toContain('className="inventory-editor-heading"');
     expect(create).toContain('className="inventory-saved-heading"');
-    expect(create.indexOf('<label>Item type')).toBeLessThan(create.indexOf('<label>Item name'));
-    expect(create.indexOf('className="inventory-item-type"')).toBeLessThan(create.indexOf('<h4>{item.name}</h4>'));
-    expect(styles).toMatch(/\/\* Inventory workspace \*\/[\s\S]*?\.inventory-editor\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-    expect(styles).toMatch(/\/\* Inventory workspace \*\/[\s\S]*?\.inventory-modifier-grid\s*\{[^}]*grid-template-columns:\s*repeat\(6/s);
+    expect(create).not.toContain("'Add equipment'");
+    expect(create).not.toContain('Use modifiers only');
+    expect(create).not.toContain('New equipment');
+    expect(create).not.toContain('Add an inventory item');
+    expect(create.indexOf('<label>Item name')).toBeLessThan(create.indexOf('<label>Item type'));
+    expect(create.indexOf('<label>Item type')).toBeLessThan(create.indexOf('className="inventory-description-input"'));
+    expect(create).toContain('value={itemDraft.description}');
+    expect(create.indexOf('<ItemTypeIcon type={item.item_type}')).toBeLessThan(create.indexOf('<h4>{item.name}</h4>'));
+    expect(create.indexOf('<h4>{item.name}</h4>')).toBeLessThan(create.indexOf('className="inventory-item-type"'));
+    expect(styles).toMatch(/\/\* Inventory workspace \*\/[\s\S]*?\.inventory-editor\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(220px, 300px\)/s);
+    expect(styles).toMatch(/\/\* Inventory workspace \*\/[\s\S]*?\.inventory-modifier-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
     expect(styles).toMatch(/\.form \.inventory-modifier-cell \.form-input\s*\{[^}]*text-align:\s*center/s);
-    expect(styles).toMatch(/\/\* Inventory workspace \*\/[\s\S]*?\.inventory-card-modifiers\s*\{[^}]*grid-template-columns:\s*repeat\(6/s);
+    expect(styles).toMatch(/\/\* Inventory workspace \*\/[\s\S]*?\.inventory-list\s*\{[^}]*grid-template-columns:\s*repeat\(3/s);
+    expect(styles).toMatch(/\/\* Inventory workspace \*\/[\s\S]*?\.inventory-card-modifiers\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
     expect(styles).toMatch(/\.inventory-card-modifiers dd\s*\{[^}]*text-align:\s*center/s);
     expect(styles).toMatch(/\.inventory-type-input\s*\{[^}]*grid-template-columns:\s*40px minmax\(0, 1fr\)/s);
-    expect(styles).toMatch(/\.inventory-type-input \.item-type-marker\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px/s);
+    expect(styles).toMatch(/\.item-type-icon\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px/s);
     expect(styles).toMatch(/@media \(max-width: 960px\)[\s\S]*?\.inventory-editor\s*\{[^}]*grid-template-columns:\s*1fr/s);
     expect(styles).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.inventory-heading\s*\{[^}]*flex-direction:\s*column/s);
     expect(create).toContain("const [effectivenessText, setEffectivenessText] = useState('0')");
@@ -276,19 +284,23 @@ describe('page UI contracts', () => {
     expect(create).toMatch(/const cancelItemEdit[\s\S]*?setEffectivenessText\('0'\)/);
   });
 
-  it('renders inventory type markers and six-cell modifiers in the read-only play view', () => {
+  it('renders three-column inventory cards with two-column modifiers in the read-only play view', () => {
     const play = readClientFile('components/PlayInfo.tsx');
     const styles = readPageFile('Play.css');
 
-    expect(play).toContain('className="play-item-type-marker" aria-hidden="true"');
+    expect(play).toContain('<ItemTypeIcon type={item.item_type} className="play-inventory-icon" />');
     expect(play).toContain('className="play-item-modifiers"');
-    expect(play.indexOf('className="play-item-type"')).toBeLessThan(play.indexOf("<h4>{item.name || 'Unnamed item'}</h4>"));
+    expect(play).toContain("item.description || 'No description provided.'");
+    expect(play.indexOf('<ItemTypeIcon type={item.item_type}')).toBeLessThan(play.indexOf("<h4>{item.name || 'Unnamed item'}</h4>"));
+    expect(play.indexOf("<h4>{item.name || 'Unnamed item'}</h4>")).toBeLessThan(play.indexOf('className="play-item-type"'));
     expect(play).toContain("const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;");
-    expect(styles).toMatch(/\.play-item-type-marker\s*\{[^}]*width:\s*12px;[^}]*height:\s*12px/s);
-    expect(styles).toMatch(/\.play-item-modifiers\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(6/s);
+    expect(styles).toMatch(/\.play-inventory-icon\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px/s);
+    expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*grid-template-columns:\s*repeat\(3/s);
+    expect(styles).toMatch(/\.play-item-modifiers\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2/s);
     expect(styles).toMatch(/\.play-item-modifiers dd\s*\{[^}]*text-align:\s*center/s);
-    expect(styles).toMatch(/\.play-card-grid \.play-inventory-card\s*\{[^}]*display:\s*block/s);
-    expect(styles).toMatch(/@media \(max-width: 760px\)[\s\S]*?\.play-item-modifiers\s*\{[^}]*grid-template-columns:\s*repeat\(3/s);
+    expect(styles).toMatch(/\.play-card-grid \.play-inventory-card\s*\{[^}]*display:\s*grid/s);
+    expect(styles).toMatch(/@media \(max-width: 760px\)[\s\S]*?\.play-item-modifiers\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
+    expect(styles).toMatch(/\.play-header img, \.play-no-image\s*\{[^}]*height:\s*100%/s);
   });
 
   it('centers spell-slot values and hides native number spinners without changing numeric inputs', () => {
@@ -325,8 +337,8 @@ describe('page UI contracts', () => {
     expect(play).toContain('Math.max(0, Math.min(info.current_hp, maxHp))');
     expect(play).not.toContain('<h3>Skills &amp; Passives</h3>');
     expect(play).not.toContain('<h3>Spell Slots</h3>');
-    expect(create).toContain('title="Skills & Passives"');
-    expect(create).not.toContain('title="Passives"');
+    expect(create).toContain('title="Passives"');
+    expect(create).toContain('title="Statuses"');
     expect(create).not.toContain('notSaved');
     expect(create).not.toContain('setPassives');
     expect(create).toContain('setEntryEditorReset((version) => version + 1)');
@@ -347,10 +359,10 @@ describe('page UI contracts', () => {
     const actions = readClientFile('components/PlayActions.tsx');
     const hooks = readClientFile('hooks/usePlayActions.ts');
 
-    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'Roll damage', 'Statuses', 'Skills &amp; Passives', 'Spell Slot Controls', 'Ability Checks', 'Roll initiative', 'Dice Tray', 'Session Log']) {
+    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'Roll damage', 'Statuses', 'Passives', 'Spell Slot Controls', 'Ability Checks', 'Roll initiative', 'Dice Tray', 'Session Log']) {
       expect(actions).toContain(label);
     }
-    expect(actions).toContain('disabled={pending}');
+    expect(actions).toContain('const controlsDisabled = pending || rollModalOpen');
     expect(actions).toContain('Some targets could not be loaded. Self actions are still available.');
     expect(hooks).toContain('api.post(`/api/${kind}/${infoId}/actions`, action)');
   });
@@ -363,6 +375,12 @@ describe('page UI contracts', () => {
     expect(actions).toContain('className="play-die-stage"');
     expect(actions).toContain("rollResult?.sides === sides ? 'is-rolling' : ''");
     expect(actions).toContain('setRollModalOpen(true)');
+    expect(actions).toContain('disabled={controlsDisabled}');
+    expect(actions).toContain('onClick={() => reroll(false)}>Reroll</button>');
+    expect(actions).toContain('onClick={() => reroll(true)}>Reroll and add</button>');
+    expect(actions).toContain('title={rollResult ? `d${rollResult.sides} rolled ${rollResult.die}`');
+    expect(actions).toContain('rollResult.label !== `d${rollResult.sides}`');
+    expect(actions).toContain('className="popup-modal__total"');
     expect(actions).toContain('setClearedLog(log)');
     expect(actions).toContain('onClick={restoreLog}>Restore');
     expect(styles).toContain('@keyframes die-tumble');
@@ -377,7 +395,7 @@ describe('page UI contracts', () => {
     expect(create).toContain('href="#create-inventory"');
     expect(create).toContain('onClick={rollAllAbilities}>Roll all abilities');
     expect(create).toContain('signed(abilityModifier(charInfo[key]))');
-    expect(styles).toMatch(/\.name-description-sections\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
+    expect(styles).toMatch(/\.name-description-sections\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/s);
     expect(styles).toMatch(/\.create-form-actions\s*\{[^}]*position:\s*sticky/s);
     expect(styles).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.locations-table tbody > tr:not\(:first-child\)/s);
   });

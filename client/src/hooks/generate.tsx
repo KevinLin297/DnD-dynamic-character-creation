@@ -116,8 +116,9 @@ export async function complete_character_generation<T extends EditableInfo>(
 ): Promise<GenerationResult<T>> {
   let updated = structuredClone(info);
 
-  if (updated.name === '' || updated.locations.length === 0 || updated.background === '' || updated.titles.length === 0
-    || updated.races.length === 0 || updated.gender === '' || updated.alignment === '' || updated.classes.length === 0) {
+  if (updated.name === '' || updated.locations.length === 0 || updated.inventory.length === 0 || updated.background === '' || updated.titles.length === 0
+    || updated.races.length === 0 || updated.gender === '' || updated.alignment === '' || updated.classes.length === 0
+    || updated.statuses.length === 0 || updated.skills.length === 0) {
     try {
       const result = kind === 'npcs'
         ? await generate_npc_background(updated as NpcInfo)

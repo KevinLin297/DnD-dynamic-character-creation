@@ -7,7 +7,7 @@ import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
 import { runGenerationWorkflow, type InfoKind } from '../hooks/generate.tsx';
 import type { AbilityName, EditableInfo, InventoryItem, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
-import { classOptions, npcTypeOptions, spellLevels } from '../components/player_info.ts';
+import { classOptions, itemTypeOptions, npcTypeOptions, spellLevels } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
 import EntryListEditor, { type NameDescriptionEntry } from '../components/EntryListEditor.tsx';
 import { useSavePlayerMutation } from '../hooks/usePlayers.ts';
@@ -22,6 +22,7 @@ import {
 } from '../reducers/infoReducer.ts';
 import { imageFileError, itemError as validateItem, locationError as validateLocation, normalizeItem, normalizeSkill, parseEffectivenessInput, VALIDATION_LIMITS } from '../validation/character.ts';
 import { abilityModifier, signed } from '../components/playTools.ts';
+import ItemTypeIcon from '../components/ItemTypeIcon.tsx';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -339,11 +340,31 @@ export function CreatePage({ kind }: CreatePageProps) {
     dispatch({ type: 'REMOVE_SKILL', clientId } as PlayerAction | NpcAction);
   };
 
-  function addToList(field: "classes" | "races" | "titles" | "statuses", value: string) {
+  const addStatus = (entry: NameDescriptionEntry) => {
+    dispatch({
+      type: 'ADD_STATUS',
+      status: {
+        clientId: entry.clientId,
+        name: entry.name,
+        str_modifier: entry.str_modifier,
+        dex_modifier: entry.dex_modifier,
+        con_modifier: entry.con_modifier,
+        int_modifier: entry.int_modifier,
+        wis_modifier: entry.wis_modifier,
+        cha_modifier: entry.cha_modifier,
+      },
+    } as PlayerAction | NpcAction);
+  };
+
+  const removeStatus = (clientId: string) => {
+    dispatch({ type: 'REMOVE_STATUS', clientId } as PlayerAction | NpcAction);
+  };
+
+  function addToList(field: "classes" | "races" | "titles", value: string) {
     dispatch({ type: 'ADD_LIST_ITEM', field, value });
   }
 
-  function removeFromList(field: "classes" | "races" | "titles" | "statuses", indexToRemove: number) {
+  function removeFromList(field: "classes" | "races" | "titles", indexToRemove: number) {
     dispatch({ type: 'REMOVE_LIST_ITEM', field, index: indexToRemove });
   }
 
@@ -614,25 +635,29 @@ export function CreatePage({ kind }: CreatePageProps) {
                 onRemove={(index) => removeFromList("titles", index)}
               />
 
-              <ListAttr
-                label="Status"
-                inputType="text"
-                placeholder="Status"
-                values={charInfo.statuses}
-                onAdd={(value) => addToList("statuses", value)}
-                onRemove={(index) => removeFromList("statuses", index)}
-              />
             </div>
 
             <div className="name-description-sections" id="create-powers">
               <EntryListEditor
+                key={`statuses-${entryEditorReset}`}
+                title="Statuses"
+                description="Add conditions and temporary effects."
+                entries={charInfo.statuses.map((status) => ({ ...status, description: '' }))}
+                onAdd={addStatus}
+                onRemove={removeStatus}
+                disabled={saveloading || loading}
+                descriptionRequired={false}
+                tone="status"
+              />
+              <EntryListEditor
                 key={`skills-${entryEditorReset}`}
-                title="Skills & Passives"
-                description="Add actions, talents, and passive effects. Every entry is saved with this character and can be activated from the Play page."
+                title="Passives"
+                description="Add always-on talents and effects."
                 entries={charInfo.skills}
                 onAdd={addSkill}
                 onRemove={removeSkill}
                 disabled={saveloading || loading}
+                tone="passive"
               />
             </div>
 
@@ -754,25 +779,21 @@ export function CreatePage({ kind }: CreatePageProps) {
             </div>
             {inventoryError && <p className="error-message">{inventoryError}</p>}
             <div className="inventory-editor">
-              <div className="inventory-editor-heading">
-                <div><p className="create-eyebrow">{editingItemClientId ? 'Editing equipment' : 'New equipment'}</p><h4>{editingItemClientId ? `Update ${itemDraft.name || 'item'}` : 'Add an inventory item'}</h4></div>
-                <p>Use modifiers only when the item changes an ability score or related roll.</p>
-              </div>
-
               <div className="inventory-identity-fields">
-                <label>Item type
-                  <span className="inventory-type-input">
-                    <span className="item-type-marker" aria-hidden="true" />
-                    <input className="form-input" disabled={saveloading || loading} maxLength={VALIDATION_LIMITS.shortText} placeholder="Weapon, armor, tool…" value={itemDraft.item_type} onChange={(event) => setItemDraft((item) => ({ ...item, item_type: event.target.value }))} />
-                  </span>
-                </label>
                 <label>Item name
                   <input className="form-input" disabled={saveloading || loading} maxLength={VALIDATION_LIMITS.shortText} placeholder="e.g. Moon-touched sword" value={itemDraft.name} onChange={(event) => setItemDraft((item) => ({ ...item, name: event.target.value }))} />
                 </label>
-                <label className="inventory-effectiveness-input">Effectiveness
-                  <input className="form-input" disabled={saveloading || loading} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={effectivenessText} onChange={(event) => {
-                    if (event.target.value === '' || /^\d+$/.test(event.target.value)) setEffectivenessText(event.target.value);
-                  }} />
+                <label>Item type
+                  <span className="inventory-type-input">
+                    <ItemTypeIcon type={itemDraft.item_type} className="item-type-icon" />
+                    <select className="form-input" disabled={saveloading || loading} value={itemDraft.item_type} onChange={(event) => setItemDraft((item) => ({ ...item, item_type: event.target.value as InventoryItem['item_type'] }))}>{itemTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}</select>
+                  </span>
+                </label>
+                <label>Quantity
+                  <input className="form-input" disabled={saveloading || loading} type="number" min="1" max="99" value={itemDraft.quantity} onChange={(event) => updateItemNumber('quantity', event.target.value)} />
+                </label>
+                <label className="inventory-description-input">Item description
+                  <textarea className="form-input" disabled={saveloading || loading} maxLength={VALIDATION_LIMITS.text} placeholder="Describe the item's appearance, purpose, or special properties…" value={itemDraft.description} onChange={(event) => setItemDraft((item) => ({ ...item, description: event.target.value }))} />
                 </label>
               </div>
 
@@ -788,6 +809,12 @@ export function CreatePage({ kind }: CreatePageProps) {
                 </div>
               </fieldset>
 
+              <label className="inventory-effectiveness-input">Effectiveness
+                <input className="form-input" disabled={saveloading || loading} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={effectivenessText} onChange={(event) => {
+                  if (event.target.value === '' || /^\d+$/.test(event.target.value)) setEffectivenessText(event.target.value);
+                }} />
+              </label>
+
               <div className="inventory-editor-actions">
                 <span className="inventory-editor-buttons">
                   <button className="button inventory-save-button" disabled={saveloading || loading || (!editingItemClientId && charInfo.inventory.length >= VALIDATION_LIMITS.items)} type="button" onClick={saveItemDraft}>{editingItemClientId ? 'Update Item' : 'Add Item'}</button>
@@ -802,17 +829,22 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <article className="inventory-card" key={item.clientId}>
                     <div className="inventory-card-body">
                       <div className="inventory-card-heading">
-                        <div className="inventory-card-meta"><p className="inventory-item-type"><span className="item-type-marker" aria-hidden="true" /><span>{item.item_type}</span></p><p className="inventory-effectiveness"><strong>Effect</strong><span>{item.effectiveness}</span></p></div>
+                        <ItemTypeIcon type={item.item_type} className="item-type-icon inventory-card-icon" />
                         <h4>{item.name}</h4>
+                        <p className="inventory-item-type"><span>{item.item_type}</span><strong>×{item.quantity}</strong></p>
+                        <p className="inventory-item-description">{item.description || 'No description provided.'}</p>
                       </div>
-                      <dl className="inventory-card-modifiers">
-                        {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ability) => (
-                          <div className={item[`${ability}_modifier`] === 0 ? 'is-neutral' : ''} key={ability}>
-                            <dt>{ability.toUpperCase()}</dt>
-                            <dd>{item[`${ability}_modifier`] >= 0 ? '+' : ''}{item[`${ability}_modifier`]}</dd>
-                          </div>
-                        ))}
-                      </dl>
+                      <div className="inventory-card-details">
+                        <dl className="inventory-card-modifiers">
+                          {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ability) => (
+                            <div className={item[`${ability}_modifier`] === 0 ? 'is-neutral' : ''} key={ability}>
+                              <dt>{ability.toUpperCase()}</dt>
+                              <dd>{item[`${ability}_modifier`] >= 0 ? '+' : ''}{item[`${ability}_modifier`]}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <p className="inventory-effectiveness"><strong>Effectiveness</strong><span>{item.effectiveness}</span></p>
+                      </div>
                     </div>
                     <div className="inventory-card-actions">
                       <button className="inventory-item-action edit-button" type="button" disabled={saveloading || loading} aria-label={`Edit ${item.name}`} onClick={() => editItem(item)}>Edit</button>

@@ -22,12 +22,27 @@ export const NPC_TYPES = [
   'Non-Player Ally',
 ];
 
+export const ITEM_TYPES = [
+  'Weapon', 'Armor', 'Shield', 'Headwear', 'Footwear', 'Accessory', 'Tool', 'Consumable', 'Quest Item', 'Miscellaneous',
+];
+export const EQUIPMENT_SLOTS = ['main_hand', 'off_hand', 'armor', 'head', 'feet', 'accessory'];
+
 const string = (max = LIMITS.shortText) => z.string().trim().max(max);
 const id = string(LIMITS.id).min(1);
 const score = z.number().int().min(0).max(20);
 const hitPoints = z.number().int().min(0).max(LIMITS.hp);
 const list = z.array(string()).max(LIMITS.listItems);
-const statuses = z.array(string(LIMITS.statusText).min(1)).max(LIMITS.statuses);
+const modifier = z.number().int().min(-20).max(20);
+const modifiers = {
+  str_modifier: modifier,
+  dex_modifier: modifier,
+  con_modifier: modifier,
+  int_modifier: modifier,
+  wis_modifier: modifier,
+  cha_modifier: modifier,
+};
+const status = z.object({ name: string(LIMITS.statusText).min(1), ...modifiers }).strict();
+const statuses = z.array(status).max(LIMITS.statuses);
 const spellSlots = z.object(Object.fromEntries(
   Array.from({ length: 9 }, (_, index) => [String(index + 1), z.number().int().min(0).max(LIMITS.spellSlots)]),
 )).strict();
@@ -39,18 +54,14 @@ const location = z.object({
   background: string(LIMITS.locationText),
 }).strict();
 
-const modifier = z.number().int().min(-20).max(20);
 const itemId = z.string().regex(/^\d+$/).max(LIMITS.id);
 const item = z.object({
   id: itemId.optional(),
   name: string().min(1),
-  item_type: string().min(1),
-  str_modifier: modifier,
-  dex_modifier: modifier,
-  con_modifier: modifier,
-  int_modifier: modifier,
-  wis_modifier: modifier,
-  cha_modifier: modifier,
+  item_type: z.enum(ITEM_TYPES),
+  description: string(LIMITS.text),
+  quantity: z.number().int().min(1).max(99),
+  ...modifiers,
   effectiveness: z.number().int().min(0).max(100),
 }).strict();
 
@@ -58,7 +69,10 @@ const skill = z.object({
   id: itemId.optional(),
   name: string().min(1),
   description: string(LIMITS.text).min(1),
+  ...modifiers,
 }).strict();
+
+const equippedItems = z.object(Object.fromEntries(EQUIPMENT_SLOTS.map((slot) => [slot, itemId.nullable()]))).strict();
 
 const sharedInfo = {
   name: string(),
@@ -83,6 +97,7 @@ const sharedInfo = {
   races: list,
   statuses,
   spell_slots: spellSlots,
+  equipped_items: equippedItems,
   locations: z.array(location).max(LIMITS.locations),
   inventory: z.array(item).max(LIMITS.items),
   skills: z.array(skill).max(LIMITS.skills),
@@ -101,6 +116,9 @@ const generationInfo = z.object({
   str: score.optional(), dex: score.optional(), con: score.optional(), int: score.optional(), wis: score.optional(), cha: score.optional(),
   max_hp: hitPoints.optional(), level: score.optional(), alignment: sharedInfo.alignment.optional(),
   classes: list.optional(), titles: list.optional(), races: list.optional(), locations: z.array(location).max(LIMITS.locations).optional(),
+  inventory: z.array(item).max(LIMITS.items).optional(),
+  statuses: z.array(status).max(LIMITS.statuses).optional(),
+  skills: z.array(skill).max(LIMITS.skills).optional(),
 }).strict();
 
 const statsBody = z.object({
@@ -117,8 +135,10 @@ const spellLevel = z.enum(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
 const playAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('damage'), amount: actionAmount }).strict(),
   z.object({ type: z.literal('heal'), amount: actionAmount }).strict(),
-  z.object({ type: z.literal('add_status'), status: statusValue }).strict(),
+  z.object({ type: z.literal('add_status'), status }).strict(),
   z.object({ type: z.literal('remove_status'), status: statusValue }).strict(),
+  z.object({ type: z.literal('equip_item'), slot: z.enum(EQUIPMENT_SLOTS), itemId }).strict(),
+  z.object({ type: z.literal('unequip_item'), slot: z.enum(EQUIPMENT_SLOTS) }).strict(),
   z.object({ type: z.literal('use_spell_slot'), level: spellLevel }).strict(),
   z.object({ type: z.literal('restore_spell_slot'), level: spellLevel }).strict(),
   z.object({

@@ -33,20 +33,23 @@ describe('client character validation', () => {
   it('strips UI and server-owned IDs from create/update save payloads', () => {
     const player = {
       ...createEmptyPlayer(), id: 'player-1', current_hp: 80, max_hp: 120,
-      statuses: ['Poisoned'], spell_slots: { '1': 4, '2': 3, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
+      statuses: [{ clientId: 'status-ui', name: 'Poisoned', str_modifier: -1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }], spell_slots: { '1': 4, '2': 3, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
       locations: [{ id: 'location-1', clientId: 'ui-id', name: 'Home', relation: 'Home', background: 'Village' }],
-      inventory: [{ id: 'item-1', clientId: 'item-ui', name: 'Sword', item_type: 'Weapon', str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 }],
-      skills: [{ id: 'skill-1', clientId: 'skill-ui', name: 'Arcana', description: 'Recall magical lore.' }],
+      inventory: [{ id: 'item-1', clientId: 'item-ui', name: 'Sword', item_type: 'Weapon', description: 'A balanced steel blade.', quantity: 2, str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 }],
+      skills: [{ id: 'skill-1', clientId: 'skill-ui', name: 'Arcana', description: 'Recall magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }],
     };
     const payload = playerSavePayload(player);
     expect(payload).not.toHaveProperty('id');
     expect(payload.locations[0]).toEqual({ id: 'location-1', name: 'Home', relation: 'Home', background: 'Village' });
     expect(payload.max_hp).toBe(120);
-    expect(payload.statuses).toEqual(['Poisoned']);
+    expect(payload.statuses).toEqual([{ name: 'Poisoned', str_modifier: -1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }]);
     expect(payload.spell_slots['2']).toBe(3);
-    expect(payload.inventory[0]).toEqual({ id: 'item-1', name: 'Sword', item_type: 'Weapon', str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 });
-    expect(payload.skills[0]).toEqual({ id: 'skill-1', name: 'Arcana', description: 'Recall magical lore.' });
-    expect(generationPayload({ ...player, passives: [{ name: 'Alert', description: 'Cannot be surprised.' }] } as never, 'players')).not.toEqual(expect.objectContaining({ current_hp: expect.anything(), statuses: expect.anything(), spell_slots: expect.anything(), inventory: expect.anything(), skills: expect.anything(), passives: expect.anything() }));
+    expect(payload.inventory[0]).toEqual({ id: 'item-1', name: 'Sword', item_type: 'Weapon', description: 'A balanced steel blade.', quantity: 2, str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 });
+    expect(payload.skills[0]).toEqual({ id: 'skill-1', name: 'Arcana', description: 'Recall magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 });
+    const generated = generationPayload({ ...player, passives: [{ name: 'Alert', description: 'Cannot be surprised.' }] } as never, 'players');
+    expect(generated).toEqual(expect.objectContaining({ inventory: payload.inventory }));
+    expect(generated).toEqual(expect.objectContaining({ statuses: payload.statuses, skills: payload.skills }));
+    expect(generated).not.toEqual(expect.objectContaining({ current_hp: expect.anything(), spell_slots: expect.anything(), passives: expect.anything() }));
     expect(npcSavePayload({ ...createEmptyNpc(), id: 'npc-1' })).not.toHaveProperty('id');
   });
 
@@ -56,8 +59,8 @@ describe('client character validation', () => {
   });
 
   it('accepts authoritative play state and rejects malformed action responses', () => {
-    const state = { kind: 'players', id: 'player-1', current_hp: 4, max_hp: 10, statuses: ['Hidden'], spell_slots: { '1': 1, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 } };
-    expect(playActionResponse({ actor: state })).toEqual({ actor: state });
+    const state = { kind: 'players', id: 'player-1', current_hp: 4, max_hp: 10, statuses: [{ name: 'Hidden', str_modifier: 0, dex_modifier: 1, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }], spell_slots: { '1': 1, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, equipped_items: { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null } };
+    expect(playActionResponse({ actor: state }).actor).toMatchObject(state);
     expect(() => playActionResponse({ actor: { ...state, current_hp: 11 } })).toThrow('invalid play action actor');
     expect(() => playActionResponse({ actor: state, user_id: 'other-user' })).toThrow('invalid play action');
   });

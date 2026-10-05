@@ -13,12 +13,24 @@ export class PlayActionError extends Error {
   }
 }
 
+const ITEM_SLOTS = Object.freeze({
+  Weapon: ['main_hand', 'off_hand'], Armor: ['armor'], Shield: ['off_hand'], Headwear: ['head'], Footwear: ['feet'], Accessory: ['accessory'], Tool: ['main_hand', 'off_hand'], Consumable: [], 'Quest Item': [], Miscellaneous: [],
+});
+
+export function itemFitsSlot(itemType, slot) {
+  return ITEM_SLOTS[itemType]?.includes(slot) === true;
+}
+
 function slots(row) {
   return { ...(row.spell_slots || {}) };
 }
 
 function statuses(row) {
   return Array.isArray(row.statuses) ? [...row.statuses] : [];
+}
+
+function equipment(row) {
+  return { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null, ...(row.equipped_items || {}) };
 }
 
 export function publicPlayState(row) {
@@ -28,6 +40,7 @@ export function publicPlayState(row) {
     max_hp: row.max_hp,
     statuses: statuses(row),
     spell_slots: slots(row),
+    equipped_items: equipment(row),
   };
 }
 
@@ -39,7 +52,7 @@ export function applyPlayAction(row, action) {
       return { current_hp: Math.min(row.max_hp, row.current_hp + action.amount) };
     case 'add_status': {
       const current = statuses(row);
-      if (current.some((entry) => entry.toLocaleLowerCase() === action.status.toLocaleLowerCase())) {
+      if (current.some((entry) => entry.name.toLocaleLowerCase() === action.status.name.toLocaleLowerCase())) {
         return { statuses: current };
       }
       if (current.length >= PLAY_LIMITS.statuses) {
@@ -48,7 +61,14 @@ export function applyPlayAction(row, action) {
       return { statuses: [...current, action.status] };
     }
     case 'remove_status':
-      return { statuses: statuses(row).filter((entry) => entry.toLocaleLowerCase() !== action.status.toLocaleLowerCase()) };
+      return { statuses: statuses(row).filter((entry) => entry.name.toLocaleLowerCase() !== action.status.toLocaleLowerCase()) };
+    case 'equip_item': {
+      const current = equipment(row);
+      if (current[action.slot] !== null) throw new PlayActionError('That slot already has an item equipped. Unequip it before equipping another item.');
+      return { equipped_items: { ...current, [action.slot]: String(action.itemId) } };
+    }
+    case 'unequip_item':
+      return { equipped_items: { ...equipment(row), [action.slot]: null } };
     case 'use_spell_slot': {
       const current = slots(row);
       if ((current[action.level] || 0) <= 0) throw new PlayActionError(`No level ${action.level} spell slots remain.`);

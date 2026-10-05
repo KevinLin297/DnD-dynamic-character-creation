@@ -71,4 +71,37 @@ describe('generation error responses', () => {
       expect(res.json).toHaveBeenCalledWith({ error: 'The generation provider returned an invalid response.' });
     }
   });
+
+  it('returns generated inventory with descriptions from the background endpoint', async () => {
+    const generated = {
+      name: 'Arannis',
+      physical_description: 'Tall and travel-worn.',
+      background: 'A former archivist.',
+      locations: [{ name: 'Waterdeep', relation: 'Home', background: 'A harbor city.' }],
+      inventory: [{ name: 'Spellbook', item_type: 'Tool', description: 'A weathered book of arcane notes.', quantity: 1, str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 }],
+      statuses: [{ name: 'Inspired', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }],
+      skills: [{ name: 'Keen Mind', description: 'Remembers details precisely.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }],
+      races: ['Elf'],
+      alignment: 'Neutral good',
+      titles: ['Archivist'],
+      classes: ['Wizard'],
+      gender: 'non-binary',
+    };
+    generateContentMock.mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce({ text: JSON.stringify(generated) });
+    const res = response();
+
+    const supplied = {
+      locations: [{ id: '42', name: 'Waterdeep', relation: 'Home', background: 'A harbor city.' }],
+      inventory: [{ id: '84', ...generated.inventory[0] }],
+    };
+    await generate_player_background({ validated: { body: supplied }, user: { id: 'user-1' } }, res);
+
+    expect(res.json).toHaveBeenCalledWith({ ...generated, ...supplied });
+    expect(generateContentMock).toHaveBeenCalledTimes(2);
+    const prompt = generateContentMock.mock.calls[0][0].contents[0].text;
+    expect(prompt).toContain('"inventory"');
+    expect(prompt).toContain('"statuses"');
+    expect(prompt).toContain('"skills"');
+    expect(prompt).not.toContain('"id"');
+  });
 });

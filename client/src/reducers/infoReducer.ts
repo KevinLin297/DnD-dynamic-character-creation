@@ -12,6 +12,7 @@ import {
   normalizeItem,
   normalizeLocation,
   normalizeSkill,
+  normalizeStatus,
   normalizeNpcDraft,
   normalizePlayerDraft,
   VALIDATION_LIMITS,
@@ -32,12 +33,19 @@ function reduceCommon<T extends EditableInfo>(state: T, action: CommonAction): T
       return { ...state, [action.ability]: action.value };
     case "ADD_LIST_ITEM": {
       const value = action.value.trim();
-      const limit = action.field === 'statuses' ? VALIDATION_LIMITS.statuses : 20;
+      const limit = 20;
       if (!value || state[action.field].includes(value) || state[action.field].length >= limit) return state;
       return { ...state, [action.field]: [...state[action.field], value] };
     }
     case "REMOVE_LIST_ITEM":
       return { ...state, [action.field]: state[action.field].filter((_, index) => index !== action.index) };
+    case "ADD_STATUS": {
+      const status = normalizeStatus(action.status);
+      if (!status.name || state.statuses.length >= VALIDATION_LIMITS.statuses || state.statuses.some((entry) => entry.name.toLocaleLowerCase() === status.name.toLocaleLowerCase())) return state;
+      return { ...state, statuses: [...state.statuses, status] };
+    }
+    case "REMOVE_STATUS":
+      return { ...state, statuses: state.statuses.filter((status) => status.clientId !== action.clientId) };
     case "SET_SPELL_SLOT":
       return { ...state, spell_slots: { ...state.spell_slots, [action.level]: action.value } };
     case "ADD_LOCATION":

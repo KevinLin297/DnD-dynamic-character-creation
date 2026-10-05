@@ -1,6 +1,8 @@
 import {
   createEmptyNpc,
   createEmptyPlayer,
+  equipmentSlots,
+  itemTypeOptions,
   npcTypeOptions,
   type EditableInfo,
   type InfoLocation,
@@ -9,6 +11,7 @@ import {
   type PlayerInfo,
   type PlayState,
   type Skill,
+  type StatusEffect,
   spellLevels,
 } from '../components/player_info';
 
@@ -75,7 +78,9 @@ export function normalizeItem(item: Partial<InventoryItem> = {}): InventoryItem 
     id: item.id ? String(item.id) : '',
     clientId: item.clientId || clientId(),
     name: text(item.name),
-    item_type: text(item.item_type),
+    item_type: itemTypeOptions.includes(item.item_type as InventoryItem['item_type']) ? item.item_type as InventoryItem['item_type'] : 'Miscellaneous',
+    description: text(item.description, VALIDATION_LIMITS.text),
+    quantity: bounded(item.quantity ?? 1, 1, 99),
     str_modifier: bounded(item.str_modifier, -VALIDATION_LIMITS.modifier, VALIDATION_LIMITS.modifier),
     dex_modifier: bounded(item.dex_modifier, -VALIDATION_LIMITS.modifier, VALIDATION_LIMITS.modifier),
     con_modifier: bounded(item.con_modifier, -VALIDATION_LIMITS.modifier, VALIDATION_LIMITS.modifier),
@@ -87,11 +92,29 @@ export function normalizeItem(item: Partial<InventoryItem> = {}): InventoryItem 
 }
 
 export function normalizeSkill(skill: Partial<Skill> = {}): Skill {
+  const normalized = normalizeModifiers(skill);
   return {
     id: skill.id ? String(skill.id) : '',
     clientId: skill.clientId || clientId(),
     name: text(skill.name),
     description: text(skill.description, VALIDATION_LIMITS.text),
+    ...normalized,
+  };
+}
+
+function normalizeModifiers(value: Partial<Record<`${typeof abilityNames[number]}_modifier`, unknown>>) {
+  return Object.fromEntries(abilityNames.map((ability) => {
+    const parsed = Number(value[`${ability}_modifier`]);
+    return [`${ability}_modifier`, Number.isInteger(parsed) ? Math.max(-VALIDATION_LIMITS.modifier, Math.min(VALIDATION_LIMITS.modifier, parsed)) : 0];
+  })) as Pick<Skill, `${typeof abilityNames[number]}_modifier`>;
+}
+
+export function normalizeStatus(status: Partial<StatusEffect> | string = {}): StatusEffect {
+  const source = typeof status === 'string' ? { name: status } : status;
+  return {
+    clientId: source.clientId || clientId(),
+    name: text(source.name, VALIDATION_LIMITS.statusText),
+    ...normalizeModifiers(source),
   };
 }
 
@@ -108,10 +131,14 @@ function normalizeShared<T extends EditableInfo>(info: Partial<T> | null | undef
     classes: Array.isArray(source.classes) ? source.classes.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 20) : [],
     titles: Array.isArray(source.titles) ? source.titles.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 20) : [],
     races: Array.isArray(source.races) ? source.races.filter((item): item is string => typeof item === 'string' && item.length > 0).slice(0, 20) : [],
-    statuses: Array.isArray(source.statuses) ? source.statuses.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => text(item, VALIDATION_LIMITS.statusText)).slice(0, VALIDATION_LIMITS.statuses) : [],
+    statuses: Array.isArray(source.statuses) ? source.statuses.map((item) => normalizeStatus(item as StatusEffect | string)).filter((item) => item.name.trim().length > 0).slice(0, VALIDATION_LIMITS.statuses) : [],
     locations: Array.isArray(source.locations) ? source.locations.map((item) => normalizeLocation(item || {})).slice(0, 50) : [],
     inventory: Array.isArray(source.inventory) ? source.inventory.map((item) => normalizeItem(item || {})).slice(0, VALIDATION_LIMITS.items) : [],
     skills: Array.isArray(source.skills) ? source.skills.map((skill) => normalizeSkill(skill || {})).slice(0, VALIDATION_LIMITS.skills) : [],
+    equipped_items: Object.fromEntries(equipmentSlots.map((slot) => {
+      const value = source.equipped_items?.[slot];
+      return [slot, value === null || value === undefined || value === '' ? null : String(value)];
+    })),
   } as T;
   for (const ability of abilityNames) next[ability] = score(source[ability]);
   next.max_hp = hitPoints(source.max_hp ?? legacy.hp);
@@ -153,7 +180,12 @@ function serializableSkill(skill: Skill) {
     ...(skill.id && skill.id !== '0' ? { id: String(skill.id) } : {}),
     name: skill.name,
     description: skill.description,
+    ...normalizeModifiers(skill),
   };
+}
+
+function serializableStatus(status: StatusEffect) {
+  return { name: status.name, ...normalizeModifiers(status) };
 }
 
 function savePayload<T extends EditableInfo>(info: T, kind: 'players' | 'npcs') {
@@ -163,6 +195,7 @@ function savePayload<T extends EditableInfo>(info: T, kind: 'players' | 'npcs') 
     locations: normalized.locations.map(serializableLocation),
     inventory: normalized.inventory.map(serializableItem),
     skills: normalized.skills.map(serializableSkill),
+    statuses: normalized.statuses.map(serializableStatus),
   };
   delete (payload as { id?: unknown }).id;
   if (kind === 'players') delete (payload as { type?: unknown }).type;
@@ -177,10 +210,8 @@ export function generationPayload<T extends EditableInfo>(info: T, kind: 'player
   delete (payload as { image_url?: unknown }).image_url;
   delete (payload as { image_path?: unknown }).image_path;
   delete (payload as { current_hp?: unknown }).current_hp;
-  delete (payload as { statuses?: unknown }).statuses;
   delete (payload as { spell_slots?: unknown }).spell_slots;
-  delete (payload as { inventory?: unknown }).inventory;
-  delete (payload as { skills?: unknown }).skills;
+  delete (payload as { equipped_items?: unknown }).equipped_items;
   return payload;
 }
 
@@ -226,7 +257,9 @@ function infoRecord(value: unknown, kind: 'players' | 'npcs', label: string) {
   if (numeric.some((field) => field in data && (!Number.isInteger(data[field]) || Number(data[field]) < 0 || Number(data[field]) > 20))
     || ['current_hp', 'max_hp'].some((field) => field in data && (!Number.isInteger(data[field]) || Number(data[field]) < 0 || Number(data[field]) > VALIDATION_LIMITS.hp))
     || strings.some((field) => field in data && typeof data[field] !== 'string')
-    || ['classes', 'titles', 'races', 'statuses'].some((field) => field in data && (!Array.isArray(data[field]) || data[field].some((item) => typeof item !== 'string')))
+    || ['classes', 'titles', 'races'].some((field) => field in data && (!Array.isArray(data[field]) || data[field].some((item) => typeof item !== 'string')))
+    || ('statuses' in data && (!Array.isArray(data.statuses) || data.statuses.some((status) => invalidEffect(status, false))))
+    || ('equipped_items' in data && invalidEquipment(data.equipped_items))
     || ('spell_slots' in data && (!data.spell_slots || typeof data.spell_slots !== 'object' || Array.isArray(data.spell_slots)
       || Object.keys(data.spell_slots).length !== spellLevels.length
       || spellLevels.some((level) => {
@@ -242,15 +275,14 @@ function infoRecord(value: unknown, kind: 'players' | 'npcs', label: string) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return true;
       const entry = item as Record<string, unknown>;
       const modifierFields = abilityNames.map((ability) => `${ability}_modifier`);
-      return typeof entry.name !== 'string' || typeof entry.item_type !== 'string'
+      return typeof entry.name !== 'string' || !itemTypeOptions.includes(entry.item_type as InventoryItem['item_type']) || typeof entry.description !== 'string' || entry.description.length > VALIDATION_LIMITS.text
+        || !Number.isInteger(entry.quantity) || Number(entry.quantity) < 1 || Number(entry.quantity) > 99
         || modifierFields.some((field) => !Number.isInteger(entry[field]) || Number(entry[field]) < -VALIDATION_LIMITS.modifier || Number(entry[field]) > VALIDATION_LIMITS.modifier)
         || !Number.isInteger(entry.effectiveness) || Number(entry.effectiveness) < 0 || Number(entry.effectiveness) > VALIDATION_LIMITS.effectiveness;
     })))
     || ('skills' in data && (!Array.isArray(data.skills) || data.skills.some((skill) => {
       if (!skill || typeof skill !== 'object' || Array.isArray(skill)) return true;
-      const entry = skill as Record<string, unknown>;
-      return typeof entry.name !== 'string' || entry.name.length < 1 || entry.name.length > VALIDATION_LIMITS.shortText
-        || typeof entry.description !== 'string' || entry.description.length < 1 || entry.description.length > VALIDATION_LIMITS.text;
+      return invalidEffect(skill, true);
     })))) {
     throw new Error(`The server returned an invalid ${label} response.`);
   }
@@ -293,6 +325,24 @@ export function saveResponse(value: unknown, kind: 'players' | 'npcs'): Editable
   return kind === 'players' ? normalizePlayerDraft(entity as Partial<PlayerInfo>) : normalizeNpcDraft(entity as Partial<NpcInfo>);
 }
 
+function invalidEffect(value: unknown, requireDescription: boolean) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
+  const entry = value as Record<string, unknown>;
+  const modifierFields = abilityNames.map((ability) => `${ability}_modifier`);
+  return typeof entry.name !== 'string' || entry.name.length < 1 || entry.name.length > VALIDATION_LIMITS.statusText
+    || (requireDescription && (typeof entry.description !== 'string' || entry.description.length < 1 || entry.description.length > VALIDATION_LIMITS.text))
+    || modifierFields.some((field) => !Number.isInteger(entry[field]) || Number(entry[field]) < -VALIDATION_LIMITS.modifier || Number(entry[field]) > VALIDATION_LIMITS.modifier);
+}
+
+function invalidEquipment(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
+  const equipment = value as Record<string, unknown>;
+  return Object.keys(equipment).length !== equipmentSlots.length || equipmentSlots.some((slot) => {
+    const itemId = equipment[slot];
+    return itemId !== null && typeof itemId !== 'string' && typeof itemId !== 'number';
+  });
+}
+
 export function entityResponse(value: unknown, kind: 'players'): PlayerInfo;
 export function entityResponse(value: unknown, kind: 'npcs'): NpcInfo;
 export function entityResponse(value: unknown, kind: 'players' | 'npcs'): EditableInfo {
@@ -310,7 +360,8 @@ function playState(value: unknown, label: string): PlayState {
     || !Number.isInteger(data.max_hp) || Number(data.max_hp) < 0 || Number(data.max_hp) > VALIDATION_LIMITS.hp
     || Number(data.current_hp) > Number(data.max_hp)
     || !Array.isArray(data.statuses) || data.statuses.length > VALIDATION_LIMITS.statuses
-    || data.statuses.some((status) => typeof status !== 'string' || !status.trim() || status.length > VALIDATION_LIMITS.statusText)
+    || data.statuses.some((status) => invalidEffect(status, false))
+    || invalidEquipment(data.equipped_items)
     || !data.spell_slots || typeof data.spell_slots !== 'object' || Array.isArray(data.spell_slots)
     || Object.keys(data.spell_slots).length !== spellLevels.length
     || spellLevels.some((level) => {
@@ -324,8 +375,9 @@ function playState(value: unknown, label: string): PlayState {
     id: String(data.id),
     current_hp: Number(data.current_hp),
     max_hp: Number(data.max_hp),
-    statuses: [...data.statuses] as string[],
+    statuses: (data.statuses as StatusEffect[]).map(normalizeStatus),
     spell_slots: { ...(data.spell_slots as PlayState['spell_slots']) },
+    equipped_items: Object.fromEntries(equipmentSlots.map((slot) => [slot, (data.equipped_items as Record<string, unknown>)[slot] === null ? null : String((data.equipped_items as Record<string, unknown>)[slot])])) as PlayState['equipped_items'],
   };
 }
 
@@ -344,7 +396,7 @@ export function backgroundResponse(value: unknown, kind: 'players'): Partial<Pla
 export function backgroundResponse(value: unknown, kind: 'npcs'): Partial<NpcInfo>;
 export function backgroundResponse(value: unknown, kind: 'players' | 'npcs'): Partial<EditableInfo> {
   const data = infoRecord(value, kind, `${kind} background`);
-  const fields = ['name', 'gender', 'physical_description', 'background', 'str', 'dex', 'con', 'int', 'wis', 'cha', 'max_hp', 'level', 'alignment', 'classes', 'titles', 'races', 'locations', ...(kind === 'npcs' ? ['type'] : [])];
+  const fields = ['name', 'gender', 'physical_description', 'background', 'str', 'dex', 'con', 'int', 'wis', 'cha', 'max_hp', 'level', 'alignment', 'classes', 'titles', 'races', 'locations', 'inventory', 'statuses', 'skills', ...(kind === 'npcs' ? ['type'] : [])];
   return Object.fromEntries(fields.filter((field) => field in data).map((field) => [field, data[field]])) as Partial<EditableInfo>;
 }
 
@@ -364,7 +416,8 @@ export function locationError(location: Pick<InfoLocation, 'name' | 'relation' |
 
 export function itemError(item: InventoryItem): string | null {
   if (!item.name.trim() || !item.item_type.trim()) return 'Item name and type are required.';
-  if (item.name.length > VALIDATION_LIMITS.shortText || item.item_type.length > VALIDATION_LIMITS.shortText) return 'Item fields exceed their character limits.';
+  if (item.name.length > VALIDATION_LIMITS.shortText || item.item_type.length > VALIDATION_LIMITS.shortText || item.description.length > VALIDATION_LIMITS.text) return 'Item fields exceed their character limits.';
+  if (!itemTypeOptions.includes(item.item_type) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) return 'Choose a valid item type and quantity from 1 to 99.';
   return null;
 }
 
