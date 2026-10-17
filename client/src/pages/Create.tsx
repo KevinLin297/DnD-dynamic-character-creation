@@ -1,7 +1,8 @@
 import './Create.css';
-import React, { useEffect, useReducer, useState } from 'react';
+import React, { useEffect, useReducer, useRef, useState } from 'react';
 import axios from 'axios';
 import { BiX } from 'react-icons/bi';
+import { FiCopy, FiEdit3 } from 'react-icons/fi';
 import ListAttr from '../components/list_attr.tsx';
 import validChar from '../hooks/validChar.tsx';
 import LoadingModal from '../components/loading_modal.tsx';
@@ -10,8 +11,8 @@ import type { AbilityName, EditableInfo, InventoryItem, NpcAction, NpcField, Pla
 import { classOptions, itemTypeOptions, npcTypeOptions, spellLevels } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
 import EntryListEditor, { type NameDescriptionEntry } from '../components/EntryListEditor.tsx';
-import { useSavePlayerMutation } from '../hooks/usePlayers.ts';
-import { useSaveNpcMutation } from '../hooks/useNpcs.ts';
+import { fetchPlayer, useSavePlayerMutation } from '../hooks/usePlayers.ts';
+import { fetchNpc, useSaveNpcMutation } from '../hooks/useNpcs.ts';
 import {
   npcReducer,
   normalizeNpc,
@@ -20,9 +21,11 @@ import {
   sanitizeNpcForStorage,
   sanitizePlayerForStorage,
 } from '../reducers/infoReducer.ts';
-import { imageFileError, itemError as validateItem, locationError as validateLocation, normalizeItem, normalizeSkill, parseEffectivenessInput, VALIDATION_LIMITS } from '../validation/character.ts';
-import { abilityModifier, signed } from '../components/playTools.ts';
+import { copyInfoDraft, imageFileError, itemError as validateItem, locationError as validateLocation, normalizeItem, normalizeSkill, parseEffectivenessInput, VALIDATION_LIMITS } from '../validation/character.ts';
+import { abilityModifier, signed, sortInventoryByType } from '../components/playTools.ts';
 import ItemTypeIcon from '../components/ItemTypeIcon.tsx';
+import { fetchItemCopy, fetchLocationCopy } from '../hooks/useCopyResources.ts';
+import { rollAbilities, rollCharacterHitPoints } from '../components/characterRolls.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -45,11 +48,6 @@ const abilityFields: { key: AbilityName; label: string }[] = [
   { key: 'wis', label: 'Wisdom' },
   { key: 'cha', label: 'Charisma' },
 ];
-
-function rollAbilityScore() {
-  const rolls = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6) + 1).sort((a, b) => a - b);
-  return rolls.slice(1).reduce((total, roll) => total + roll, 0);
-}
 
 export function CreatePage({ kind }: CreatePageProps) {
   const isNpc = kind === 'npcs';
@@ -78,6 +76,12 @@ export function CreatePage({ kind }: CreatePageProps) {
   const [success, setSuccess] = useState(false);
   const [popup, setpopup] = useState(false);
   const [popupMessage, setpopupMessage] = useState('');
+  const [lookupId, setLookupId] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [locationCopyReference, setLocationCopyReference] = useState('');
+  const [locationCopyLoading, setLocationCopyLoading] = useState(false);
+  const [itemCopyId, setItemCopyId] = useState('');
+  const [itemCopyLoading, setItemCopyLoading] = useState(false);
   const reduceInfo = (state: EditableInfo, action: PlayerAction | NpcAction): EditableInfo => (
     isNpc
       ? npcReducer(state as ReturnType<typeof normalizeNpc>, action as NpcAction)
@@ -119,14 +123,34 @@ export function CreatePage({ kind }: CreatePageProps) {
   const [editingItemClientId, setEditingItemClientId] = useState('');
   const [inventoryError, setInventoryError] = useState('');
   const [entryEditorReset, setEntryEditorReset] = useState(0);
+  const [abilitiesRolled, setAbilitiesRolled] = useState(false);
+  const rollFeedbackTimeout = useRef<number | null>(null);
 
   const[imageFile, setImageFile] = useState<File | null>(null);
   const saveloading = savePlayerMutation.isPending || saveNpcMutation.isPending;
 
   const rollAllAbilities = () => {
-    for (const ability of abilityFields) {
-      dispatch({ type: 'SET_ABILITY', ability: ability.key, value: rollAbilityScore() });
-    }
+    const rolledAbilities = rollAbilities();
+    abilityFields.forEach((ability) => dispatch({ type: 'SET_ABILITY', ability: ability.key, value: rolledAbilities[ability.key] }));
+    const hitPoints = rollCharacterHitPoints(charInfo.classes, charInfo.level, rolledAbilities.con);
+    if (charInfo.level === 0) dispatch({ type: 'SET_FIELD', field: 'level', value: hitPoints.level });
+    dispatch({ type: 'SET_FIELD', field: 'max_hp', value: hitPoints.maxHp });
+    dispatch({ type: 'SET_FIELD', field: 'current_hp', value: hitPoints.maxHp });
+
+    if (rollFeedbackTimeout.current !== null) window.clearTimeout(rollFeedbackTimeout.current);
+    setAbilitiesRolled(true);
+    rollFeedbackTimeout.current = window.setTimeout(() => {
+      setAbilitiesRolled(false);
+      rollFeedbackTimeout.current = null;
+    }, 180);
+  };
+
+  const setSpellSlots = (spellLevel: (typeof spellLevels)[number], value: number) => {
+    dispatch({
+      type: 'SET_SPELL_SLOT',
+      level: spellLevel,
+      value: Math.max(0, Math.min(VALIDATION_LIMITS.spellSlots, value)),
+    });
   };
 
   useEffect(() => {
@@ -138,6 +162,7 @@ export function CreatePage({ kind }: CreatePageProps) {
 
   useEffect(() => {
     return () => {
+      if (rollFeedbackTimeout.current !== null) window.clearTimeout(rollFeedbackTimeout.current);
       if (previewImageUrl) {
         URL.revokeObjectURL(previewImageUrl);
       }
@@ -202,7 +227,7 @@ export function CreatePage({ kind }: CreatePageProps) {
     }
   }
   //might be removed
-  function handleEnterKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+  function handleEnterKey(e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) {
     if (e.key === "Enter") {
       e.preventDefault();
       addLocation();
@@ -283,6 +308,16 @@ export function CreatePage({ kind }: CreatePageProps) {
   const removeLocation = (clientId: string) => {
     dispatch({ type: 'REMOVE_LOCATION', clientId });
   }
+
+  const copyRecordId = async (value: string, label: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard access is unavailable.');
+      await navigator.clipboard.writeText(value);
+      successPop(`${label} ID copied.`);
+    } catch {
+      failPop(`Unable to copy the ${label.toLowerCase()} ID.`);
+    }
+  };
 
   const saveItemDraft = () => {
     const effectiveness = parseEffectivenessInput(effectivenessText);
@@ -371,6 +406,9 @@ export function CreatePage({ kind }: CreatePageProps) {
   const reset = () => {
     console.log("character info before reset:", charInfo);
     localStorage.removeItem(storageKey);
+    setLookupId('');
+    setLocationCopyReference('');
+    setItemCopyId('');
     setLocationError('');
     setpopupMessage('');
     setEditingLocationClientId('');
@@ -383,6 +421,7 @@ export function CreatePage({ kind }: CreatePageProps) {
     setEditingItemClientId('');
     setInventoryError('');
     setEntryEditorReset((version) => version + 1);
+    setAbilitiesRolled(false);
     setImageFile(null);
     if (previewImageUrl) {
       URL.revokeObjectURL(previewImageUrl);
@@ -390,6 +429,96 @@ export function CreatePage({ kind }: CreatePageProps) {
     }
     dispatch({ type: 'RESET' });
   }
+
+  const loadById = async () => {
+    const requestedId = lookupId.trim();
+    if (!requestedId) {
+      failPop(`Enter a ${isNpc ? 'NPC' : 'player'} ID to copy.`);
+      return;
+    }
+
+    setpopup(false);
+    setLookupLoading(true);
+    try {
+      const loadedInfo = isNpc ? await fetchNpc(requestedId) : await fetchPlayer(requestedId);
+      const copiedInfo = copyInfoDraft(loadedInfo, kind);
+      dispatch({ type: 'REPLACE', info: copiedInfo } as PlayerAction | NpcAction);
+      localStorage.setItem(storageKey, JSON.stringify(sanitizeInfo(copiedInfo)));
+      setLookupId('');
+      setImageFile(null);
+      if (previewImageUrl) {
+        URL.revokeObjectURL(previewImageUrl);
+        setPreviewImageUrl(null);
+      }
+      setLocationError('');
+      setInventoryError('');
+      setEditingLocationClientId('');
+      setEditingItemClientId('');
+      setAbilitiesRolled(false);
+      setItemDraft(emptyItem());
+      setEffectivenessText('0');
+      successPop(`${isNpc ? 'NPC' : 'Player'} copied into a new draft. Saving will create a new record.`);
+    } catch (error) {
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      const serverMessage = axios.isAxiosError(error) && typeof error.response?.data?.error === 'string'
+        ? error.response.data.error
+        : undefined;
+      failPop(status === 404
+        ? `No ${isNpc ? 'NPC' : 'player'} was found for that ID.`
+        : serverMessage || `Unable to copy that ${isNpc ? 'NPC' : 'player'}. Please try again.`);
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const copyLocationById = async () => {
+    const match = /^(players|npcs):(\d+)$/.exec(locationCopyReference.trim());
+    if (!match) {
+      failPop('Enter a location reference such as players:42 or npcs:42.');
+      return;
+    }
+    setLocationCopyLoading(true);
+    try {
+      const location = await fetchLocationCopy(match[1] as InfoKind, match[2]);
+      setLocationId('');
+      setEditingLocationClientId('');
+      setLocationName(location.name);
+      setLocationRelation(location.relation);
+      setLocationBackground(location.background);
+      setLocationCopyReference('');
+      setLocationError('');
+      successPop('Location copied into the add form. Review it, then select Add.');
+    } catch (error) {
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      failPop(status === 404 ? 'No owned location was found for that reference.' : 'Unable to copy that location. Please try again.');
+    } finally {
+      setLocationCopyLoading(false);
+    }
+  };
+
+  const copyItemById = async () => {
+    const requestedId = itemCopyId.trim();
+    if (!/^\d+$/.test(requestedId)) {
+      failPop('Enter a numeric item ID to copy.');
+      return;
+    }
+    setItemCopyLoading(true);
+    try {
+      const item = await fetchItemCopy(requestedId);
+      const copiedItem = normalizeItem({ ...item, id: '', clientId: '' });
+      setItemDraft(copiedItem);
+      setEffectivenessText(String(copiedItem.effectiveness));
+      setEditingItemClientId('');
+      setItemCopyId('');
+      setInventoryError('');
+      successPop('Item copied into the add form. Review it, then select Add Item.');
+    } catch (error) {
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      failPop(status === 404 ? 'No owned item was found for that ID.' : 'Unable to copy that item. Please try again.');
+    } finally {
+      setItemCopyLoading(false);
+    }
+  };
 
   async function handlegenerate() {
     setLoading(true);
@@ -460,6 +589,8 @@ export function CreatePage({ kind }: CreatePageProps) {
     return;
   }
 
+  const sortedInventory = sortInventoryByType(charInfo.inventory);
+
   return (
     <>
       <section className="create-header">
@@ -496,34 +627,55 @@ export function CreatePage({ kind }: CreatePageProps) {
           </aside>
 
           <form onSubmit={handleSubmit} className="form">
+            <section className="create-id-lookup" aria-labelledby="create-id-lookup-title">
+              <div>
+                <p className="create-eyebrow">Start from a saved sheet</p>
+                <h3 id="create-id-lookup-title">Copy by {isNpc ? 'NPC' : 'player'} ID</h3>
+              </div>
+              <div className="create-id-lookup-controls">
+                <input
+                  className="form-input"
+                  id={`${kind}-lookup-id`}
+                  aria-label={`${isNpc ? 'NPC' : 'Player'} ID`}
+                  type="text"
+                  value={lookupId}
+                  onChange={(event) => setLookupId(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void loadById();
+                    }
+                  }}
+                  placeholder={`Enter source ${isNpc ? 'NPC' : 'player'} ID`}
+                  autoComplete="off"
+                  disabled={lookupLoading || saveloading || loading}
+                />
+                <button className="button" type="button" onClick={() => void loadById()} disabled={lookupLoading || saveloading || loading}>
+                  {lookupLoading ? 'Copying…' : 'Copy sheet'}
+                </button>
+              </div>
+            </section>
             <div className="top-form-row" id="create-identity">
               <div className='character-form-grid'>
                 <div className="character-form-heading">
                   <p className="create-eyebrow">Core sheet</p>
                   <h3>Identity &amp; abilities</h3>
-                  <button className="ability-roll-button" disabled={saveloading || loading} type="button" onClick={rollAllAbilities}>Roll all abilities</button>
-                  <small>Uses 4d6 and drops the lowest die for each score.</small>
+                  <button className={`ability-roll-button${abilitiesRolled ? ' is-rolled' : ''}`} aria-pressed={abilitiesRolled} disabled={saveloading || loading} type="button" onClick={rollAllAbilities}>Roll all abilities</button>
                 </div>
-                <label >Character Name:</label>
-                <input className='form-input' type="text" autoCorrect='off' maxLength={VALIDATION_LIMITS.shortText} id="name" name="name" value={charInfo.name} onChange={changeHandler}/>
+                <label className="core-field" htmlFor="name"><span>Character name</span><input className='form-input' type="text" autoCorrect='off' maxLength={VALIDATION_LIMITS.shortText} id="name" name="name" value={charInfo.name} onChange={changeHandler}/></label>
                 {isNpc && 'type' in charInfo && (
-                  <>
-                    <label>NPC Type:</label>
-                    <select className='form-input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
+                    <label className="core-field" htmlFor="type"><span>NPC type</span><select className='form-input' name="type" id="type" value={charInfo.type} onChange={selectChangeHandler}>
                       {npcTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
-                    </select>
-                  </>
+                    </select></label>
                 )}
-                <label >Character Gender:</label>
-                <select className='form-input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
-                  <option value="" defaultChecked>Randomize</option>
+                <label className="core-field" htmlFor="gender"><span>Gender</span><select className='form-input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
+                  <option value="" defaultChecked>Character gender — Randomize</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
                   <option value="non-binary">Non-Binary</option>
-                </select>
-                <label >Character Alignment:</label>
-                <select className='form-input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
-                  <option value="" defaultChecked>Randomize</option>
+                </select></label>
+                <label className="core-field" htmlFor="alignment"><span>Alignment</span><select className='form-input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
+                  <option value="" defaultChecked>Character alignment — Randomize</option>
                   <option value="lawful good">Lawful Good</option>
                   <option value="neutral good">Neutral Good</option>
                   <option value="chaotic good">Chaotic Good</option>
@@ -532,23 +684,19 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <option value="chaotic neutral">Chaotic Neutral</option>
                   <option value="lawful evil">Lawful Evil</option>
                   <option value="neutral evil">Neutral Evil</option>
-                  <option value="Chaotic Evil">Chaotic Evil</option>
-                </select>
-                <label >Character Level:</label>
-                <input className='form-input' type="number" min="0" max="20" step="1" id="level" name="level" value={charInfo.level} onChange={changeHandler}/>
-
-                <label>Current HP:</label>
-                <input className='form-input' type="number" min="0" max={charInfo.max_hp} step="1" id="current_hp" name="current_hp" value={charInfo.current_hp} onChange={changeHandler}/>
-                <label>Max HP:</label>
-                <input className='form-input' type="number" min="0" max={VALIDATION_LIMITS.hp} step="1" id="max_hp" name="max_hp" value={charInfo.max_hp} onChange={changeHandler}/>
+                  <option value="chaotic evil">Chaotic Evil</option>
+                </select></label>
+                <label className="core-field" htmlFor="level"><span>Level</span><input className='form-input' type="number" min="0" max="20" step="1" id="level" name="level" value={charInfo.level} onChange={changeHandler}/></label>
+                <label className="core-field" htmlFor="current_hp"><span>Current hit points</span><input className='form-input' type="number" min="0" max={charInfo.max_hp} step="1" id="current_hp" name="current_hp" value={charInfo.current_hp} onChange={changeHandler}/></label>
+                <label className="core-field" htmlFor="max_hp"><span>Maximum hit points</span><input className='form-input' type="number" min="0" max={VALIDATION_LIMITS.hp} step="1" id="max_hp" name="max_hp" value={charInfo.max_hp} onChange={changeHandler}/></label>
                 {abilityFields.map(({ key, label }) => (
-                  <React.Fragment key={key}>
-                    <label htmlFor={key}>Character {label}:</label>
-                    <div className="ability-input-row">
+                    <label className="core-field ability-core-field" htmlFor={key} key={key}>
+                      <span>{label}</span>
+                      <span className="ability-input-row">
                       <input className='form-input' type="number" min="0" max="20" step="1" id={key} name={key} value={String(charInfo[key])} onChange={changeHandler}/>
                       <output htmlFor={key} aria-label={`${label} modifier`}>{signed(abilityModifier(charInfo[key]))}</output>
-                    </div>
-                  </React.Fragment>
+                      </span>
+                    </label>
                 ))}
               </div>
 
@@ -595,7 +743,6 @@ export function CreatePage({ kind }: CreatePageProps) {
 
             <div className="background-group" id="create-story">
               <h3>Background</h3>
-              <p>Capture motivations, important history, bonds, ideals, and personality details that should influence play.</p>
               <textarea                
                 className='background-input'
                 name="background"
@@ -641,7 +788,7 @@ export function CreatePage({ kind }: CreatePageProps) {
               <EntryListEditor
                 key={`statuses-${entryEditorReset}`}
                 title="Statuses"
-                description="Add conditions and temporary effects."
+                description=""
                 entries={charInfo.statuses.map((status) => ({ ...status, description: '' }))}
                 onAdd={addStatus}
                 onRemove={removeStatus}
@@ -652,7 +799,7 @@ export function CreatePage({ kind }: CreatePageProps) {
               <EntryListEditor
                 key={`skills-${entryEditorReset}`}
                 title="Passives"
-                description="Add always-on talents and effects."
+                description=""
                 entries={charInfo.skills}
                 onAdd={addSkill}
                 onRemove={removeSkill}
@@ -662,139 +809,97 @@ export function CreatePage({ kind }: CreatePageProps) {
             </div>
 
             <section className="spell-slots-section">
-              <h3>Spell Slots</h3>
-              <p>Set the available slots for every spell level. Leave non-caster levels at zero.</p>
+              <div className="spell-slot-heading">
+                <div><p className="create-eyebrow">Casting capacity</p><h3>Spell Slots</h3></div>
+                <p>Set the available slots for each spell level.</p>
+              </div>
               <div className="spell-slot-grid">
                 {spellLevels.map((spellLevel) => (
-                  <label key={spellLevel}>Level {spellLevel}
+                  <div className="spell-slot-control" key={spellLevel}>
+                    <label htmlFor={`spell-slot-${spellLevel}`}><span>Level {spellLevel}</span><small>Available slots</small></label>
+                    <div>
+                      <button type="button" aria-label={`Decrease level ${spellLevel} spell slots`} disabled={saveloading || loading || charInfo.spell_slots[spellLevel] === 0} onClick={() => setSpellSlots(spellLevel, charInfo.spell_slots[spellLevel] - 1)}>−</button>
                     <input
+                      id={`spell-slot-${spellLevel}`}
                       className="form-input"
+                      aria-label={`Level ${spellLevel} spell slots`}
                       type="number"
                       min="0"
                       max={VALIDATION_LIMITS.spellSlots}
                       value={charInfo.spell_slots[spellLevel]}
-                      onChange={(event) => dispatch({ type: 'SET_SPELL_SLOT', level: spellLevel, value: Math.max(0, Math.min(VALIDATION_LIMITS.spellSlots, Number(event.target.value) || 0)) })}
+                      onChange={(event) => setSpellSlots(spellLevel, Number(event.target.value) || 0)}
                     />
-                  </label>
+                      <button type="button" aria-label={`Increase level ${spellLevel} spell slots`} disabled={saveloading || loading || charInfo.spell_slots[spellLevel] >= VALIDATION_LIMITS.spellSlots} onClick={() => setSpellSlots(spellLevel, charInfo.spell_slots[spellLevel] + 1)}>+</button>
+                    </div>
+                  </div>
                 ))}
               </div>
             </section>
 
             <section className="locations-section" id="create-locations">
-            <h3>Locations</h3>
-            <p className="section-description">Record homes, factions, destinations, and other places tied to this character.</p>
-            {locationError && <p className="error-message">{locationError}</p>}
-            <table className="locations-table">
-              <colgroup>
-                <col className="location-content-column" />
-                <col className="location-content-column" />
-                <col className="location-content-column" />
-                <col className="location-action-column" />
-                <col className="location-action-column" />
-              </colgroup>
-              <thead>
-                <tr className="location-input-row">
-                  <td>
-                    <textarea
-                      name="locationName"
-                      maxLength={VALIDATION_LIMITS.shortText}
-                      value={locationName}
-                      onChange={(e) => setLocationName(e.target.value)}
-                      onKeyDown={handleEnterKey}
-                      placeholder="Name"
-                    />
-                  </td>
-
-                  <td>
-                    <textarea
-                      name="locationRelation"
-                      maxLength={VALIDATION_LIMITS.locationText}
-                      value={locationRelation}
-                      onChange={(e) => setLocationRelation(e.target.value)}
-                      placeholder="Relation, character limit 250"
-                    />
-                  </td>
-
-                  <td>
-                    <textarea
-                      name="locationBackground"
-                      maxLength={VALIDATION_LIMITS.locationText}
-                      value={locationBackground}
-                      onChange={(e) => setLocationBackground(e.target.value)}
-                      placeholder="Background, character limit 250"
-                    />
-                  </td>
-
-                  <td colSpan={2} className="location-add-cell">
-                    <button className="location-add-button" disabled={saveloading || loading} type="button" onClick={addLocation}>
-                      Add
-                    </button>
-                  </td>
-                </tr>
-              </thead>
-
-              <tbody>
-                <tr>
-                  <th>Name</th>
-                  <th>Relation</th>
-                  <th>Background</th>
-                  <th className="location-action-heading">Remove</th>
-                  <th className="location-action-heading">Edit</th>
-                </tr>
-
-                {charInfo.locations.map((location) => (
-                  <tr key={location.clientId}>
-                    <td data-label="Name">{location.name}</td>
-                    <td data-label="Relation">{location.relation}</td>
-                    <td data-label="Background">{location.background}</td>
-                    <td className="location-action-cell" data-label="Remove">
-                      <button disabled={saveloading || loading} type="button" className="location-row-action remove-button" aria-label={`Remove ${location.name}`} onClick={() => removeLocation(location.clientId)}>
-                        <BiX className='xicon'/>  
-                      </button>
-                    </td>
-                    <td className="location-action-cell" data-label="Edit">
-                      <button disabled={saveloading || loading} type="button" className="location-row-action edit-button" onClick={() => {
-                        setLocationName(location.name);
-                        setLocationRelation(location.relation);
-                        setLocationBackground(location.background);
-                        setLocationId(String(location.id || ''));
-                        setEditingLocationClientId(location.clientId);
-                      }}>
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+              <div className="section-copy-heading">
+                <h3>Locations</h3>
+                <div className="record-copy-lookup">
+                  <input id="location-copy-reference" aria-label="Copy location by ID" className="form-input" value={locationCopyReference} onChange={(event) => setLocationCopyReference(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void copyLocationById(); } }} placeholder="Location ID (players:42 or npcs:42)" disabled={locationCopyLoading || saveloading || loading} />
+                  <button className="button" type="button" onClick={() => void copyLocationById()} disabled={locationCopyLoading || saveloading || loading}>{locationCopyLoading ? 'Copying…' : 'Copy'}</button>
+                </div>
+              </div>
+              {locationError && <p className="error-message">{locationError}</p>}
+              <div className="location-editor">
+                <input name="locationName" aria-label="Location name" maxLength={VALIDATION_LIMITS.shortText} value={locationName} onChange={(e) => setLocationName(e.target.value)} onKeyDown={handleEnterKey} placeholder="Location name" />
+                <input name="locationRelation" aria-label="Location relation" maxLength={VALIDATION_LIMITS.locationText} value={locationRelation} onChange={(e) => setLocationRelation(e.target.value)} placeholder="Relation" />
+                <label className="location-background-field">
+                  <textarea className="location-background-input" name="locationBackground" aria-label="Location background" maxLength={VALIDATION_LIMITS.locationText} value={locationBackground} onChange={(e) => setLocationBackground(e.target.value)} />
+                  {!locationBackground && <span aria-hidden="true">Location background</span>}
+                </label>
+                <button className="location-add-button" disabled={saveloading || loading} type="button" onClick={addLocation}>{editingLocationClientId ? 'Update location' : 'Add location'}</button>
+              </div>
+              {charInfo.locations.length === 0 ? <p className="locations-empty">No locations added.</p> : (
+                <div className="location-card-list">
+                  {charInfo.locations.map((location) => (
+                    <article className="location-card" key={location.clientId}>
+                      <div className="location-card-heading">
+                        <span className="record-name-with-copy"><strong>{location.name}</strong>{location.id && <button className="copy-record-id" type="button" aria-label={`Copy ${location.name} location ID`} title="Copy location ID" onClick={() => void copyRecordId(`${kind}:${location.id}`, 'Location')}><FiCopy aria-hidden="true" /></button>}</span>
+                        <span className="location-card-relation">{location.relation}</span>
+                      </div>
+                      <p className="location-card-background">{location.background}</p>
+                      <div className="location-card-actions">
+                        <button disabled={saveloading || loading} type="button" className="location-row-action edit-button" onClick={() => {
+                          setLocationName(location.name);
+                          setLocationRelation(location.relation);
+                          setLocationBackground(location.background);
+                          setLocationId(String(location.id || ''));
+                          setEditingLocationClientId(location.clientId);
+                        }}><FiEdit3 aria-hidden="true" /> Edit</button>
+                        <button disabled={saveloading || loading} type="button" className="location-row-action remove-button" aria-label={`Remove ${location.name}`} onClick={() => removeLocation(location.clientId)}><BiX className='xicon'/> Remove</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
 
           <section className="inventory-section" id="create-inventory">
             <div className="inventory-heading">
               <div>
                 <h3>Inventory</h3>
-                <p>Add equipment one item at a time, then edit or remove saved entries below.</p>
               </div>
               <span>{charInfo.inventory.length} / {VALIDATION_LIMITS.items} items</span>
+            </div>
+            <div className="record-copy-lookup inventory-copy-lookup">
+              <input id="item-copy-id" aria-label="Copy item by ID" className="form-input" inputMode="numeric" value={itemCopyId} onChange={(event) => setItemCopyId(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void copyItemById(); } }} placeholder="Item ID" disabled={itemCopyLoading || saveloading || loading} />
+              <button className="button" type="button" onClick={() => void copyItemById()} disabled={itemCopyLoading || saveloading || loading}>{itemCopyLoading ? 'Copying…' : 'Copy'}</button>
             </div>
             {inventoryError && <p className="error-message">{inventoryError}</p>}
             <div className="inventory-editor">
               <div className="inventory-identity-fields">
-                <label>Item name
-                  <input className="form-input" disabled={saveloading || loading} maxLength={VALIDATION_LIMITS.shortText} placeholder="e.g. Moon-touched sword" value={itemDraft.name} onChange={(event) => setItemDraft((item) => ({ ...item, name: event.target.value }))} />
-                </label>
-                <label>Item type
-                  <span className="inventory-type-input">
-                    <ItemTypeIcon type={itemDraft.item_type} className="item-type-icon" />
-                    <select className="form-input" disabled={saveloading || loading} value={itemDraft.item_type} onChange={(event) => setItemDraft((item) => ({ ...item, item_type: event.target.value as InventoryItem['item_type'] }))}>{itemTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}</select>
-                  </span>
-                </label>
-                <label>Quantity
-                  <input className="form-input" disabled={saveloading || loading} type="number" min="1" max="99" value={itemDraft.quantity} onChange={(event) => updateItemNumber('quantity', event.target.value)} />
-                </label>
-                <label className="inventory-description-input">Item description
-                  <textarea className="form-input" disabled={saveloading || loading} maxLength={VALIDATION_LIMITS.text} placeholder="Describe the item's appearance, purpose, or special properties…" value={itemDraft.description} onChange={(event) => setItemDraft((item) => ({ ...item, description: event.target.value }))} />
-                </label>
+                <input className="form-input" aria-label="Item name" disabled={saveloading || loading} maxLength={VALIDATION_LIMITS.shortText} placeholder="Item name" value={itemDraft.name} onChange={(event) => setItemDraft((item) => ({ ...item, name: event.target.value }))} />
+                <span className="inventory-type-input">
+                  <ItemTypeIcon type={itemDraft.item_type} className="item-type-icon" />
+                  <select className="form-input" aria-label="Item type" disabled={saveloading || loading} value={itemDraft.item_type} onChange={(event) => setItemDraft((item) => ({ ...item, item_type: event.target.value as InventoryItem['item_type'] }))}>{itemTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}</select>
+                </span>
+                <input className="form-input" aria-label="Quantity" placeholder="Quantity" disabled={saveloading || loading} type="number" min="1" max="99" value={itemDraft.quantity} onChange={(event) => updateItemNumber('quantity', event.target.value)} />
+                <textarea className="form-input inventory-description-input" aria-label="Item description" disabled={saveloading || loading} maxLength={VALIDATION_LIMITS.text} placeholder="Item description" value={itemDraft.description} onChange={(event) => setItemDraft((item) => ({ ...item, description: event.target.value }))} />
               </div>
 
               <fieldset className="inventory-modifiers">
@@ -809,11 +914,11 @@ export function CreatePage({ kind }: CreatePageProps) {
                 </div>
               </fieldset>
 
-              <label className="inventory-effectiveness-input">Effectiveness
-                <input className="form-input" disabled={saveloading || loading} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={effectivenessText} onChange={(event) => {
+              <div className="inventory-effectiveness-input">
+                <input className="form-input" aria-label="Effectiveness" placeholder="Effectiveness" disabled={saveloading || loading} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={effectivenessText} onChange={(event) => {
                   if (event.target.value === '' || /^\d+$/.test(event.target.value)) setEffectivenessText(event.target.value);
                 }} />
-              </label>
+              </div>
 
               <div className="inventory-editor-actions">
                 <span className="inventory-editor-buttons">
@@ -825,12 +930,12 @@ export function CreatePage({ kind }: CreatePageProps) {
             <div className="inventory-saved-heading"><h4>Saved equipment</h4><span>{charInfo.inventory.length} items</span></div>
             {charInfo.inventory.length === 0 ? <p className="inventory-empty">No inventory items yet. Add the first item above.</p> : (
               <div className="inventory-list" aria-label="Saved inventory items">
-                {charInfo.inventory.map((item) => (
+                {sortedInventory.map((item) => (
                   <article className="inventory-card" key={item.clientId}>
                     <div className="inventory-card-body">
                       <div className="inventory-card-heading">
                         <ItemTypeIcon type={item.item_type} className="item-type-icon inventory-card-icon" />
-                        <h4>{item.name}</h4>
+                        <div className="inventory-card-title"><h4>{item.name}</h4>{item.id && <button className="copy-record-id" type="button" aria-label={`Copy ${item.name} item ID`} title="Copy item ID" onClick={() => void copyRecordId(String(item.id), 'Item')}><FiCopy aria-hidden="true" /></button>}</div>
                         <p className="inventory-item-type"><span>{item.item_type}</span><strong>×{item.quantity}</strong></p>
                         <p className="inventory-item-description">{item.description || 'No description provided.'}</p>
                       </div>
@@ -839,7 +944,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                           {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ability) => (
                             <div className={item[`${ability}_modifier`] === 0 ? 'is-neutral' : ''} key={ability}>
                               <dt>{ability.toUpperCase()}</dt>
-                              <dd>{item[`${ability}_modifier`] >= 0 ? '+' : ''}{item[`${ability}_modifier`]}</dd>
+                              <dd className={item[`${ability}_modifier`] > 0 ? 'is-positive' : item[`${ability}_modifier`] < 0 ? 'is-negative' : 'is-neutral'}>{item[`${ability}_modifier`] >= 0 ? '+' : ''}{item[`${ability}_modifier`]}</dd>
                             </div>
                           ))}
                         </dl>
@@ -867,6 +972,9 @@ export function CreatePage({ kind }: CreatePageProps) {
       </section>
       <LoadingModal isOpen={loading} description="Generating character..." />
       <LoadingModal isOpen={saveloading} description="Saving character..." />
+      <LoadingModal isOpen={lookupLoading} description={`Copying ${isNpc ? 'NPC' : 'player'}...`} />
+      <LoadingModal isOpen={locationCopyLoading} description="Copying location..." />
+      <LoadingModal isOpen={itemCopyLoading} description="Copying item..." />
       <PopupModal isOpen={popup} isSuccess={success} message={popupMessage} onClose={() => setpopup(false)} />
     </>
   )

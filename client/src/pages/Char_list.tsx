@@ -1,5 +1,7 @@
 import LoadingModal from "../components/loading_modal.tsx";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { FiCheck, FiCopy } from "react-icons/fi";
 import { sanitizePlayerForStorage } from "../reducers/infoReducer.ts";
 import {
     usePlayersQuery,
@@ -10,6 +12,8 @@ import "./Char_list.css";
 
 export default function Char_list() {
     const navigate = useNavigate();
+    const [copiedCharacterId, setCopiedCharacterId] = useState("");
+    const [copyStatus, setCopyStatus] = useState("");
 
     const { data: charlist = [], isLoading, isRefetching } = usePlayersQuery();
     const editMutation = useEditPlayerMutation();
@@ -27,6 +31,27 @@ export default function Char_list() {
     const handleRemoveCharacter = (character: (typeof charlist)[number]) => {
         removeMutation.mutate(character);
     };
+
+    const handleCopyCharacterId = async (characterId: string) => {
+        try {
+            if (!navigator.clipboard) throw new Error("Clipboard access is unavailable.");
+            await navigator.clipboard.writeText(String(characterId));
+            setCopiedCharacterId(String(characterId));
+            setCopyStatus("Character ID copied.");
+        } catch {
+            setCopiedCharacterId("");
+            setCopyStatus("Unable to copy the character ID.");
+        }
+    };
+
+    useEffect(() => {
+        if (!copyStatus) return;
+        const timer = window.setTimeout(() => {
+            setCopiedCharacterId("");
+            setCopyStatus("");
+        }, 2200);
+        return () => window.clearTimeout(timer);
+    }, [copyStatus]);
 
     return (
         <div className="character-list">
@@ -54,7 +79,18 @@ export default function Char_list() {
                                     </div>
 
                                     <div className="character-info">
-                                        <h3>{character.name || "Unnamed Character"}</h3>
+                                        <div className="character-name-row">
+                                            <h3>{character.name || "Unnamed Character"}</h3>
+                                            <button
+                                                type="button"
+                                                className="character-copy-id"
+                                                aria-label={`Copy ${character.name || "character"} ID`}
+                                                title={copiedCharacterId === String(character.id) ? "Copied" : "Copy character ID"}
+                                                onClick={() => handleCopyCharacterId(character.id)}
+                                            >
+                                                {copiedCharacterId === String(character.id) ? <FiCheck aria-hidden="true" /> : <FiCopy aria-hidden="true" />}
+                                            </button>
+                                        </div>
 
                                         <p>
                                             <strong>Level:</strong> {character.level ?? 1}
@@ -147,6 +183,7 @@ export default function Char_list() {
                 isOpen={isLoading || isRefetching || editMutation.isPending || removeMutation.isPending}
                 description="Loading players..."
             />
+            <span className="character-copy-status" role="status" aria-live="polite">{copyStatus}</span>
         </div>
     );
 }

@@ -1,10 +1,12 @@
 import type { IconType } from 'react-icons';
-import { GiBoots, GiBroadsword, GiChestArmor, GiGemPendant, GiHammerNails, GiHealthPotion, GiHelmetHeadShot, GiKnapsack, GiScrollQuill, GiShield } from 'react-icons/gi';
+import { GiBoots, GiBroadsword, GiChestArmor, GiGauntlet, GiGemPendant, GiHammerNails, GiHealthPotion, GiHelmetHeadShot, GiKnapsack, GiLegArmor, GiScrollQuill, GiShield } from 'react-icons/gi';
 import type { ItemType } from './player_info';
 
 const icons: Record<ItemType, IconType> = {
   Weapon: GiBroadsword,
-  Armor: GiChestArmor,
+  Chestplate: GiChestArmor,
+  Gauntlets: GiGauntlet,
+  Leggings: GiLegArmor,
   Shield: GiShield,
   Headwear: GiHelmetHeadShot,
   Footwear: GiBoots,

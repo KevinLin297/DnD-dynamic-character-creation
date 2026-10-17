@@ -21,6 +21,14 @@ const equipmentMigration = readFileSync(
   new URL('../../supabase/migrations/202610040001_equipment_and_effect_modifiers.sql', import.meta.url),
   'utf8',
 ).toLowerCase();
+const armorSlotsMigration = readFileSync(
+  new URL('../../supabase/migrations/202610050001_expand_armor_slots.sql', import.meta.url),
+  'utf8',
+).toLowerCase();
+const equipmentRepairMigration = readFileSync(
+  new URL('../../supabase/migrations/202610060001_repair_equipment_shape.sql', import.meta.url),
+  'utf8',
+).toLowerCase();
 
 describe('player and NPC split migration', () => {
   it('removes the legacy default and rejects null NPC types before adding the allowlist', () => {
@@ -85,5 +93,30 @@ describe('equipment and effect modifiers migration', () => {
     expect(equipmentMigration).toContain('add column equipped_items jsonb not null');
     expect(equipmentMigration).toContain('players_equipped_items_shape');
     expect(equipmentMigration).toContain('npcs_equipped_items_shape');
+  });
+});
+
+describe('expanded armor slots migration', () => {
+  it('preserves equipped armor while adding chestplate, gauntlet, and legging slots', () => {
+    expect(armorSlotsMigration.trim().startsWith('begin;')).toBe(true);
+    expect(armorSlotsMigration.trim().endsWith('commit;')).toBe(true);
+    expect(armorSlotsMigration).toContain("set item_type = 'chestplate'");
+    expect(armorSlotsMigration).toContain("'chestplate', equipped_items->'armor'");
+    expect(armorSlotsMigration).toContain("'gauntlets', null");
+    expect(armorSlotsMigration).toContain("'leggings', null");
+    expect(armorSlotsMigration).toContain('players_equipped_items_shape');
+    expect(armorSlotsMigration).toContain('npcs_equipped_items_shape');
+  });
+});
+
+describe('equipment shape repair migration', () => {
+  it('rebuilds legacy player and NPC equipment without retaining the armor key', () => {
+    expect(equipmentRepairMigration.trim().startsWith('begin;')).toBe(true);
+    expect(equipmentRepairMigration.trim().endsWith('commit;')).toBe(true);
+    expect(equipmentRepairMigration).toContain("coalesce(equipped_items->'chestplate', equipped_items->'armor', 'null'::jsonb)");
+    expect(equipmentRepairMigration).toContain('drop constraint if exists players_equipped_items_shape');
+    expect(equipmentRepairMigration).toContain('drop constraint if exists npcs_equipped_items_shape');
+    expect(equipmentRepairMigration).toContain('add constraint players_equipped_items_shape');
+    expect(equipmentRepairMigration).toContain('add constraint npcs_equipped_items_shape');
   });
 });

@@ -45,6 +45,17 @@ describe('player and NPC models', () => {
     expect(classOptions).toHaveLength(12);
   });
 
+  it('keeps class, race, and title entries beyond the three-row viewport', () => {
+    const values = ['One', 'Two', 'Three', 'Four'];
+    const player = (['classes', 'races', 'titles'] as const).reduce((state, field) => (
+      values.reduce((next, value) => playerReducer(next, { type: 'ADD_LIST_ITEM', field, value }), state)
+    ), createEmptyPlayer());
+
+    expect(player.classes).toEqual(values);
+    expect(player.races).toEqual(values);
+    expect(player.titles).toEqual(values);
+  });
+
   it('migrates legacy local draft HP into current and max HP', () => {
     expect(normalizePlayer({ hp: 23 } as never)).toMatchObject({ current_hp: 23, max_hp: 23 });
   });

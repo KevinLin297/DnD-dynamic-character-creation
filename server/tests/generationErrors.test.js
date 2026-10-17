@@ -96,12 +96,14 @@ describe('generation error responses', () => {
     };
     await generate_player_background({ validated: { body: supplied }, user: { id: 'user-1' } }, res);
 
-    expect(res.json).toHaveBeenCalledWith({ ...generated, ...supplied });
+    expect(res.json).toHaveBeenCalledWith({ ...generated, alignment: 'neutral good', ...supplied });
     expect(generateContentMock).toHaveBeenCalledTimes(2);
     const prompt = generateContentMock.mock.calls[0][0].contents[0].text;
     expect(prompt).toContain('"inventory"');
     expect(prompt).toContain('"statuses"');
     expect(prompt).toContain('"skills"');
+    expect(prompt).toContain('Gender must be one of: male, female, non-binary.');
+    expect(prompt).toContain('Alignment must be one of: lawful good');
     expect(prompt).not.toContain('"id"');
   });
 });

@@ -23,9 +23,9 @@ export const NPC_TYPES = [
 ];
 
 export const ITEM_TYPES = [
-  'Weapon', 'Armor', 'Shield', 'Headwear', 'Footwear', 'Accessory', 'Tool', 'Consumable', 'Quest Item', 'Miscellaneous',
+  'Weapon', 'Chestplate', 'Gauntlets', 'Leggings', 'Shield', 'Headwear', 'Footwear', 'Accessory', 'Tool', 'Consumable', 'Quest Item', 'Miscellaneous',
 ];
-export const EQUIPMENT_SLOTS = ['main_hand', 'off_hand', 'armor', 'head', 'feet', 'accessory'];
+export const EQUIPMENT_SLOTS = ['main_hand', 'off_hand', 'chestplate', 'head', 'gauntlets', 'leggings', 'feet', 'accessory'];
 
 const string = (max = LIMITS.shortText) => z.string().trim().max(max);
 const id = string(LIMITS.id).min(1);
@@ -129,6 +129,8 @@ const statsBody = z.object({
 
 const noInput = z.object({}).strict();
 const infoParams = z.object({ infoId: id }).strict();
+const itemCopyParams = z.object({ itemId }).strict();
+const locationCopyParams = z.object({ ownerKind: z.enum(['players', 'npcs']), locationId: itemId }).strict();
 const actionAmount = z.number().int().min(1).max(LIMITS.hp);
 const statusValue = string(LIMITS.statusText).min(1);
 const spellLevel = z.enum(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
@@ -152,6 +154,8 @@ const playAction = z.discriminatedUnion('type', [
 export const contracts = {
   none: { params: noInput, body: noInput },
   infoId: { params: infoParams, body: noInput },
+  itemCopy: { params: itemCopyParams, body: noInput },
+  locationCopy: { params: locationCopyParams, body: noInput },
   playAction: { params: infoParams, body: playAction },
   playerCreate: { params: noInput, body: writableInfo },
   playerUpdate: { params: infoParams, body: writableInfo },

@@ -89,6 +89,7 @@ export function useSavePlayerMutation() {
   return useMutation({
     mutationFn: savePlayer,
     onSuccess: (savedPlayer) => {
+      queryClient.setQueryData(['players', savedPlayer.id], savedPlayer);
       queryClient.setQueryData(playerListQueryKey, (existing: PlayerInfo[] | undefined) => {
         if (!existing) return [savedPlayer];
         const index = existing.findIndex((entry) => String(entry.id) === String(savedPlayer.id));

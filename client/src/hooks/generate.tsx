@@ -1,5 +1,7 @@
 import api from "../../api";
 import type { EditableInfo, NpcInfo, PlayerInfo } from "../components/player_info";
+import { rollCharacterHitPoints } from '../components/characterRolls';
+import { recommendedSpellSlots } from '../components/spellSlots';
 import { backgroundResponse, generationPayload, statsGenerationPayload, statsResponse } from '../validation/character';
 
 export type InfoKind = "players" | "npcs";
@@ -10,6 +12,38 @@ export type GenerationResult<T extends EditableInfo> = {
 };
 
 export const GENERATION_UNAVAILABLE_MESSAGE = "AI generation is temporarily unavailable. Please try again later.";
+
+const generatedGenders = ['male', 'female', 'non-binary'] as const;
+const generatedAlignments = [
+  'lawful good', 'neutral good', 'chaotic good',
+  'lawful neutral', 'true neutral', 'chaotic neutral',
+  'lawful evil', 'neutral evil', 'chaotic evil',
+] as const;
+
+function randomChoice<T>(values: readonly T[]): T {
+  return values[Math.floor(Math.random() * values.length)];
+}
+
+function formGender(value: string): (typeof generatedGenders)[number] | null {
+  const normalized = value.trim().toLowerCase().replace(/[ _]/g, '-');
+  if (normalized === 'nonbinary' || normalized === 'non-binary' || normalized.includes('non-binary')) return 'non-binary';
+  if (normalized === 'female' || normalized.includes('woman')) return 'female';
+  if (normalized === 'male' || normalized.includes('man')) return 'male';
+  return generatedGenders.includes(normalized as (typeof generatedGenders)[number]) ? normalized as (typeof generatedGenders)[number] : null;
+}
+
+function formAlignment(value: string): (typeof generatedAlignments)[number] | null {
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, ' ');
+  return generatedAlignments.includes(normalized as (typeof generatedAlignments)[number]) ? normalized as (typeof generatedAlignments)[number] : null;
+}
+
+function ensureGeneratedIdentity<T extends EditableInfo>(info: T): T {
+  return {
+    ...info,
+    gender: formGender(info.gender) || randomChoice(generatedGenders),
+    alignment: formAlignment(info.alignment) || randomChoice(generatedAlignments),
+  };
+}
 
 export function generationFailureMessage(error: unknown, fallback: string): string {
   if (typeof error === "object" && error !== null) {
@@ -71,16 +105,10 @@ export async function generate_stats<T extends EditableInfo>(
   if (updated.level === 0) updated.level = updated.classes.length > 1 ? 2 : 1;
 
   const bonuses = updated.level > 19 ? 5 : updated.level > 16 ? 4 : updated.level > 12 ? 3 : updated.level > 8 ? 2 : updated.level > 4 ? 1 : 0;
-  const constitutionBonus = Math.floor((updated.con - 10) / 2);
   if (updated.max_hp === 0 && updated.level > 0) {
-    const hitDie = updated.classes.includes("Barbarian") ? 12
-      : updated.classes.some((entry) => ["Fighter", "Paladin", "Ranger"].includes(entry)) ? 10
-        : updated.classes.some((entry) => ["Cleric", "Druid", "Monk", "Rogue", "Warlock"].includes(entry)) ? 8 : 6;
-    updated.max_hp = Math.max(1, hitDie + constitutionBonus);
-    for (let level = 1; level < updated.level; level += 1) {
-      updated.max_hp += Math.max(1, Math.floor(Math.random() * hitDie) + 1 + constitutionBonus);
-    }
-    updated.current_hp = updated.max_hp;
+    const hitPoints = rollCharacterHitPoints(updated.classes, updated.level, updated.con);
+    updated.max_hp = hitPoints.maxHp;
+    updated.current_hp = hitPoints.maxHp;
   }
 
   if (bonuses > 0) {
@@ -139,5 +167,8 @@ export async function complete_character_generation<T extends EditableInfo>(
     }
   }
 
-  return { info: updated, usedFallback: false };
+  return {
+    info: ensureGeneratedIdentity({ ...updated, spell_slots: recommendedSpellSlots(updated) }),
+    usedFallback: false,
+  };
 }

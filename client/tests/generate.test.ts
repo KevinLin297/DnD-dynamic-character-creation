@@ -5,6 +5,7 @@ const { apiPostMock } = vi.hoisted(() => ({ apiPostMock: vi.fn() }));
 vi.mock('../api', () => ({ default: { post: apiPostMock } }));
 
 import { CharacterGenerationError, complete_character_generation } from '../src/hooks/generate';
+import { recommendedSpellSlots } from '../src/components/spellSlots';
 
 function completePlayer() {
   return {
@@ -77,5 +78,36 @@ describe('character generation', () => {
     }, 'players');
     expect(result.info.max_hp).toBe(5);
     expect(result.info.current_hp).toBe(5);
+  });
+
+  it('applies standard spell-slot progressions during generation', async () => {
+    expect(recommendedSpellSlots({ classes: ['Wizard'], level: 5 })).toMatchObject({ '1': 4, '2': 3, '3': 2, '4': 0 });
+    expect(recommendedSpellSlots({ classes: ['Wizard'], level: 20 })).toMatchObject({ '5': 3, '6': 2, '7': 2, '8': 1, '9': 1 });
+    expect(recommendedSpellSlots({ classes: ['Paladin'], level: 5 })).toMatchObject({ '1': 4, '2': 2, '3': 0 });
+    expect(recommendedSpellSlots({ classes: ['Ranger'], level: 17 })).toMatchObject({ '1': 4, '2': 3, '3': 3, '4': 3, '5': 1 });
+    expect(recommendedSpellSlots({ classes: ['Warlock'], level: 9 })).toMatchObject({ '4': 0, '5': 2, '6': 0 });
+    expect(recommendedSpellSlots({ classes: ['Fighter'], level: 20 })).toEqual(createEmptyPlayer().spell_slots);
+
+    const result = await complete_character_generation({ ...completePlayer(), classes: ['Wizard'], level: 5 }, 'players');
+    expect(result.info.spell_slots).toMatchObject({ '1': 4, '2': 3, '3': 2, '4': 0 });
+  });
+
+  it('recalculates stale spell slots during generation', async () => {
+    const spellSlots = { ...completePlayer().spell_slots, '1': 1 };
+    const result = await complete_character_generation({ ...completePlayer(), classes: ['Wizard'], level: 5, spell_slots: spellSlots }, 'players');
+    expect(result.info.spell_slots).toMatchObject({ '1': 4, '2': 3, '3': 2, '4': 0 });
+  });
+
+  it('applies generated gender and alignment to empty identity fields', async () => {
+    apiPostMock.mockResolvedValueOnce({ data: { gender: 'Woman', alignment: 'Chaotic Evil' } });
+    const result = await complete_character_generation({ ...completePlayer(), gender: '', alignment: '' }, 'players');
+    expect(result.info).toMatchObject({ gender: 'female', alignment: 'chaotic evil' });
+  });
+
+  it('fills supported identity values when the provider omits them', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    apiPostMock.mockResolvedValueOnce({ data: { gender: '', alignment: '' } });
+    const result = await complete_character_generation({ ...completePlayer(), gender: '', alignment: '' }, 'players');
+    expect(result.info).toMatchObject({ gender: 'male', alignment: 'lawful good' });
   });
 });

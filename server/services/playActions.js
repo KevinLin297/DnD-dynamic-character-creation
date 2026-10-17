@@ -14,7 +14,7 @@ export class PlayActionError extends Error {
 }
 
 const ITEM_SLOTS = Object.freeze({
-  Weapon: ['main_hand', 'off_hand'], Armor: ['armor'], Shield: ['off_hand'], Headwear: ['head'], Footwear: ['feet'], Accessory: ['accessory'], Tool: ['main_hand', 'off_hand'], Consumable: [], 'Quest Item': [], Miscellaneous: [],
+  Weapon: ['main_hand', 'off_hand'], Chestplate: ['chestplate'], Gauntlets: ['gauntlets'], Leggings: ['leggings'], Shield: ['off_hand'], Headwear: ['head'], Footwear: ['feet'], Accessory: ['accessory'], Tool: ['main_hand', 'off_hand'], Consumable: [], 'Quest Item': [], Miscellaneous: [],
 });
 
 export function itemFitsSlot(itemType, slot) {
@@ -30,7 +30,17 @@ function statuses(row) {
 }
 
 function equipment(row) {
-  return { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null, ...(row.equipped_items || {}) };
+  const stored = row.equipped_items || {};
+  return {
+    main_hand: stored.main_hand ?? null,
+    off_hand: stored.off_hand ?? null,
+    chestplate: stored.chestplate ?? stored.armor ?? null,
+    head: stored.head ?? null,
+    gauntlets: stored.gauntlets ?? null,
+    leggings: stored.leggings ?? null,
+    feet: stored.feet ?? null,
+    accessory: stored.accessory ?? null,
+  };
 }
 
 export function publicPlayState(row) {
@@ -64,8 +74,11 @@ export function applyPlayAction(row, action) {
       return { statuses: statuses(row).filter((entry) => entry.name.toLocaleLowerCase() !== action.status.toLocaleLowerCase()) };
     case 'equip_item': {
       const current = equipment(row);
-      if (current[action.slot] !== null) throw new PlayActionError('That slot already has an item equipped. Unequip it before equipping another item.');
-      return { equipped_items: { ...current, [action.slot]: String(action.itemId) } };
+      const itemId = String(action.itemId);
+      const next = Object.fromEntries(
+        Object.entries(current).map(([slot, equippedItemId]) => [slot, equippedItemId === itemId ? null : equippedItemId]),
+      );
+      return { equipped_items: { ...next, [action.slot]: itemId } };
     }
     case 'unequip_item':
       return { equipped_items: { ...equipment(row), [action.slot]: null } };

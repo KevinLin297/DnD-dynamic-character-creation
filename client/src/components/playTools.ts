@@ -1,3 +1,5 @@
+import { itemTypeOptions, type AbilityName, type EditableInfo, type InventoryItem } from './player_info';
+
 export const DIE_SIZES = [4, 6, 8, 10, 12, 20, 100] as const;
 
 export function positiveActionAmount(value: string, maximum = 500): number | null {
@@ -37,6 +39,16 @@ export function boundedLog<T>(entries: T[], entry: T, maximum = 50) {
   return [entry, ...entries].slice(0, maximum);
 }
 
+const itemTypeRank = new Map(itemTypeOptions.map((type, index) => [type, index]));
+
+export function sortInventoryByType(items: InventoryItem[]) {
+  return [...items].sort((left, right) => {
+    const typeDifference = (itemTypeRank.get(left.item_type) ?? itemTypeOptions.length)
+      - (itemTypeRank.get(right.item_type) ?? itemTypeOptions.length);
+    return typeDifference || left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
+  });
+}
+
 export type HealthState = 'healthy' | 'wounded' | 'critical' | 'dead';
 
 export function healthState(currentHp: number, maxHp: number): HealthState {
@@ -46,4 +58,3 @@ export function healthState(currentHp: number, maxHp: number): HealthState {
   if (percent <= 50) return 'wounded';
   return 'healthy';
 }
-import type { AbilityName, EditableInfo } from './player_info';

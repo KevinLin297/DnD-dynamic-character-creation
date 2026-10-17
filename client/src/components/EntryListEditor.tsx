@@ -28,6 +28,7 @@ type Props = {
 
 const abilities: AbilityName[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const emptyModifiers = () => ({ str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 });
+const emptyModifierInputs = () => ({ str_modifier: '0', dex_modifier: '0', con_modifier: '0', int_modifier: '0', wis_modifier: '0', cha_modifier: '0' });
 
 function newClientId() {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -40,11 +41,18 @@ export default function EntryListEditor({ title, description, entries, onAdd, on
   const descriptionId = useId();
   const [name, setName] = useState('');
   const [effect, setEffect] = useState('');
-  const [modifiers, setModifiers] = useState(emptyModifiers);
+  const [modifierInputs, setModifierInputs] = useState(emptyModifierInputs);
   const [error, setError] = useState('');
-  const atLimit = entries.length >= VALIDATION_LIMITS.skills;
+  const entryLimit = tone === 'status' ? VALIDATION_LIMITS.statuses : VALIDATION_LIMITS.skills;
+  const atLimit = entries.length >= entryLimit;
 
   const add = () => {
+    const modifiers = emptyModifiers();
+    abilities.forEach((ability) => {
+      const field = `${ability}_modifier` as const;
+      const parsed = Number(modifierInputs[field]);
+      modifiers[field] = Number.isInteger(parsed) ? Math.max(-VALIDATION_LIMITS.modifier, Math.min(VALIDATION_LIMITS.modifier, parsed)) : 0;
+    });
     const entry = { clientId: newClientId(), name: name.trim(), description: effect.trim(), ...modifiers };
     const validationError = descriptionRequired ? skillError(entry) : (!entry.name ? 'Status name is required.' : null);
     if (validationError) {
@@ -52,13 +60,13 @@ export default function EntryListEditor({ title, description, entries, onAdd, on
       return;
     }
     if (atLimit) {
-      setError(`${title} supports up to ${VALIDATION_LIMITS.skills} entries.`);
+      setError(`${title} supports up to ${entryLimit} entries.`);
       return;
     }
     onAdd(entry);
     setName('');
     setEffect('');
-    setModifiers(emptyModifiers());
+    setModifierInputs(emptyModifierInputs());
     setError('');
   };
 
@@ -66,26 +74,41 @@ export default function EntryListEditor({ title, description, entries, onAdd, on
     <section className={`entry-list-section entry-list-${tone}`} aria-labelledby={`${nameId}-heading`}>
       <div className="entry-list-heading">
         <div>
+          <p className="entry-list-eyebrow">{tone === 'status' ? 'Active conditions' : 'Always available'}</p>
           <h3 id={`${nameId}-heading`}>{title}</h3>
-          <p>{description}</p>
+          {description && <p>{description}</p>}
         </div>
-        <span>{entries.length} / {VALIDATION_LIMITS.skills}</span>
+        <span aria-label={`${entries.length} of ${entryLimit} ${title.toLowerCase()}`}>{entries.length} / {entryLimit}</span>
       </div>
       <div className="entry-list-editor">
-        <label htmlFor={nameId}>Name</label>
-        <input id={nameId} className="form-input" disabled={disabled} maxLength={VALIDATION_LIMITS.shortText} value={name} onChange={(event) => setName(event.target.value)} />
-        {descriptionRequired && <><label htmlFor={descriptionId}>Description of effect</label><textarea id={descriptionId} disabled={disabled} maxLength={VALIDATION_LIMITS.text} value={effect} onChange={(event) => setEffect(event.target.value)} /></>}
-        <fieldset className="entry-modifier-editor">
-          <legend>Ability modifiers</legend>
-          {abilities.map((ability) => <label key={ability}>{ability.toUpperCase()}<input aria-label={`${title} ${ability.toUpperCase()} modifier`} disabled={disabled} type="number" min={-VALIDATION_LIMITS.modifier} max={VALIDATION_LIMITS.modifier} value={modifiers[`${ability}_modifier`]} onChange={(event) => setModifiers((current) => ({ ...current, [`${ability}_modifier`]: Math.max(-VALIDATION_LIMITS.modifier, Math.min(VALIDATION_LIMITS.modifier, Number(event.target.value) || 0)) }))} /></label>)}
-        </fieldset>
-        <button className="button entry-list-add" disabled={disabled || atLimit} type="button" onClick={add}>Add {tone === 'status' ? 'Status' : 'Passive'}</button>
+        <div className="entry-primary-fields">
+          <label htmlFor={nameId}><span>{tone === 'status' ? 'Status name' : 'Passive name'}</span><input id={nameId} placeholder={`Enter ${title.slice(0, -1).toLowerCase()} name`} className="form-input" disabled={disabled} maxLength={VALIDATION_LIMITS.shortText} value={name} onChange={(event) => setName(event.target.value)} /></label>
+          {descriptionRequired && <label htmlFor={descriptionId}><span>Effect description</span><textarea id={descriptionId} placeholder="Describe when this passive applies" disabled={disabled} maxLength={VALIDATION_LIMITS.text} value={effect} onChange={(event) => setEffect(event.target.value)} /></label>}
+        </div>
+        <div className="entry-editor-footer">
+          <fieldset className="entry-modifier-editor">
+          <legend>Modifiers</legend>
+          {abilities.map((ability) => {
+            const field = `${ability}_modifier` as const;
+            return <label key={ability}>{ability.toUpperCase()}<input aria-label={`${title} ${ability.toUpperCase()} modifier`} disabled={disabled} type="text" inputMode="numeric" pattern="-?[0-9]*" value={modifierInputs[field]} onChange={(event) => {
+              const value = event.target.value;
+              if (!/^-?\d*$/.test(value)) return;
+              if (value !== '' && value !== '-') {
+                const parsed = Number(value);
+                if (parsed < -VALIDATION_LIMITS.modifier || parsed > VALIDATION_LIMITS.modifier) return;
+              }
+              setModifierInputs((current) => ({ ...current, [field]: value }));
+            }} onBlur={() => setModifierInputs((current) => ({ ...current, [field]: current[field] === '' || current[field] === '-' ? '0' : current[field] }))} /></label>;
+          })}
+          </fieldset>
+          <button className="button entry-list-add" aria-label={`Add ${tone === 'status' ? 'status' : 'passive'}`} disabled={disabled || atLimit} type="button" onClick={add}>Add</button>
+        </div>
       </div>
       {error && <p className="error-message" role="alert">{error}</p>}
       {entries.length === 0 ? <p>No {title.toLowerCase()} added.</p> : (
         <div className="entry-list-grid">
           {entries.map((entry) => (
-            <article key={entry.clientId}>
+            <article className="entry-list-card" key={entry.clientId}>
               <div>
                 <h4>{entry.name}</h4>
                 {entry.description && <p>{entry.description}</p>}

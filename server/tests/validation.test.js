@@ -12,12 +12,12 @@ function run(middleware, request) {
 const player = {
   name: '', gender: '', physical_description: '', background: '', image_url: '', image_path: '',
   str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, current_hp: 0, max_hp: 0, level: 0, alignment: '',
-  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, equipped_items: { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null }, locations: [], inventory: [], skills: [],
+  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, equipped_items: { main_hand: null, off_hand: null, chestplate: null, head: null, gauntlets: null, leggings: null, feet: null, accessory: null }, locations: [], inventory: [], skills: [],
 };
 
 describe('central request contracts', () => {
   it('declares a contract for every route category', () => {
-    expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'playAction', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'stats', 'image']));
+    expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'itemCopy', 'locationCopy', 'playAction', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'stats', 'image']));
     expect(contracts).not.toHaveProperty('playerAppearance');
   });
 
@@ -32,6 +32,13 @@ describe('central request contracts', () => {
     const result = await run(validate(contracts.playerUpdate), request);
     expect(result.status).toBe(200);
     expect(request.validated).toEqual({ params: { infoId: 'player-1' }, body: { ...player, current_hp: 80, max_hp: 120 } });
+  });
+
+  it('validates item IDs and unambiguous location copy references', async () => {
+    expect((await run(validate(contracts.itemCopy), { params: { itemId: '42' }, body: {} })).status).toBe(200);
+    expect((await run(validate(contracts.locationCopy), { params: { ownerKind: 'players', locationId: '17' }, body: {} })).status).toBe(200);
+    expect((await run(validate(contracts.itemCopy), { params: { itemId: 'item-42' }, body: {} })).status).toBe(400);
+    expect((await run(validate(contracts.locationCopy), { params: { ownerKind: 'characters', locationId: '17' }, body: {} })).status).toBe(400);
   });
 
   it('rejects current HP above max HP and item owner spoofing', async () => {

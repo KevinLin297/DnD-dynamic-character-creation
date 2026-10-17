@@ -51,4 +51,10 @@ describe('dependent record persistence controller contract', () => {
     expect(controller).toContain('let createdInfoId = null');
     expect(controller).toContain("supabase.from(config.table).delete().eq('id', createdInfoId).eq('user_id', userId)");
   });
+
+  it('deletes persisted inventory rows omitted from a character update', () => {
+    expect(controller).toContain("let deleteQuery = supabase.from('items').delete().eq(config.itemOwnerKey, infoId)");
+    expect(controller).toContain("deleteQuery = deleteQuery.not('id', 'in', `(${submittedIds.join(',')})`)");
+    expect(controller).toContain('if (deleteError) throw deleteError');
+  });
 });

@@ -59,10 +59,18 @@ describe('generated response validation', () => {
     expect(validateGeneratedBackground(generatedBackground, 'players', { name: 'Keep Me' })).toEqual({
       ...generatedBackground,
       name: 'Keep Me',
+      alignment: 'neutral good',
     });
     expect(validateGeneratedBackground({ ...generatedBackground, type: 'Non-Player Ally' }, 'npcs', { type: 'Non-Player Enemy' }).type)
       .toBe('Non-Player Enemy');
     expect(validateGeneratedBackground({ ...generatedBackground, statuses: [], skills: [] }, 'players')).toMatchObject({ statuses: [], skills: [] });
+  });
+
+  it('normalizes generated gender and alignment to supported form values', () => {
+    expect(validateGeneratedBackground({ ...generatedBackground, gender: ' Female ', alignment: 'Chaotic Evil' }, 'players'))
+      .toMatchObject({ gender: 'female', alignment: 'chaotic evil' });
+    expect(() => validateGeneratedBackground({ ...generatedBackground, gender: 'unknown' }, 'players')).toThrow('invalid response');
+    expect(() => validateGeneratedBackground({ ...generatedBackground, alignment: 'unaligned' }, 'players')).toThrow('invalid response');
   });
 
   it('strips provider-added IDs from generated nested records', () => {

@@ -21,6 +21,16 @@ export function parseGeminiJson(responseText) {
 }
 
 const generatedText = (maximum = LIMITS.shortText) => z.string().trim().min(1).max(maximum);
+const canonicalChoice = (choices) => z.preprocess(
+    (value) => typeof value === 'string' ? value.trim().toLowerCase() : value,
+    z.enum(choices),
+);
+const generatedGender = canonicalChoice(['male', 'female', 'non-binary']);
+const generatedAlignment = canonicalChoice([
+    'lawful good', 'neutral good', 'chaotic good',
+    'lawful neutral', 'true neutral', 'chaotic neutral',
+    'lawful evil', 'neutral evil', 'chaotic evil',
+]);
 const generatedLocation = z.object({
     name: generatedText(),
     relation: generatedText(LIMITS.locationText),
@@ -59,10 +69,10 @@ const generatedBackgroundFields = {
     statuses: z.array(generatedStatus).max(3),
     skills: z.array(generatedSkill).max(3),
     races: z.array(generatedText()).min(1).max(LIMITS.listItems),
-    alignment: generatedText(),
+    alignment: generatedAlignment,
     titles: z.array(generatedText()).min(1).max(LIMITS.listItems),
     classes: z.array(generatedText()).min(1).max(LIMITS.listItems),
-    gender: generatedText(),
+    gender: generatedGender,
 };
 const playerBackground = z.object(generatedBackgroundFields).strict();
 const npcBackground = z.object({ ...generatedBackgroundFields, type: z.enum(NPC_TYPES) }).strict();

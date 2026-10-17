@@ -48,15 +48,14 @@ export default function ListAttr({
   return (
     <div className="list-attr">
       <div className="list-input-row">
-        <label className="list-label">{label}:</label>
-
         {inputType === "select" ? (
           <select
             className="form-select list-control"
+            aria-label={label}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
           >
-            <option value="">Randomize</option>
+            <option value="">{label} — Randomize</option>
 
             {options.map((option) => (
               <option key={option.value} value={option.value}>
@@ -67,6 +66,7 @@ export default function ListAttr({
         ) : (
           <input
             className="form-input list-control"
+            aria-label={label}
             type="text"
             maxLength={120}
             onKeyDown={handleEnterKey}
@@ -87,7 +87,7 @@ export default function ListAttr({
 
       <div className="list-header">{label}s</div>
 
-      <div className="list-items">
+      <div className={`list-items${visibleValues.length > 3 ? " is-scrollable" : ""}`}>
         {visibleValues.length === 0 ? (
           <p className="list-empty">No {label.toLowerCase()}s added.</p>
         ) : (

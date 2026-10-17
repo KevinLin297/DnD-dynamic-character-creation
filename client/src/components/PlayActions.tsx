@@ -7,6 +7,8 @@ import { useNpcsQuery } from '../hooks/useNpcs';
 import { abilityContribution, boundedLog, DIE_SIZES, positiveActionAmount, rerollTotal, rollDie, signed } from './playTools';
 import PopupModal from './popup_modal';
 import ModifierBreakdown from './ModifierBreakdown';
+import EffectsEditorModal from './EffectsEditorModal';
+import { FiEdit3 } from 'react-icons/fi';
 
 const abilities: AbilityName[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 type LogEntry = { id: number; message: string };
@@ -21,13 +23,14 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
   const [target, setTarget] = useState('');
   const [targetDamage, setTargetDamage] = useState('1');
   const [damageDie, setDamageDie] = useState(6);
-  const [status, setStatus] = useState('');
+  const [diceAbility, setDiceAbility] = useState<AbilityName | 'none'>('none');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [log, setLog] = useState<LogEntry[]>([]);
   const [clearedLog, setClearedLog] = useState<LogEntry[]>([]);
   const [rollResult, setRollResult] = useState<RollResult | null>(null);
   const [rollModalOpen, setRollModalOpen] = useState(false);
+  const [effectsEditor, setEffectsEditor] = useState<'statuses' | 'passives' | null>(null);
   const nextLogId = useRef(1);
   const nextRollId = useRef(1);
 
@@ -77,16 +80,6 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
     run({ type: 'deal_damage', targetKind, targetId, amount }, `${targetName} took ${amount} damage.`);
   };
 
-  const submitStatus = (event: FormEvent) => {
-    event.preventDefault();
-    const nextStatus = status.trim();
-    if (!nextStatus || nextStatus.length > 160) {
-      setError('Enter a status from 1 to 160 characters.');
-      return;
-    }
-    run({ type: 'add_status', status: { name: nextStatus, str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 } }, `Applied ${nextStatus}.`, () => setStatus(''));
-  };
-
   const spellAction = (level: SpellLevel, type: 'use_spell_slot' | 'restore_spell_slot') => {
     run({ type, level }, type === 'use_spell_slot' ? `Spent a level ${level} spell slot.` : `Restored a level ${level} spell slot.`);
   };
@@ -133,13 +126,13 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
   const targetLoading = players.isLoading || npcs.isLoading;
   const targetUnavailable = players.isError || npcs.isError;
   const pending = actionMutation.isPending;
-  const controlsDisabled = pending || rollModalOpen;
+  const controlsDisabled = pending || rollModalOpen || effectsEditor !== null;
+  const diceModifier = diceAbility === 'none' ? 0 : abilityContribution(info, diceAbility).total;
 
   return (
     <section className="play-action-dashboard" aria-labelledby="play-actions-heading">
       <div className="play-action-heading">
         <div><p className="play-eyebrow">Live session</p><h3 id="play-actions-heading">Campaign Actions</h3></div>
-        <span className="play-action-state">{pending ? 'Updating…' : 'Ready'}</span>
       </div>
       <div className="play-action-feedback" aria-live="polite">
         {error && <p className="play-action-error" role="alert">{error}</p>}
@@ -149,32 +142,24 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
       <div className="play-action-grid">
         <section className="play-tool-card">
           <h4>Hit Points</h4>
-          <form onSubmit={(event) => submitAmount(event, 'damage')}><label htmlFor="self-damage">Damage</label><div className="play-inline-control"><input id="self-damage" inputMode="numeric" value={damage} onChange={(event) => setDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled} type="submit">Take damage</button></div></form>
-          <form onSubmit={(event) => submitAmount(event, 'heal')}><label htmlFor="self-healing">Healing</label><div className="play-inline-control"><input id="self-healing" inputMode="numeric" value={healing} onChange={(event) => setHealing(event.target.value)} /><button className="button" disabled={controlsDisabled} type="submit">Heal</button></div></form>
+          <form onSubmit={(event) => submitAmount(event, 'damage')}><div className="play-inline-control"><input id="self-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={damage} onChange={(event) => setDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled} type="submit">Take damage</button></div></form>
+          <form onSubmit={(event) => submitAmount(event, 'heal')}><div className="play-inline-control"><input id="self-healing" aria-label="Healing" placeholder="Healing" inputMode="numeric" value={healing} onChange={(event) => setHealing(event.target.value)} /><button className="button" disabled={controlsDisabled} type="submit">Heal</button></div></form>
         </section>
 
         <section className="play-tool-card">
           <h4>Deal Damage</h4>
           <form onSubmit={submitTargetDamage}>
-            <label htmlFor="damage-target">Owned target</label>
-            <select id="damage-target" disabled={pending || targetLoading} value={target} onChange={(event) => setTarget(event.target.value)}>
+            <select id="damage-target" aria-label="Owned target" disabled={pending || targetLoading} value={target} onChange={(event) => setTarget(event.target.value)}>
               <option value="">{targetLoading ? 'Loading targets…' : 'Choose target'}</option>
               {playerTargets.length > 0 && <optgroup label="Players">{playerTargets.map((entry) => <option key={`players:${entry.id}`} value={`players:${entry.id}`}>{entry.name || 'Unnamed player'}</option>)}</optgroup>}
               {npcTargets.length > 0 && <optgroup label="NPCs">{npcTargets.map((entry) => <option key={`npcs:${entry.id}`} value={`npcs:${entry.id}`}>{entry.name || 'Unnamed NPC'}</option>)}</optgroup>}
             </select>
-            <label htmlFor="target-damage">Damage</label>
-            <div className="play-inline-control"><input id="target-damage" inputMode="numeric" value={targetDamage} onChange={(event) => setTargetDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled || !target} type="submit">Deal damage</button></div>
+            <div className="play-inline-control"><input id="target-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={targetDamage} onChange={(event) => setTargetDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled || !target} type="submit">Deal damage</button></div>
             <div className="play-damage-roll"><select aria-label="Damage die" value={damageDie} onChange={(event) => setDamageDie(Number(event.target.value))}>{DIE_SIZES.filter((sides) => sides <= 20).map((sides) => <option key={sides} value={sides}>d{sides}</option>)}</select><button disabled={controlsDisabled} type="button" onClick={rollDamage}>Roll damage</button></div>
           </form>
           {targetUnavailable && <p className="play-tool-note">Some targets could not be loaded. Self actions are still available.</p>}
         </section>
 
-        <section className="play-tool-card play-status-card">
-          <h4>Statuses / Passives</h4>
-          <form onSubmit={submitStatus}><label htmlFor="new-status">Apply a condition or effect</label><div className="play-inline-control"><input id="new-status" maxLength={160} value={status} onChange={(event) => setStatus(event.target.value)} /><button className="button" disabled={controlsDisabled} type="submit">Apply</button></div></form>
-          {info.statuses.length ? <div className="play-status-list">{info.statuses.map((entry) => <button disabled={controlsDisabled} key={entry.clientId} type="button" onClick={() => run({ type: 'remove_status', status: entry.name }, `Removed ${entry.name}.`)} aria-label={`Remove ${entry.name}`}>{entry.name}<span aria-hidden="true">×</span></button>)}</div> : <p className="play-tool-note">No active statuses.</p>}
-          {info.skills.length ? <div className="play-skill-actions">{info.skills.map((skill) => <article className="play-passive-entry" key={skill.clientId}><strong>{skill.name}</strong><span>{skill.description}</span></article>)}</div> : <p className="play-tool-note">Add passives in the character editor.</p>}
-        </section>
       </div>
 
       <section className="play-tool-card play-spell-actions">
@@ -183,9 +168,15 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
       </section>
 
       <div className="play-roll-layout">
-        <section className="play-tool-card"><h4>Ability Checks</h4><div className="play-check-grid">{abilities.map((ability) => { const contribution = abilityContribution(info, ability); return <button disabled={controlsDisabled} key={ability} type="button" onClick={() => makeRoll(`${ability.toUpperCase()} check`, 20, contribution.total)}><strong>{ability.toUpperCase()}</strong><span>{signed(contribution.total)}</span><ModifierBreakdown contribution={contribution} /></button>; })}</div>{(() => { const dex = abilityContribution(info, 'dex'); return <button className="button play-initiative" disabled={controlsDisabled} type="button" onClick={() => makeRoll('Initiative', 20, dex.total)}>Roll initiative ({signed(dex.total)})</button>; })()}</section>
+        <section className="play-tool-card"><h4>Ability Checks</h4><div className="play-check-grid">{abilities.map((ability) => { const contribution = abilityContribution(info, ability); return <button disabled={controlsDisabled} key={ability} type="button" onClick={() => makeRoll(`${ability.toUpperCase()} check`, 20, contribution.total)}><strong>{ability.toUpperCase()}</strong><ModifierBreakdown contribution={contribution} /></button>; })}</div></section>
         <section className="play-tool-card play-dice-tray">
           <div className="play-dice-heading"><div><p className="play-eyebrow">Current roll</p><h4>Dice Tray</h4></div>{rollResult && <span>{rollResult.label}</span>}</div>
+          <div className="play-dice-ability">
+            <select id="dice-ability" aria-label="Ability check" disabled={controlsDisabled} value={diceAbility} onChange={(event) => setDiceAbility(event.target.value as AbilityName | 'none')}>
+              <option value="none">No modifier</option>
+              {abilities.map((ability) => <option key={ability} value={ability}>{ability.toUpperCase()} ({signed(abilityContribution(info, ability).total)})</option>)}
+            </select>
+          </div>
           <div className="play-die-stage" aria-live="polite">
             {rollResult ? (
               <div className="play-roll-display" key={rollResult.id}>
@@ -201,7 +192,7 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
               </div>
             ) : <p>Choose a die or make a check to begin.</p>}
           </div>
-          <div className="play-dice-grid">{DIE_SIZES.map((sides) => <button className={rollResult?.sides === sides ? 'is-rolling' : ''} aria-pressed={rollResult?.sides === sides} disabled={controlsDisabled} key={sides} type="button" onClick={() => makeRoll(`d${sides}`, sides)}>d{sides}</button>)}</div>
+          <div className="play-dice-grid">{DIE_SIZES.map((sides) => <button className={rollResult?.sides === sides ? 'is-rolling' : ''} aria-pressed={rollResult?.sides === sides} disabled={controlsDisabled} key={sides} type="button" onClick={() => makeRoll(diceAbility === 'none' ? `d${sides}` : `${diceAbility.toUpperCase()} d${sides} check`, sides, diceModifier)}>d{sides}</button>)}</div>
         </section>
         <section className="play-tool-card play-log-card">
           <div className="play-log-heading">
@@ -214,6 +205,16 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
           {log.length ? <ol aria-label="Session action log">{log.map((entry) => <li key={entry.id}>{entry.message}</li>)}</ol> : <p className="play-tool-note">{clearedLog.length ? 'The log is cleared. Restore brings back the most recently cleared entries.' : 'Rolls and successful actions appear here for this session.'}</p>}
         </section>
       </div>
+      <div className="play-effects-layout">
+        <section className="play-tool-card play-effect-card">
+          <div className="play-effect-heading"><h4>Statuses</h4><button type="button" className="play-section-edit" aria-label="Edit statuses" disabled={controlsDisabled} onClick={() => setEffectsEditor('statuses')}><FiEdit3 aria-hidden="true" /></button></div>
+          {info.statuses.length ? <div className="play-status-list">{info.statuses.map((entry) => <article key={entry.clientId}><strong>{entry.name}</strong><div className="play-effect-modifiers">{abilities.filter((ability) => entry[`${ability}_modifier`] !== 0).map((ability) => { const value = entry[`${ability}_modifier`]; return <span className={value > 0 ? 'is-positive' : 'is-negative'} key={ability}>{ability.toUpperCase()} {signed(value)}</span>; })}</div></article>)}</div> : <p className="play-tool-note">No active statuses.</p>}
+        </section>
+        <section className="play-tool-card play-effect-card">
+          <div className="play-effect-heading"><h4>Passives</h4><button type="button" className="play-section-edit" aria-label="Edit passives" disabled={controlsDisabled} onClick={() => setEffectsEditor('passives')}><FiEdit3 aria-hidden="true" /></button></div>
+          {info.skills.length ? <div className="play-skill-actions">{info.skills.map((skill) => <article className="play-passive-entry" key={skill.clientId}><strong>{skill.name}</strong><span>{skill.description}</span><div className="play-effect-modifiers">{abilities.filter((ability) => skill[`${ability}_modifier`] !== 0).map((ability) => { const value = skill[`${ability}_modifier`]; return <span className={value > 0 ? 'is-positive' : 'is-negative'} key={ability}>{ability.toUpperCase()} {signed(value)}</span>; })}</div></article>)}</div> : <p className="play-tool-note">No passives added.</p>}
+        </section>
+      </div>
       <PopupModal
         isOpen={rollModalOpen && Boolean(rollResult)}
         isSuccess
@@ -224,6 +225,7 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
         footer={rollResult && <p className="popup-modal__total"><span>Total</span><strong>{rollResult.total}</strong></p>}
         onClose={() => setRollModalOpen(false)}
       />
+      {effectsEditor && <EffectsEditorModal info={info} kind={kind} section={effectsEditor} onClose={() => setEffectsEditor(null)} />}
     </section>
   );
 }

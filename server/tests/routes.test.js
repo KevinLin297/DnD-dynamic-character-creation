@@ -20,5 +20,7 @@ describe('API route families', () => {
       expect(routes).toContain(fragment);
     }
     expect(routes).not.toContain('/generation/appearance');
+    expect(routes).toContain("router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item)");
+    expect(routes).toContain("router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location)");
   });
 });

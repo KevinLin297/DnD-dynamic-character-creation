@@ -10,7 +10,9 @@ export type AbilityModifiers = Record<AbilityName, number>;
 
 export const itemTypeOptions = [
   "Weapon",
-  "Armor",
+  "Chestplate",
+  "Gauntlets",
+  "Leggings",
   "Shield",
   "Headwear",
   "Footwear",
@@ -22,22 +24,26 @@ export const itemTypeOptions = [
 ] as const;
 export type ItemType = (typeof itemTypeOptions)[number];
 
-export const equipmentSlots = ["main_hand", "off_hand", "armor", "head", "feet", "accessory"] as const;
+export const equipmentSlots = ["main_hand", "off_hand", "chestplate", "head", "gauntlets", "leggings", "feet", "accessory"] as const;
 export type EquipmentSlot = (typeof equipmentSlots)[number];
 export type EquippedItems = Record<EquipmentSlot, string | null>;
 
 export const equipmentSlotLabels: Record<EquipmentSlot, string> = {
   main_hand: "Main Hand",
   off_hand: "Off Hand",
-  armor: "Armor",
+  chestplate: "Chestplate",
   head: "Head",
+  gauntlets: "Gauntlets",
+  leggings: "Leggings",
   feet: "Feet",
   accessory: "Accessory",
 };
 
 export const itemTypeSlots: Record<ItemType, readonly EquipmentSlot[]> = {
   Weapon: ["main_hand", "off_hand"],
-  Armor: ["armor"],
+  Chestplate: ["chestplate"],
+  Gauntlets: ["gauntlets"],
+  Leggings: ["leggings"],
   Shield: ["off_hand"],
   Headwear: ["head"],
   Footwear: ["feet"],
@@ -221,7 +227,7 @@ const emptySharedInfo: SharedInfo = {
   races: [],
   statuses: [],
   spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
-  equipped_items: { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null },
+  equipped_items: { main_hand: null, off_hand: null, chestplate: null, head: null, gauntlets: null, leggings: null, feet: null, accessory: null },
   locations: [],
   inventory: [],
   skills: [],

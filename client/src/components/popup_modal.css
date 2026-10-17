@@ -7,7 +7,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: clamp(1rem, 4vw, 2rem);
-	background: rgb(15 23 42 / 0.55);
+	background: rgb(17 19 21 / 0.82);
 }
 
 .popup-modal {
@@ -19,7 +19,7 @@
 	padding: clamp(1.25rem, 5vw, 1.75rem);
 	border: 2px solid;
 	border-radius: 0.625rem;
-	background: var(--surface-raised);
+	background: var(--bg);
 	box-shadow: var(--shadow);
 }
 
@@ -33,9 +33,7 @@
 
 .popup-modal--roll {
 	border-color: var(--accent);
-	background:
-		radial-gradient(circle at top, rgba(117, 207, 255, 0.14), transparent 58%),
-		var(--surface-raised);
+	background: var(--bg);
 }
 
 .popup-modal__close {

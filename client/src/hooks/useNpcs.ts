@@ -96,6 +96,7 @@ export function useSaveNpcMutation() {
   return useMutation({
     mutationFn: saveNpc,
     onSuccess: (savedNpc) => {
+      queryClient.setQueryData(['npcs', savedNpc.id], savedNpc);
       queryClient.setQueryData(npcListQueryKey, (existing: NpcInfo[] | undefined) => {
         if (!existing) return [savedNpc];
         const index = existing.findIndex((entry) => String(entry.id) === String(savedNpc.id));

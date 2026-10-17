@@ -67,7 +67,9 @@ Rules:
 - Return only valid JSON without markdown or explanations.
 ${npcRule}
 - Classes: Barbarian, Bard, Cleric, Druid, Fighter, Monk, Paladin, Ranger, Rogue, Sorcerer, Warlock, Wizard.
-- Item types: Weapon, Armor, Shield, Headwear, Footwear, Accessory, Tool, Consumable, Quest Item, Miscellaneous.
+- Gender must be one of: male, female, non-binary.
+- Alignment must be one of: lawful good, neutral good, chaotic good, lawful neutral, true neutral, chaotic neutral, lawful evil, neutral evil, chaotic evil.
+- Item types: Weapon, Chestplate, Gauntlets, Leggings, Shield, Headwear, Footwear, Accessory, Tool, Consumable, Quest Item, Miscellaneous.
 - Generate zero to three statuses and zero to three passives when they fit the character. Empty arrays are valid when none fit.
 Use this JSON shape:
 {
@@ -187,6 +189,13 @@ function publicItem(item) {
   return result;
 }
 
+function publicLocation(location) {
+  const result = { ...location };
+  delete result.player_id;
+  delete result.npc_id;
+  return result;
+}
+
 async function fetchItems(config, infoId) {
   const { data, error } = await supabase.from('items').select().eq(config.itemOwnerKey, infoId);
   return { data: (data || []).map(publicItem), error };
@@ -275,14 +284,12 @@ function clearMissingEquipment(infoRow, inventory) {
   infoRow.equipped_items = Object.fromEntries(Object.entries(infoRow.equipped_items || {}).map(([slot, itemId]) => [slot, itemId !== null && itemIds.has(String(itemId)) ? String(itemId) : null]));
 }
 
-async function validateEquipmentAssignments(config, infoId, equippedItems) {
+function validateEquipmentAssignments(equippedItems, inventory) {
   const assignments = Object.entries(equippedItems || {}).filter(([, itemId]) => itemId !== null);
   const itemIds = assignments.map(([, itemId]) => String(itemId));
   if (new Set(itemIds).size !== itemIds.length) throw new TypeError('An inventory item can be equipped in only one slot.');
   if (itemIds.length === 0) return;
-  const { data, error } = await supabase.from('items').select('id,item_type').eq(config.itemOwnerKey, infoId).in('id', itemIds);
-  if (error) throw error;
-  const byId = new Map((data || []).map((item) => [String(item.id), item]));
+  const byId = new Map(inventory.filter((item) => item.id).map((item) => [String(item.id), item]));
   for (const [slot, itemId] of assignments) {
     const item = byId.get(String(itemId));
     if (!item || !itemFitsSlot(item.item_type, slot)) throw new TypeError('One or more equipped items do not fit their assigned slots.');
@@ -329,7 +336,7 @@ async function saveInfo(req, res, kind) {
       await assertOwnedChildren(config.locationTable, config.foreignKey, infoId, locations, 'locations');
       await assertOwnedChildren('items', config.itemOwnerKey, infoId, inventory, 'items');
       await assertOwnedChildren('skills', config.skillOwnerKey, infoId, skills, 'skills');
-      await validateEquipmentAssignments(config, infoId, infoRow.equipped_items);
+      validateEquipmentAssignments(infoRow.equipped_items, inventory);
       const { data, error } = await supabase.from(config.table).update(infoRow)
         .eq('id', infoId).eq('user_id', userId).select('id');
       if (error) throw error;
@@ -471,6 +478,43 @@ async function deleteInfo(req, res, kind) {
   } catch (error) {
     console.error(`Error deleting ${config.singular}:`, error);
     return res.status(500).json({ error: `Failed to delete ${config.singular}` });
+  }
+}
+
+export async function get_copy_item(req, res) {
+  const itemId = req.validated.params.itemId;
+  try {
+    const { data: item, error } = await supabase.from('items').select().eq('id', itemId).maybeSingle();
+    if (error) throw error;
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+    const kind = item.player_id ? 'players' : 'npcs';
+    const config = configs[kind];
+    const ownerId = item[config.itemOwnerKey];
+    if (!ownerId || !await checkInfoAccess(supabase, config.table, ownerId, req.user.id)) {
+      return res.status(404).json({ error: 'Item not found' });
+    }
+    return res.json({ item: publicItem(item) });
+  } catch (error) {
+    console.error('Error fetching item copy source:', error);
+    return res.status(500).json({ error: 'Failed to fetch item' });
+  }
+}
+
+export async function get_copy_location(req, res) {
+  const { ownerKind, locationId } = req.validated.params;
+  const config = configs[ownerKind];
+  try {
+    const { data: location, error } = await supabase.from(config.locationTable).select().eq('id', locationId).maybeSingle();
+    if (error) throw error;
+    if (!location) return res.status(404).json({ error: 'Location not found' });
+    const ownerId = location[config.foreignKey];
+    if (!ownerId || !await checkInfoAccess(supabase, config.table, ownerId, req.user.id)) {
+      return res.status(404).json({ error: 'Location not found' });
+    }
+    return res.json({ location: publicLocation(location) });
+  } catch (error) {
+    console.error('Error fetching location copy source:', error);
+    return res.status(500).json({ error: 'Failed to fetch location' });
   }
 }
 

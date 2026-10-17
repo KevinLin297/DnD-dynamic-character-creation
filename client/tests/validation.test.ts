@@ -5,6 +5,7 @@ import {
   entityListResponse,
   generationPayload,
   backgroundResponse,
+  copyInfoDraft,
   locationError,
   locationsResponse,
   normalizePlayerDraft,
@@ -25,9 +26,33 @@ describe('client character validation', () => {
   });
 
   it('keeps old partial drafts usable while bounding numeric values', () => {
-    const player = normalizePlayerDraft({ name: 42 as never, str: 99, locations: [{ name: 'Home' } as never] });
+    const player = normalizePlayerDraft({ name: 42 as never, str: 99, locations: [{ name: 'Home' } as never], equipped_items: { armor: '7' } as never, inventory: [{ item_type: 'Armor' } as never] });
     expect(player).toMatchObject({ id: '0', name: '', str: 20 });
     expect(player.locations[0]).toMatchObject({ name: 'Home', relation: '', background: '', clientId: expect.any(String) });
+    expect(player.equipped_items.chestplate).toBe('7');
+    expect(player.inventory[0].item_type).toBe('Chestplate');
+  });
+
+  it('copies a character into a new draft without persisted or equipped IDs', () => {
+    const source = {
+      ...createEmptyPlayer(),
+      id: 'player-1',
+      name: 'Source',
+      locations: [{ id: '17', clientId: 'location-ui', name: 'Keep', relation: 'Home', background: 'Stone' }],
+      inventory: [{ id: '42', clientId: 'item-ui', name: 'Sword', item_type: 'Weapon' as const, description: 'Steel', quantity: 1, str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 10 }],
+      skills: [{ id: '9', clientId: 'skill-ui', name: 'Alert', description: 'Always ready.', str_modifier: 0, dex_modifier: 1, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }],
+      equipped_items: { ...createEmptyPlayer().equipped_items, main_hand: '42' },
+    };
+
+    const copy = copyInfoDraft(source, 'players');
+
+    expect(copy).toMatchObject({ id: '0', name: 'Source' });
+    expect(copy.locations[0].id).toBe('');
+    expect(copy.inventory[0].id).toBe('');
+    expect(copy.skills[0].id).toBe('');
+    expect(Object.values(copy.equipped_items).every((itemId) => itemId === null)).toBe(true);
+    expect(copy.locations[0].clientId).not.toBe(source.locations[0].clientId);
+    expect(copy.inventory[0].clientId).not.toBe(source.inventory[0].clientId);
   });
 
   it('strips UI and server-owned IDs from create/update save payloads', () => {
@@ -59,7 +84,7 @@ describe('client character validation', () => {
   });
 
   it('accepts authoritative play state and rejects malformed action responses', () => {
-    const state = { kind: 'players', id: 'player-1', current_hp: 4, max_hp: 10, statuses: [{ name: 'Hidden', str_modifier: 0, dex_modifier: 1, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }], spell_slots: { '1': 1, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, equipped_items: { main_hand: null, off_hand: null, armor: null, head: null, feet: null, accessory: null } };
+    const state = { kind: 'players', id: 'player-1', current_hp: 4, max_hp: 10, statuses: [{ name: 'Hidden', str_modifier: 0, dex_modifier: 1, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }], spell_slots: { '1': 1, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, equipped_items: { main_hand: null, off_hand: null, chestplate: null, head: null, gauntlets: null, leggings: null, feet: null, accessory: null } };
     expect(playActionResponse({ actor: state }).actor).toMatchObject(state);
     expect(() => playActionResponse({ actor: { ...state, current_hp: 11 } })).toThrow('invalid play action actor');
     expect(() => playActionResponse({ actor: state, user_id: 'other-user' })).toThrow('invalid play action');

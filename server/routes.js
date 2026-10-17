@@ -8,6 +8,8 @@ import {
   generate_npc_stats,
   generate_player_background,
   generate_player_stats,
+  get_copy_item,
+  get_copy_location,
   get_npc,
   get_npc_locations,
   get_player,
@@ -28,6 +30,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIM
 
 router.get('/', validate(contracts.none), (_req, res) => res.send('hi'));
 router.use(authMiddleware);
+
+router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item);
+router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location);
 
 function registerInfoRoutes(path, handlers) {
   const create = path === '/players' ? contracts.playerCreate : contracts.npcCreate;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abilityContribution, abilityModifier, boundedLog, healthState, positiveActionAmount, rerollTotal, rollDie, signed } from '../src/components/playTools';
+import { abilityContribution, abilityModifier, boundedLog, healthState, positiveActionAmount, rerollTotal, rollDie, signed, sortInventoryByType } from '../src/components/playTools';
 import { createEmptyPlayer } from '../src/components/player_info';
 
 describe('session play tools', () => {
@@ -47,5 +47,17 @@ describe('session play tools', () => {
       skills: [{ id: '3', clientId: 'passive', name: 'Mighty', description: 'Strong.', str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }],
     };
     expect(abilityContribution(info, 'str')).toEqual({ base: 2, item: 2, status: 1, passive: 1, total: 6 });
+  });
+
+  it('sorts inventory by the configured item type order and then by name', () => {
+    const base = createEmptyPlayer().inventory;
+    const item = (clientId: string, name: string, item_type: 'Weapon' | 'Potion') => ({
+      id: '', clientId, name, item_type, description: '', quantity: 1,
+      str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 0,
+    });
+    const items = [...base, item('potion', 'Healing', 'Potion'), item('z', 'Zweihander', 'Weapon'), item('a', 'Axe', 'Weapon')];
+
+    expect(sortInventoryByType(items).map((entry) => entry.name)).toEqual(['Axe', 'Zweihander', 'Healing']);
+    expect(items.map((entry) => entry.name)).toEqual(['Healing', 'Zweihander', 'Axe']);
   });
 });
