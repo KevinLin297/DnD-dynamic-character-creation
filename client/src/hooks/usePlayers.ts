@@ -3,7 +3,7 @@ import api from "../../api";
 import type { InfoLocation, PlayerInfo } from "../components/player_info";
 import { createEmptyPlayer } from "../components/player_info";
 import { normalizePlayer } from "../reducers/infoReducer";
-import { entityListResponse, imageFileError, imageUploadResponse, locationsResponse, playerSavePayload, saveResponse } from '../validation/character';
+import { entityListResponse, entityResponse, imageFileError, imageUploadResponse, locationsResponse, playerSavePayload, saveResponse } from '../validation/character';
 
 export const playerListQueryKey = ["players"] as const;
 
@@ -17,6 +17,11 @@ export async function fetchPlayers(): Promise<PlayerInfo[]> {
 export async function fetchPlayerLocations(playerId: string): Promise<InfoLocation[]> {
   const response = await api.get(`/api/players/${playerId}/locations`);
   return locationsResponse(response.data);
+}
+
+export async function fetchPlayer(playerId: string): Promise<PlayerInfo> {
+  const response = await api.get(`/api/players/${playerId}`);
+  return entityResponse(response.data, 'players');
 }
 
 export async function deletePlayer(playerId: string) {
@@ -49,11 +54,12 @@ export function usePlayersQuery() {
 
 export function useEditPlayerMutation() {
   return useMutation({
-    mutationFn: async (player: PlayerInfo) => normalizePlayer({
-      ...player,
-      locations: await fetchPlayerLocations(player.id),
-    }),
+    mutationFn: async (player: PlayerInfo) => fetchPlayer(player.id),
   });
+}
+
+export function usePlayerQuery(playerId: string) {
+  return useQuery({ queryKey: ['players', playerId], queryFn: () => fetchPlayer(playerId), enabled: Boolean(playerId) });
 }
 
 export function useDeletePlayerMutation() {
@@ -83,6 +89,7 @@ export function useSavePlayerMutation() {
   return useMutation({
     mutationFn: savePlayer,
     onSuccess: (savedPlayer) => {
+      queryClient.setQueryData(['players', savedPlayer.id], savedPlayer);
       queryClient.setQueryData(playerListQueryKey, (existing: PlayerInfo[] | undefined) => {
         if (!existing) return [savedPlayer];
         const index = existing.findIndex((entry) => String(entry.id) === String(savedPlayer.id));

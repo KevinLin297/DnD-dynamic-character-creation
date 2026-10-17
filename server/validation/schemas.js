@@ -7,6 +7,11 @@ export const LIMITS = Object.freeze({
   locationText: 250,
   listItems: 20,
   locations: 50,
+  statuses: 50,
+  statusText: 160,
+  items: 100,
+  skills: 100,
+  spellSlots: 99,
   hp: 500,
   imageBytes: 5 * 1024 * 1024,
 });
@@ -17,11 +22,30 @@ export const NPC_TYPES = [
   'Non-Player Ally',
 ];
 
+export const ITEM_TYPES = [
+  'Weapon', 'Chestplate', 'Gauntlets', 'Leggings', 'Shield', 'Headwear', 'Footwear', 'Accessory', 'Tool', 'Consumable', 'Quest Item', 'Miscellaneous',
+];
+export const EQUIPMENT_SLOTS = ['main_hand', 'off_hand', 'chestplate', 'head', 'gauntlets', 'leggings', 'feet', 'accessory'];
+
 const string = (max = LIMITS.shortText) => z.string().trim().max(max);
 const id = string(LIMITS.id).min(1);
 const score = z.number().int().min(0).max(20);
 const hitPoints = z.number().int().min(0).max(LIMITS.hp);
 const list = z.array(string()).max(LIMITS.listItems);
+const modifier = z.number().int().min(-20).max(20);
+const modifiers = {
+  str_modifier: modifier,
+  dex_modifier: modifier,
+  con_modifier: modifier,
+  int_modifier: modifier,
+  wis_modifier: modifier,
+  cha_modifier: modifier,
+};
+const status = z.object({ name: string(LIMITS.statusText).min(1), ...modifiers }).strict();
+const statuses = z.array(status).max(LIMITS.statuses);
+const spellSlots = z.object(Object.fromEntries(
+  Array.from({ length: 9 }, (_, index) => [String(index + 1), z.number().int().min(0).max(LIMITS.spellSlots)]),
+)).strict();
 
 const location = z.object({
   id: id.optional(),
@@ -29,6 +53,26 @@ const location = z.object({
   relation: string(LIMITS.locationText),
   background: string(LIMITS.locationText),
 }).strict();
+
+const itemId = z.string().regex(/^\d+$/).max(LIMITS.id);
+const item = z.object({
+  id: itemId.optional(),
+  name: string().min(1),
+  item_type: z.enum(ITEM_TYPES),
+  description: string(LIMITS.text),
+  quantity: z.number().int().min(1).max(99),
+  ...modifiers,
+  effectiveness: z.number().int().min(0).max(100),
+}).strict();
+
+const skill = z.object({
+  id: itemId.optional(),
+  name: string().min(1),
+  description: string(LIMITS.text).min(1),
+  ...modifiers,
+}).strict();
+
+const equippedItems = z.object(Object.fromEntries(EQUIPMENT_SLOTS.map((slot) => [slot, itemId.nullable()]))).strict();
 
 const sharedInfo = {
   name: string(),
@@ -44,24 +88,37 @@ const sharedInfo = {
   int: score,
   wis: score,
   cha: score,
-  hp: hitPoints,
+  current_hp: hitPoints,
+  max_hp: hitPoints,
   level: score,
   alignment: string(),
   classes: list,
   titles: list,
   races: list,
+  statuses,
+  spell_slots: spellSlots,
+  equipped_items: equippedItems,
   locations: z.array(location).max(LIMITS.locations),
+  inventory: z.array(item).max(LIMITS.items),
+  skills: z.array(skill).max(LIMITS.skills),
 };
 
-const writableInfo = z.object(sharedInfo).strict();
+const validHp = (value, context) => {
+  if (value.current_hp > value.max_hp) context.addIssue({ code: 'custom', path: ['current_hp'], message: 'Current HP cannot exceed Max HP' });
+};
+const writableInfo = z.object(sharedInfo).strict().superRefine(validHp);
+const writableNpcInfo = z.object({ ...sharedInfo, type: z.enum(NPC_TYPES) }).strict().superRefine(validHp);
 const generationInfo = z.object({
   name: sharedInfo.name.optional(),
   gender: sharedInfo.gender.optional(),
   physical_description: sharedInfo.physical_description.optional(),
   background: sharedInfo.background.optional(),
   str: score.optional(), dex: score.optional(), con: score.optional(), int: score.optional(), wis: score.optional(), cha: score.optional(),
-  hp: hitPoints.optional(), level: score.optional(), alignment: sharedInfo.alignment.optional(),
+  max_hp: hitPoints.optional(), level: score.optional(), alignment: sharedInfo.alignment.optional(),
   classes: list.optional(), titles: list.optional(), races: list.optional(), locations: z.array(location).max(LIMITS.locations).optional(),
+  inventory: z.array(item).max(LIMITS.items).optional(),
+  statuses: z.array(status).max(LIMITS.statuses).optional(),
+  skills: z.array(skill).max(LIMITS.skills).optional(),
 }).strict();
 
 const statsBody = z.object({
@@ -72,18 +129,40 @@ const statsBody = z.object({
 
 const noInput = z.object({}).strict();
 const infoParams = z.object({ infoId: id }).strict();
+const itemCopyParams = z.object({ itemId }).strict();
+const locationCopyParams = z.object({ ownerKind: z.enum(['players', 'npcs']), locationId: itemId }).strict();
+const actionAmount = z.number().int().min(1).max(LIMITS.hp);
+const statusValue = string(LIMITS.statusText).min(1);
+const spellLevel = z.enum(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+const playAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('damage'), amount: actionAmount }).strict(),
+  z.object({ type: z.literal('heal'), amount: actionAmount }).strict(),
+  z.object({ type: z.literal('add_status'), status }).strict(),
+  z.object({ type: z.literal('remove_status'), status: statusValue }).strict(),
+  z.object({ type: z.literal('equip_item'), slot: z.enum(EQUIPMENT_SLOTS), itemId }).strict(),
+  z.object({ type: z.literal('unequip_item'), slot: z.enum(EQUIPMENT_SLOTS) }).strict(),
+  z.object({ type: z.literal('use_spell_slot'), level: spellLevel }).strict(),
+  z.object({ type: z.literal('restore_spell_slot'), level: spellLevel }).strict(),
+  z.object({
+    type: z.literal('deal_damage'),
+    targetKind: z.enum(['players', 'npcs']),
+    targetId: id,
+    amount: actionAmount,
+  }).strict(),
+]);
 
 export const contracts = {
   none: { params: noInput, body: noInput },
   infoId: { params: infoParams, body: noInput },
+  itemCopy: { params: itemCopyParams, body: noInput },
+  locationCopy: { params: locationCopyParams, body: noInput },
+  playAction: { params: infoParams, body: playAction },
   playerCreate: { params: noInput, body: writableInfo },
   playerUpdate: { params: infoParams, body: writableInfo },
-  npcCreate: { params: noInput, body: writableInfo.extend({ type: z.enum(NPC_TYPES) }).strict() },
-  npcUpdate: { params: infoParams, body: writableInfo.extend({ type: z.enum(NPC_TYPES) }).strict() },
+  npcCreate: { params: noInput, body: writableNpcInfo },
+  npcUpdate: { params: infoParams, body: writableNpcInfo },
   playerBackground: { params: noInput, body: generationInfo },
   npcBackground: { params: noInput, body: generationInfo.extend({ type: z.enum(NPC_TYPES).optional() }).strict() },
-  playerAppearance: { params: noInput, body: generationInfo },
-  npcAppearance: { params: noInput, body: generationInfo.extend({ type: z.enum(NPC_TYPES).optional() }).strict() },
   stats: { params: noInput, body: statsBody },
   image: { params: noInput, body: noInput },
 };

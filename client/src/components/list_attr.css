@@ -1,7 +1,8 @@
 .list-attr {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 190px;
+  min-height: 292px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -13,7 +14,7 @@
 
 .list-input-row {
   display: grid;
-  grid-template-columns: 70px 1fr 90px;
+  grid-template-columns: minmax(0, 1fr) 90px;
   align-items: center;
   gap: 10px;
 }
@@ -25,13 +26,13 @@
 
 .list-control {
   width: 100%;
-  height: 40px;
+  height: 44px;
   box-sizing: border-box;
 }
 
 .add-small-button {
   width: 90px;
-  height: 40px;
+  height: 44px;
 }
 
 .list-header {
@@ -42,18 +43,32 @@
 }
 
 .list-items {
+  width: 100%;
+  height: 142px;
+  max-height: 142px;
+  flex: 0 0 142px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-y: hidden;
+}
+
+.list-items.is-scrollable {
+  padding-right: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .list-row {
-  min-height: 34px;
+  box-sizing: border-box;
+  height: 42px;
+  min-height: 42px;
+  flex: 0 0 42px;
   display: grid;
   grid-template-columns: 1fr 32px;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px;
+  padding: 0 4px 0 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
@@ -64,8 +79,8 @@
 }
 
 .x-button {
-  height: 35px;
-  width: 35px;
+  height: 34px;
+  width: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -82,8 +97,8 @@
 
 .xicon {
   color: red;
-  height: 35px;
-  width: 35px;
+  height: 26px;
+  width: 26px;
 }
 
 .list-empty {

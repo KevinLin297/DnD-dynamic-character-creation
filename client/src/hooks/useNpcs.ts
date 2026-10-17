@@ -3,7 +3,7 @@ import api from "../../api";
 import type { InfoLocation, NpcInfo } from "../components/player_info";
 import { createEmptyNpc } from "../components/player_info";
 import { normalizeNpc } from "../reducers/infoReducer";
-import { entityListResponse, imageFileError, imageUploadResponse, locationsResponse, npcSavePayload, saveResponse } from '../validation/character';
+import { entityListResponse, entityResponse, imageFileError, imageUploadResponse, locationsResponse, npcSavePayload, saveResponse } from '../validation/character';
 
 export const npcListQueryKey = ["npcs"] as const;
 
@@ -17,6 +17,11 @@ export async function fetchNpcs(): Promise<NpcInfo[]> {
 export async function fetchNpcLocations(npcId: string): Promise<InfoLocation[]> {
   const response = await api.get(`/api/npcs/${npcId}/locations`);
   return locationsResponse(response.data);
+}
+
+export async function fetchNpc(npcId: string): Promise<NpcInfo> {
+  const response = await api.get(`/api/npcs/${npcId}`);
+  return entityResponse(response.data, 'npcs');
 }
 
 export async function deleteNpc(npcId: string) {
@@ -65,11 +70,12 @@ export function useNpcsQuery() {
 
 export function useEditNpcMutation() {
   return useMutation({
-    mutationFn: async (npc: NpcInfo) => normalizeNpc({
-      ...npc,
-      locations: await fetchNpcLocations(npc.id),
-    }),
+    mutationFn: async (npc: NpcInfo) => fetchNpc(npc.id),
   });
+}
+
+export function useNpcQuery(npcId: string) {
+  return useQuery({ queryKey: ['npcs', npcId], queryFn: () => fetchNpc(npcId), enabled: Boolean(npcId) });
 }
 
 export function useDeleteNpcMutation() {
@@ -90,6 +96,7 @@ export function useSaveNpcMutation() {
   return useMutation({
     mutationFn: saveNpc,
     onSuccess: (savedNpc) => {
+      queryClient.setQueryData(['npcs', savedNpc.id], savedNpc);
       queryClient.setQueryData(npcListQueryKey, (existing: NpcInfo[] | undefined) => {
         if (!existing) return [savedNpc];
         const index = existing.findIndex((entry) => String(entry.id) === String(savedNpc.id));

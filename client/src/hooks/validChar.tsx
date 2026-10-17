@@ -9,7 +9,7 @@ export default function validChar(
     wis: number;
     cha: number;
   },
-  hp: number,
+  maxHp: number,
   level: number,
   classes: string[]
 ) {  
@@ -95,8 +95,8 @@ export default function validChar(
           ? 6 + constitutionBonus + (level - 1) * (6 + constitutionBonus)
           : 12 + constitutionBonus + (level - 1) * (12 + constitutionBonus);
 
-  if (hp > maxHP && maxHP > 0) {
-    console.log( `HP: ${hp}, Max HP: ${maxHP}, Constitution Bonus: ${constitutionBonus}, Level: ${level}, Classes: ${classes}` );
+  if (maxHp > maxHP && maxHP > 0) {
+    console.log( `Entered Max HP: ${maxHp}, Calculated Max HP: ${maxHP}, Constitution Bonus: ${constitutionBonus}, Level: ${level}, Classes: ${classes}` );
     return `HP exceeds the maximum allowed for the character's class and level. Please adjust your HP, level, or constitution score.`;
   }
 

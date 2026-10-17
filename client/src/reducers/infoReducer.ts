@@ -9,9 +9,13 @@ import {
 } from "../components/player_info";
 import {
   draftForStorage,
+  normalizeItem,
   normalizeLocation,
+  normalizeSkill,
+  normalizeStatus,
   normalizeNpcDraft,
   normalizePlayerDraft,
+  VALIDATION_LIMITS,
 } from '../validation/character';
 
 export const normalizePlayer = normalizePlayerDraft;
@@ -29,12 +33,23 @@ function reduceCommon<T extends EditableInfo>(state: T, action: CommonAction): T
       return { ...state, [action.ability]: action.value };
     case "ADD_LIST_ITEM": {
       const value = action.value.trim();
-      if (!value || state[action.field].includes(value)) return state;
+      const limit = 20;
+      if (!value || state[action.field].includes(value) || state[action.field].length >= limit) return state;
       return { ...state, [action.field]: [...state[action.field], value] };
     }
     case "REMOVE_LIST_ITEM":
       return { ...state, [action.field]: state[action.field].filter((_, index) => index !== action.index) };
+    case "ADD_STATUS": {
+      const status = normalizeStatus(action.status);
+      if (!status.name || state.statuses.length >= VALIDATION_LIMITS.statuses || state.statuses.some((entry) => entry.name.toLocaleLowerCase() === status.name.toLocaleLowerCase())) return state;
+      return { ...state, statuses: [...state.statuses, status] };
+    }
+    case "REMOVE_STATUS":
+      return { ...state, statuses: state.statuses.filter((status) => status.clientId !== action.clientId) };
+    case "SET_SPELL_SLOT":
+      return { ...state, spell_slots: { ...state.spell_slots, [action.level]: action.value } };
     case "ADD_LOCATION":
+      if (state.locations.length >= 50) return state;
       return { ...state, locations: [...state.locations, normalizeLocation(action.location)] };
     case "UPDATE_LOCATION": {
       const nextLocation = normalizeLocation(action.location);
@@ -47,6 +62,20 @@ function reduceCommon<T extends EditableInfo>(state: T, action: CommonAction): T
     }
     case "REMOVE_LOCATION":
       return { ...state, locations: state.locations.filter((location) => location.clientId !== action.clientId) };
+    case "ADD_ITEM":
+      if (state.inventory.length >= VALIDATION_LIMITS.items) return state;
+      return { ...state, inventory: [...state.inventory, normalizeItem(action.item)] };
+    case "UPDATE_ITEM": {
+      const nextItem = normalizeItem(action.item);
+      return { ...state, inventory: state.inventory.map((item) => item.clientId === nextItem.clientId ? nextItem : item) };
+    }
+    case "REMOVE_ITEM":
+      return { ...state, inventory: state.inventory.filter((item) => item.clientId !== action.clientId) };
+    case "ADD_SKILL":
+      if (state.skills.length >= VALIDATION_LIMITS.skills) return state;
+      return { ...state, skills: [...state.skills, normalizeSkill(action.skill)] };
+    case "REMOVE_SKILL":
+      return { ...state, skills: state.skills.filter((skill) => skill.clientId !== action.clientId) };
   }
 }
 

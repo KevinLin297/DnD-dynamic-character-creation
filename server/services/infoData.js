@@ -8,7 +8,11 @@ export function prepareInfoInsert(infoData, userId, kind) {
   const {
     id: _ignoredId,
     user_id: _ignoredUserId,
+    player_id: _ignoredPlayerId,
+    npc_id: _ignoredNpcId,
     locations = [],
+    inventory = [],
+    skills = [],
     ...infoRow
   } = infoData;
 
@@ -18,7 +22,7 @@ export function prepareInfoInsert(infoData, userId, kind) {
     throw new TypeError('NPC type must be Non-Player Enemy, Non-Player Neutral, or Non-Player Ally.');
   }
 
-  return { infoRow: { ...infoRow, user_id: userId }, locations };
+  return { infoRow: { ...infoRow, user_id: userId }, locations, inventory, skills };
 }
 
 export function publicInfo(info, kind) {

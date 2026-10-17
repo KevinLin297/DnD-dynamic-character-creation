@@ -12,12 +12,15 @@ describe('API route families', () => {
       "router.put(`${path}/:infoId`, validate(update), handlers.save)",
       "router.delete(`${path}/:infoId`, validate(contracts.infoId), handlers.remove)",
       "router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations)",
+      "router.post(`${path}/:infoId/actions`, validate(contracts.playAction), handlers.action)",
       "router.post(`${path}/generation/background`, validate(background), handlers.background)",
       "router.post(`${path}/generation/stats`, validate(contracts.stats), handlers.stats)",
-      "router.post(`${path}/generation/appearance`, validate(appearance), handlers.appearance)",
       "router.post(`${path}/images`, upload.single('image'), validate(contracts.image), validateImage, submit_image)",
     ]) {
       expect(routes).toContain(fragment);
     }
+    expect(routes).not.toContain('/generation/appearance');
+    expect(routes).toContain("router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item)");
+    expect(routes).toContain("router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location)");
   });
 });

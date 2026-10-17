@@ -1,5 +1,6 @@
 .character-list {
   width: 100%;
+  min-width: 0;
 }
 
 .character-list-header,
@@ -18,7 +19,7 @@
 }
 
 .character-list-section {
-  width: min(1080px, 95%);
+  width: min(1440px, 100%);
   margin: 0 auto;
 }
 
@@ -82,8 +83,58 @@
 }
 
 .character-info h3 {
-  margin: 0 0 14px 0;
+  margin: 0;
   font-size: 24px;
+}
+
+.character-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.character-copy-id {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--field-bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.character-copy-id:hover,
+.character-copy-id:focus-visible {
+  border-color: var(--accent);
+  color: var(--text-heading);
+}
+
+.character-copy-id svg {
+  width: 18px;
+  height: 18px;
+}
+
+.character-copy-status {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 30;
+  min-height: 20px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+}
+
+.character-copy-status:empty {
+  display: none;
 }
 
 .character-info p {
