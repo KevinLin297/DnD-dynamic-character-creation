@@ -1,5 +1,6 @@
 import express from 'express';
 import multer from 'multer';
+import { SessionError } from './services/sessions.js';
 import { authMiddleware } from './auth/authMiddleware.js';
 import {
   delete_npc,
@@ -15,6 +16,8 @@ import {
   get_player,
   get_player_locations,
   get_profile,
+  get_profile_picture,
+  put_profile_picture,
   list_npcs,
   list_players,
   play_npc_action,
@@ -37,6 +40,8 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIM
 router.get('/', validate(contracts.none), (_req, res) => res.send('hi'));
 router.use(authMiddleware);
 router.get('/profile', validate(contracts.none), get_profile);
+router.get('/profile/picture', validate(contracts.none), get_profile_picture);
+router.put('/profile/picture', upload.single('image'), validate(contracts.image), validateImage, put_profile_picture);
 
 router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item);
 router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location);
@@ -44,7 +49,7 @@ router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.location
 
 function registerSessionRoutes(path, handlers) {
   router.post(path, validate(contracts.none), handlers.create);
-  router.post(`${path}/:join`, validate(contracts.sessionJoin), handlers.join);
+  router.post(`${path}/join`, validate(contracts.sessionJoin), handlers.join);
   router.get(`${path}/:sessionId`, validate(contracts.sessionId), handlers.playerInfo);
   router.delete(`${path}/:sessionId/members/me`, validate(contracts.sessionId), handlers.leavePlayer);
   router.delete(`${path}/:sessionId`, validate(contracts.sessionId), handlers.deleteSession);
@@ -94,6 +99,11 @@ registerInfoRoutes('/npcs', {
   background: generate_npc_background,
   stats: generate_npc_stats,
   action: play_npc_action,
+});
+
+router.use('/sessions', (error, _req, res, next) => {
+  if (error instanceof SessionError) return res.status(error.status).json({ error: error.message });
+  return next(error);
 });
 
 router.use(validationErrorHandler);

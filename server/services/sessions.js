@@ -2,6 +2,13 @@ import crypto from 'node:crypto';
 import { checkInfoAccess } from './infoAccess.js';
 import { supabase } from '../supabaseAdmin.ts';
 
+export class SessionError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.status = status;
+    }
+}
+
 export class sessionService {
     constructor() {
         this.sessionById = new Map();
@@ -33,27 +40,27 @@ export class sessionService {
     async joinSession(userId, joinCode, characterId) {
         const sessionId = this.sessionIdByJoinCode.get(joinCode);
         if (!sessionId) {
-            throw new Error('Invalid join code');
+            throw new SessionError(404, 'Invalid join code');
         }
 
         const character = await checkInfoAccess(supabase, 'players', characterId, userId);
         if (!character) {
-            throw new Error('Character not found or does not belong to user');
+            throw new SessionError(404, 'Character not found or does not belong to user');
         }
         
         const session = this.sessionById.get(sessionId);
         if (!session) {
-            throw new Error('Session not found');
+            throw new SessionError(404, 'Session not found');
         }
 
         if (session.members.get(userId) === characterId) {
             return { sessionId };
         }
         if (session.members.has(userId)) {
-            throw new Error('User already in session with a different character');
+            throw new SessionError(409, 'User already in session with a different character');
         }
         if (this.sessionIdByCharacterId.has(characterId)) {
-            throw new Error('Character already in a session');
+            throw new SessionError(409, 'Character already in a session');
         }
 
         session.members.set(userId, characterId);
@@ -64,13 +71,13 @@ export class sessionService {
     leaveSession(sessionId, userId) {
         const session = this.sessionById.get(sessionId);
         if (!session) {
-            throw new Error('Session not found');
+            throw new SessionError(404, 'Session not found');
         }
         if (!session.members.has(userId)) {
-            throw new Error('User not in session');
+            throw new SessionError(403, 'User not in session');
         }
         if (session.dmUserId === userId) {
-            throw new Error('DM cannot leave the session, they must end it');
+            throw new SessionError(403, 'DM cannot leave the session, they must end it');
         }
         const characterId = session.members.get(userId);
         this.sessionIdByCharacterId.delete(characterId);
@@ -80,10 +87,10 @@ export class sessionService {
     endSession(sessionId, userId) {
         const session = this.sessionById.get(sessionId);
         if (!session) {
-            throw new Error('Session not found');
+            throw new SessionError(404, 'Session not found');
         }
         if (session.dmUserId !== userId) {
-            throw new Error('Only the DM can end the session');
+            throw new SessionError(403, 'Only the DM can end the session');
         }
 
         for (const characterId of session.members.values()) {
@@ -99,10 +106,10 @@ export class sessionService {
     getSnapshot(sessionId, userId) {
         const session = this.sessionById.get(sessionId);
         if (!session){
-            throw new Error('Session not found');
+            throw new SessionError(404, 'Session not found');
         }
         if (!session.members.has(userId)) {
-            throw new Error('User not in session');
+            throw new SessionError(403, 'User not in session');
         }
         const isDm = session.dmUserId === userId;
         return {

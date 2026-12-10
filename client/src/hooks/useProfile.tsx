@@ -32,6 +32,7 @@ export function useProfileQuery() {
 
   return {
     ...query,
+    userId,
     username: query.data?.username ?? null,
     loading: userId === undefined || (Boolean(userId) && query.isPending),
   };
