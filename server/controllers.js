@@ -6,6 +6,7 @@ import { checkInfoAccess } from './services/infoAccess.js';
 import { NPC_TYPES, prepareInfoInsert, publicInfo } from './services/infoData.js';
 import { InvalidGenerationResponseError, parseGeminiJson, validateGeneratedBackground, validateGeneratedStats } from './services/aiResponse.js';
 import { generationErrorResponse } from './services/generationError.js';
+import {sessionService} from './services/sessions.js';
 import { applyPlayAction, itemFitsSlot, PlayActionError, publicPlayState } from './services/playActions.js';
 
 dotenv.config();
@@ -14,6 +15,18 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SEC
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export const GENERATION_UNAVAILABLE_MESSAGE = 'AI generation is temporarily unavailable. Please try again later.';
+
+export async function get_profile(req, res) {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { data, error } = await supabase.from('profiles')
+      .select('username').eq('id', req.user.id).maybeSingle();
+    if (error) return res.status(500).json({ error: 'Unable to load profile' });
+    return res.json({ username: data?.username ?? null });
+  } catch {
+    return res.status(500).json({ error: 'Unable to load profile' });
+  }
+}
 
 const configs = {
   players: {
@@ -582,6 +595,36 @@ async function playAction(req, res, kind) {
   }
 }
 
+async function create_session(req, res) {
+  const { sessionId, joinCode } = await sessionService.createSession(req.user.id);
+  return res.status(201).json({ sessionId, joinCode });
+}
+
+async function join_session(req, res) {
+  const { sessionId } = await sessionService.joinSession(req.validated.body.joinCode, req.user.id);
+  return res.status(200).json({ sessionId });
+}
+
+async function leave_session(req, res) {
+  const { sessionId } = req.validated.params;
+  await sessionService.leaveSession(sessionId, req.user.id);
+  return res.status(204).end();
+}
+
+async function delete_session(req, res) {
+  const { sessionId } = req.validated.params;
+  await sessionService.endSession(sessionId, req.user.id);
+  return res.status(204).end();
+}
+
+async function get_session_snapshot(req, res) {
+  const { sessionId } = req.validated.params;
+  const snapshot = await sessionService.getSnapshot(sessionId, req.user.id);
+  return res.status(200).json(snapshot);
+}
+
+export const create_session = createSession;
+export const join_session = joinSession;
 export const save_player = (req, res) => saveInfo(req, res, 'players');
 export const save_npc = (req, res) => saveInfo(req, res, 'npcs');
 export const list_players = (req, res) => listInfo(req, res, 'players');

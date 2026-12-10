@@ -1,16 +1,17 @@
-import useProfile from '../hooks/useProfile'
+import { useProfileQuery } from '../hooks/useProfile'
 import LoadingModal from '../components/loading_modal.tsx';
 import { Link } from 'react-router-dom';
 import './Home.css';
 
 export default function Home() {
-    const { username, loading } = useProfile();
+    const { username, loading, isError } = useProfileQuery();
 
     return (
         <div className="home-page">
             <section id="home" className="home-hero">
                 <p className="home-eyebrow">Your character manager</p>
                 <h1>Welcome{username ? `, ${username}` : ''}!</h1>
+                {isError && <p role="alert">Your profile could not be loaded. Please try again later.</p>}
                 <p className="home-intro">
                     Create and manage your Dungeons & Dragons players and NPCs in separate, focused lists.
                 </p>

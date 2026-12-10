@@ -14,6 +14,7 @@ import {
   get_npc_locations,
   get_player,
   get_player_locations,
+  get_profile,
   list_npcs,
   list_players,
   play_npc_action,
@@ -21,6 +22,11 @@ import {
   save_npc,
   save_player,
   submit_image,
+  create_session,
+  join_session,
+  leave_session,
+  delete_session,
+  get_session_snapshot,
 } from './controllers.js';
 import { validate, validateImage, validationErrorHandler } from './validation/middleware.js';
 import { contracts, LIMITS } from './validation/schemas.js';
@@ -30,9 +36,27 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIM
 
 router.get('/', validate(contracts.none), (_req, res) => res.send('hi'));
 router.use(authMiddleware);
+router.get('/profile', validate(contracts.none), get_profile);
 
 router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item);
 router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location);
+
+
+function registerSessionRoutes(path, handlers) {
+  router.post(path, validate(contracts.none), handlers.create);
+  router.post(`${path}/:join`, validate(contracts.sessionJoin), handlers.join);
+  router.get(`${path}/:sessionId`, validate(contracts.sessionId), handlers.playerInfo);
+  router.delete(`${path}/:sessionId/members/me`, validate(contracts.sessionId), handlers.leavePlayer);
+  router.delete(`${path}/:sessionId`, validate(contracts.sessionId), handlers.deleteSession);
+}
+
+registerSessionRoutes('/sessions', {
+  create: create_session,
+  join: join_session,
+  playerInfo: get_session_snapshot,
+  leavePlayer: leave_session,
+  deleteSession: delete_session,
+});
 
 function registerInfoRoutes(path, handlers) {
   const create = path === '/players' ? contracts.playerCreate : contracts.npcCreate;

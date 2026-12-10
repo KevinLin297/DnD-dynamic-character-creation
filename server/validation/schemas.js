@@ -165,6 +165,8 @@ export const contracts = {
   npcBackground: { params: noInput, body: generationInfo.extend({ type: z.enum(NPC_TYPES).optional() }).strict() },
   stats: { params: noInput, body: statsBody },
   image: { params: noInput, body: noInput },
+  sessionJoin: { params: noInput, body: z.object({ joinCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6}$/), characterId: z.uuid() }).strict()},
+  sessionId: { params: z.object({ sessionId: z.uuid() }).strict(), body: noInput },
 };
 
 export const imageMimeExtensions = Object.freeze({
