@@ -1,43 +1,38 @@
-import { useEffect, useState } from "react";
-import { supabase } from "../supabaseClient";
+import { useEffect, useState } from 'react';
+import { queryOptions, useQuery } from '@tanstack/react-query';
+import api from '../../api';
+import { supabase } from '../supabaseClient';
 
-export default function useProfile() {
-  const [username, setUsername] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+export function profileQueryOptions(userId: string | null | undefined) {
+  return queryOptions({
+    queryKey: ['profile', userId],
+    enabled: Boolean(userId),
+    staleTime: 5 * 60 * 1000,
+    queryFn: async ({ signal }): Promise<{ username: string | null }> => {
+      const { data } = await api.get('/api/profile', { signal });
+      if (!data || (data.username !== null && typeof data.username !== 'string')) {
+        throw new Error('Invalid profile response');
+      }
+      return { username: data.username };
+    },
+  });
+}
+
+export function useProfileQuery() {
+  const [userId, setUserId] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    async function loadProfile() {
-      setLoading(true);
-
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        setUsername(null);
-        setLoading(false);
-        return;
-      }
-
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("username")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profileError) {
-        console.log("Profile fetch error:", profileError);
-        setUsername(null);
-      } else {
-        setUsername(profile?.username ?? "No Username Found");
-      }
-
-      setLoading(false);
-    }
-
-    loadProfile();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserId(session?.user.id ?? null);
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
-  return { username, loading };
+  const query = useQuery(profileQueryOptions(userId));
+
+  return {
+    ...query,
+    username: query.data?.username ?? null,
+    loading: userId === undefined || (Boolean(userId) && query.isPending),
+  };
 }

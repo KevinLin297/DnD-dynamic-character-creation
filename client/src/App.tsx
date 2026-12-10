@@ -15,11 +15,25 @@ import { FiLogOut } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
 import { useEffect } from 'react'
 import { supabase } from './supabaseClient.ts'
+import { useQueryClient } from '@tanstack/react-query'
 function App() {
+  const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
 
   const hidesidebar = location.pathname === "/" || location.pathname === "/sign_in";
+
+  useEffect(() => {
+    let previousUserId: string | null | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const userId = session?.user.id ?? null;
+      if (event === 'SIGNED_OUT' || (previousUserId !== undefined && previousUserId !== userId)) {
+        queryClient.clear();
+      }
+      previousUserId = userId;
+    });
+    return () => subscription.unsubscribe();
+  }, [queryClient]);
 
   useEffect(() => {
     const handleAuthExpired = () => navigate('/');
