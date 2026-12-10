@@ -623,8 +623,6 @@ async function get_session_snapshot(req, res) {
   return res.status(200).json(snapshot);
 }
 
-export const create_session = createSession;
-export const join_session = joinSession;
 export const save_player = (req, res) => saveInfo(req, res, 'players');
 export const save_npc = (req, res) => saveInfo(req, res, 'npcs');
 export const list_players = (req, res) => listInfo(req, res, 'players');
