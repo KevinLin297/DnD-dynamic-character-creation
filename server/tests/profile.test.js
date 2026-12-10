@@ -1,9 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { from } = vi.hoisted(() => ({ from: vi.fn() }));
-vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => ({ from })) }));
+const { from, storage } = vi.hoisted(() => ({ from: vi.fn(), storage: { from: vi.fn() } }));
+vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => ({ from, storage })) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
-import { get_profile } from '../controllers.js';
+import { get_profile, get_profile_picture, put_profile_picture } from '../controllers.js';
+
+it('saves replacement portraits to the signed-in user’s path and reads them back', async () => {
+  const bucket = {
+    upload: vi.fn().mockResolvedValue({ error: null }),
+    list: vi.fn().mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ name: 'portrait', updated_at: 'today' }] }),
+    getPublicUrl: vi.fn(() => ({ data: { publicUrl: 'https://example.test/portrait' } })),
+  };
+  storage.from.mockReturnValue(bucket);
+  const req = { user: { id: 'owner' }, validated: { file: { buffer: Buffer.from('image'), mimeType: 'image/png' } } };
+  const res = { set: vi.fn(), json: vi.fn() };
+  await get_profile_picture(req, res);
+  expect(res.json).toHaveBeenLastCalledWith({ imageUrl: null });
+  await put_profile_picture(req, res);
+  expect(bucket.upload).toHaveBeenCalledWith('owner/profile/portrait', req.validated.file.buffer,
+    expect.objectContaining({ upsert: true, contentType: 'image/png' }));
+  await get_profile_picture(req, res);
+  expect(bucket.list).toHaveBeenCalledWith('owner/profile', { search: 'portrait' });
+  expect(bucket.getPublicUrl).toHaveBeenCalledWith('owner/profile/portrait');
+  expect(res.json).toHaveBeenLastCalledWith({ imageUrl: 'https://example.test/portrait?v=today' });
+});
 
 describe('profile endpoint', () => {
   beforeEach(() => from.mockReset());

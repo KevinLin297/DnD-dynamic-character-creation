@@ -7,11 +7,14 @@ import Login from './pages/Login.tsx'
 import Sign_In from './pages/Sign_In.tsx'
 import PlayCharacter from './pages/PlayCharacter.tsx'
 import PlayNpc from './pages/PlayNpc.tsx'
+import Session from './pages/Session'
+import Profile from './pages/Profile'
+import SessionGame from './pages/SessionGame'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
 import { GiCharacter, GiDiceTwentyFacesTwenty } from 'react-icons/gi'
 import { FaUsers } from 'react-icons/fa6'
-import { FiLogOut } from 'react-icons/fi'
+import { FiLogOut, FiUser } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
 import { useEffect } from 'react'
 import { supabase } from './supabaseClient.ts'
@@ -21,6 +24,7 @@ function App() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const gamePage = /^\/session\/[^/]+\/?$/i.test(location.pathname);
   const hidesidebar = location.pathname === "/" || location.pathname === "/sign_in";
 
   useEffect(() => {
@@ -65,8 +69,8 @@ function App() {
     navigate('/');
   }
   return (
-    <div className={hidesidebar ? 'auth-layout' : 'layout'}>
-      {!hidesidebar && (
+    <div className={gamePage ? 'game-layout' : hidesidebar ? 'auth-layout' : 'layout'}>
+      {!hidesidebar && !gamePage && (
         <aside className="sidebar">
           <h2 className='tabdisplay sidebar-title'>
             <span> <GiDiceTwentyFacesTwenty className='icon sidebar-brand-icon' aria-hidden="true" focusable="false"/> </span>
@@ -75,6 +79,14 @@ function App() {
           <NavLink to="/home" className='tabdisplay'> 
             <span> <SiGooglehome className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Home </span>
+          </NavLink>
+          <NavLink to="/session" className='tabdisplay'>
+            <span><GiDiceTwentyFacesTwenty className='icon' aria-hidden="true" /></span>
+            <span className='linktext'>Session</span>
+          </NavLink>
+          <NavLink to="/profile" className="tabdisplay">
+            <span><FiUser className="icon" aria-hidden="true" /></span>
+            <span className="linktext">Profile</span>
           </NavLink>
           <NavLink to="/create" className='tabdisplay'> 
             <span> <GiCharacter className='icon' aria-hidden="true" focusable="false"/> </span>
@@ -100,8 +112,11 @@ function App() {
           </NavLink>
 				</aside>
       )}
-      <main className={hidesidebar ? 'auth' : 'page-content'}>
+      <main className={gamePage ? 'game-page' : hidesidebar ? 'auth' : 'page-content'}>
         <Routes>
+          <Route path="/session" element={<Session />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/session/:sessionId" element={<SessionGame />} />
           <Route path="/home" element={<Home />} />
           <Route path="/sign_in" element={<Sign_In />} />
           <Route path="/" element={<Login />} />

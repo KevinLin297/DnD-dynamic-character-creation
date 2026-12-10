@@ -6,7 +6,7 @@ import { checkInfoAccess } from './services/infoAccess.js';
 import { NPC_TYPES, prepareInfoInsert, publicInfo } from './services/infoData.js';
 import { InvalidGenerationResponseError, parseGeminiJson, validateGeneratedBackground, validateGeneratedStats } from './services/aiResponse.js';
 import { generationErrorResponse } from './services/generationError.js';
-import {sessionService} from './services/sessions.js';
+import { sessionServiceInstance as sessionService } from './services/sessions.js';
 import { applyPlayAction, itemFitsSlot, PlayActionError, publicPlayState } from './services/playActions.js';
 
 dotenv.config();
@@ -173,6 +173,28 @@ async function generateStats(req, res) {
 
 export const generate_player_stats = generateStats;
 export const generate_npc_stats = generateStats;
+
+export async function get_profile_picture(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const bucket = supabase.storage.from('char_images');
+  const folder = `${req.user.id}/profile`;
+  const { data, error } = await bucket.list(folder, { search: 'portrait' });
+  if (error) return res.status(500).json({ error: 'Unable to load profile picture' });
+  const portrait = data.find(file => file.name === 'portrait');
+  if (!portrait) return res.json({ imageUrl: null });
+  const { data: url } = bucket.getPublicUrl(`${folder}/portrait`);
+  return res.json({ imageUrl: `${url.publicUrl}?v=${encodeURIComponent(portrait.updated_at)}` });
+}
+
+export async function put_profile_picture(req, res) {
+  const { buffer, mimeType } = req.validated.file;
+  const bucket = supabase.storage.from('char_images');
+  const path = `${req.user.id}/profile/portrait`;
+  const { error } = await bucket.upload(path, buffer, { contentType: mimeType, upsert: true, cacheControl: '0' });
+  if (error) return res.status(500).json({ error: 'Unable to save profile picture' });
+  const { data } = bucket.getPublicUrl(path);
+  return res.json({ imageUrl: `${data.publicUrl}?v=${Date.now()}` });
+}
 
 export async function submit_image(req, res) {
   try {
@@ -595,29 +617,29 @@ async function playAction(req, res, kind) {
   }
 }
 
-async function create_session(req, res) {
+export async function create_session(req, res) {
   const { sessionId, joinCode } = await sessionService.createSession(req.user.id);
   return res.status(201).json({ sessionId, joinCode });
 }
 
-async function join_session(req, res) {
-  const { sessionId } = await sessionService.joinSession(req.validated.body.joinCode, req.user.id);
+export async function join_session(req, res) {
+  const { sessionId } = await sessionService.joinSession(req.user.id, req.validated.body.joinCode, req.validated.body.characterId);
   return res.status(200).json({ sessionId });
 }
 
-async function leave_session(req, res) {
+export async function leave_session(req, res) {
   const { sessionId } = req.validated.params;
   await sessionService.leaveSession(sessionId, req.user.id);
   return res.status(204).end();
 }
 
-async function delete_session(req, res) {
+export async function delete_session(req, res) {
   const { sessionId } = req.validated.params;
   await sessionService.endSession(sessionId, req.user.id);
   return res.status(204).end();
 }
 
-async function get_session_snapshot(req, res) {
+export async function get_session_snapshot(req, res) {
   const { sessionId } = req.validated.params;
   const snapshot = await sessionService.getSnapshot(sessionId, req.user.id);
   return res.status(200).json(snapshot);
