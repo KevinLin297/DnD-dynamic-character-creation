@@ -18,6 +18,7 @@ import { FiLogOut, FiUser } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
 import { useEffect } from 'react'
 import { supabase } from './supabaseClient.ts'
+import { socket } from './socket'
 import { useQueryClient } from '@tanstack/react-query'
 function App() {
   const queryClient = useQueryClient();
@@ -29,14 +30,25 @@ function App() {
 
   useEffect(() => {
     let previousUserId: string | null | undefined;
+    let previousToken: string | undefined;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const userId = session?.user.id ?? null;
       if (event === 'SIGNED_OUT' || (previousUserId !== undefined && previousUserId !== userId)) {
         queryClient.clear();
       }
       previousUserId = userId;
+      if (previousToken !== session?.access_token) {
+        socket.disconnect();
+        previousToken = session?.access_token;
+        socket.auth = previousToken ? { token: previousToken } : {};
+      }
+      if (previousToken && !socket.active) socket.connect();
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      subscription.unsubscribe();
+      socket.disconnect();
+      socket.auth = {};
+    };
   }, [queryClient]);
 
   useEffect(() => {
