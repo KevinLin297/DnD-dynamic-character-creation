@@ -1,41 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { FiChevronLeft, FiChevronRight, FiUser } from 'react-icons/fi'
 import { GiCrownedSkull } from 'react-icons/gi'
 import api from '../../api'
 import { usePlayerQuery } from '../hooks/usePlayers'
 import { sessionError } from '../hooks/sessionError'
+import { useSessionStore } from '../stores/sessionStore'
 import './Session.css'
 
-type Snapshot = {
-  viewer: { role: 'dm' | 'player'; characterId: string | null }
-  characterIds: string[]
-  joinCode?: string
-}
-
 export default function SessionGame() {
-  const { sessionId } = useParams()
+  const sessionId = useParams().sessionId?.toLowerCase()
   const navigate = useNavigate()
   const [statsOpen, setStatsOpen] = useState(true)
   const path = `/api/sessions/${sessionId}`
-  const snapshot = useQuery({
-    queryKey: ['session', sessionId],
-    queryFn: async () => (await api.get<Snapshot>(path)).data,
-    refetchInterval: 5000,
-    retry: false,
-  })
-  const game = snapshot.data
+  const state = useSessionStore()
+  const { watch } = state
+  useEffect(() => {
+    if (sessionId) return watch(sessionId)
+  }, [sessionId, watch])
+  const game = state.sessionId === sessionId ? state.game : null
+  const error = state.sessionId === sessionId ? state.error : null
   const isDm = game?.viewer.role === 'dm'
   const player = usePlayerQuery(game?.viewer.characterId ?? '')
   const exit = useMutation({
     mutationFn: () => api.delete(isDm ? path : `${path}/members/me`),
     onSuccess: () => navigate('/session', { replace: true }),
   })
-  if (snapshot.isError || !game) return <section className="session-status">
+  if (!game) return <section className="session-status">
     <h1>Session</h1>
-    {snapshot.isError ? <><p role="alert">{sessionError(snapshot.error, 'Couldn’t load the session.')}</p>
-      <button onClick={() => snapshot.refetch()}>Retry</button> <Link to="/session">Back to lobby</Link></>
+    {error ? <><p role="alert">{error}</p>
+      <button onClick={state.retry}>Retry</button> <Link to="/session">Back to lobby</Link></>
       : <p role="status">Loading session…</p>}
   </section>
 
@@ -47,6 +42,7 @@ export default function SessionGame() {
         <div className="dm-seat"><span className="portrait"><GiCrownedSkull /></span>Dungeon Master</div>
         <button disabled={exit.isPending} onClick={() => exit.mutate()}>{isDm ? 'End session' : 'Leave session'}</button>
       </header>
+      {!state.live && <p role="status">Live session updates are reconnecting…</p>}
       {exit.error && <p className="table-error" role="alert">{sessionError(exit.error, 'Couldn’t exit the session. Please try again.')}</p>}
       <aside className="table-roster" aria-label="Player seats">
         {Array.from({ length: Math.max(isDm ? 4 : 3, others.length) }, (_, index) =>

@@ -1,4 +1,8 @@
 import express from 'express';
+import { createServer } from 'node:http';
+import { Server } from 'socket.io';
+import { authenticateSocket } from './auth/socketAuth.js';
+import { attachSessionUpdates } from './services/sessionSockets.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import router from './routes.js';
@@ -29,7 +33,12 @@ app.get('/api/data', validate(contracts.none), (_req, res) => {
 
 const PORT = process.env.PORT || 3001;
 
-app.listen(PORT, () => {
+const httpServer = createServer(app);
+const io = new Server(httpServer, { cors: corsOptions, transports: ['websocket'] });
+io.use(authenticateSocket);
+attachSessionUpdates(io);
+
+httpServer.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
 });
 

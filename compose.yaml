@@ -1,6 +1,13 @@
 name: dnd
 
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    networks:
+      - dnd-network
+
   backend:
     build:
       context: ./server
@@ -9,6 +16,8 @@ services:
     init: true
     env_file:
       - ./server/.env
+    environment:
+      REDIS_URL: redis://redis:6379
     expose:
       - "3001"
     scale: ${BACKEND_REPLICAS:-3}

@@ -1,0 +1,30 @@
+import { EventEmitter } from 'node:events'
+import { expect, it, vi } from 'vitest'
+import { useSessionStore } from '../src/stores/sessionStore'
+import { socket } from '../src/socket'
+
+vi.mock('../src/socket', async () => ({
+  socket: Object.assign(new (await import('node:events')).EventEmitter(), { connected: true }),
+}))
+
+it('watches again on reconnect, clears lost access, and cleans up on navigation', () => {
+  const events = socket as unknown as EventEmitter
+  const watch = vi.fn()
+  events.on('session:watch', watch)
+  const stop = useSessionStore.getState().watch('current')
+  const game = { sessionId: 'current', viewer: { role: 'dm', characterId: null }, characterIds: [] }
+  events.emit('session:snapshot', { ...game, sessionId: 'previous' })
+  expect(useSessionStore.getState().game).toBeNull()
+  events.emit('session:snapshot', game)
+  expect(useSessionStore.getState().game).toEqual(game)
+  events.emit('disconnect')
+  expect(useSessionStore.getState().game).toBeNull()
+  events.emit('connect')
+  expect(watch.mock.calls).toEqual([['current'], ['current']])
+  events.emit('session:error', 'current', 'User not in session')
+  expect(useSessionStore.getState().error).toBe('User not in session')
+  stop()
+  events.emit('session:snapshot', game)
+  expect(useSessionStore.getState().sessionId).toBeNull()
+  expect(useSessionStore.getState().game).toBeNull()
+})
