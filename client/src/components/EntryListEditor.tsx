@@ -1,19 +1,9 @@
+import { abilities, type Skill } from './player_info';
 import { useId, useState } from 'react';
 import { BiX } from 'react-icons/bi';
-import { VALIDATION_LIMITS, skillError } from '../validation/character';
-import type { AbilityName } from './player_info';
+import { VALIDATION_LIMITS, clientId, skillError } from '../validation/character';
 
-export type NameDescriptionEntry = {
-  clientId: string;
-  name: string;
-  description: string;
-  str_modifier: number;
-  dex_modifier: number;
-  con_modifier: number;
-  int_modifier: number;
-  wis_modifier: number;
-  cha_modifier: number;
-};
+export type NameDescriptionEntry = Omit<Skill, 'id'>;
 
 type Props = {
   title: string;
@@ -26,15 +16,8 @@ type Props = {
   tone?: 'status' | 'passive';
 };
 
-const abilities: AbilityName[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const emptyModifiers = () => ({ str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 });
 const emptyModifierInputs = () => ({ str_modifier: '0', dex_modifier: '0', con_modifier: '0', int_modifier: '0', wis_modifier: '0', cha_modifier: '0' });
-
-function newClientId() {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 export default function EntryListEditor({ title, description, entries, onAdd, onRemove, disabled, descriptionRequired = true, tone = 'passive' }: Props) {
   const nameId = useId();
@@ -53,7 +36,7 @@ export default function EntryListEditor({ title, description, entries, onAdd, on
       const parsed = Number(modifierInputs[field]);
       modifiers[field] = Number.isInteger(parsed) ? Math.max(-VALIDATION_LIMITS.modifier, Math.min(VALIDATION_LIMITS.modifier, parsed)) : 0;
     });
-    const entry = { clientId: newClientId(), name: name.trim(), description: effect.trim(), ...modifiers };
+    const entry = { clientId: clientId(), name: name.trim(), description: effect.trim(), ...modifiers };
     const validationError = descriptionRequired ? skillError(entry) : (!entry.name ? 'Status name is required.' : null);
     if (validationError) {
       setError(validationError);

@@ -4,7 +4,8 @@ const { supabaseMock } = vi.hoisted(() => ({ supabaseMock: { from: vi.fn() } }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => supabaseMock) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
 
-import { get_npc, get_player, isMissingSkillsSchemaError } from '../controllers.js';
+import { isMissingSkillsSchemaError } from '../services/characterChildren.js';
+import { get_npc, get_player } from '../controllers/characters.js';
 
 function ownerQuery(result) {
   const query = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue(result) };

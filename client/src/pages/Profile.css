@@ -7,7 +7,7 @@
   padding: clamp(16px, 4vw, 32px);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--card-radius);
 }
 .profile-identity {
   display: flex;
@@ -31,8 +31,8 @@
 .profile-page label { display: grid; gap: 6px; }
 .profile-page input { width: 100%; }
 .profile-page fieldset { margin: 24px 0 0; padding: 0; min-width: 0; border: 0; }
-.profile-page legend { padding: 0; font: 600 1.3rem Georgia, serif; color: var(--text-heading); }
+.profile-page legend { padding: 0; font: 600 1.3rem var(--display-font); color: var(--text-heading); }
 .profile-page small, .profile-page fieldset p { color: var(--text-muted); font-size: .85rem; }
 .profile-page fieldset label { margin-top: 14px; }
-.profile-page textarea { padding: 10px; border-radius: 6px; resize: vertical; }
+.profile-page textarea { padding: 10px; border-radius: var(--radius); resize: vertical; }
 .profile-page [role=alert] { color: var(--danger); }

@@ -17,7 +17,7 @@ import { FaUsers } from 'react-icons/fa6'
 import { FiLogOut, FiUser } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
 import { useEffect } from 'react'
-import { supabase } from './supabaseClient.ts'
+import { signOutAndClearDrafts, supabase } from './supabaseClient.ts'
 import { socket } from './socket'
 import { useQueryClient } from '@tanstack/react-query'
 function App() {
@@ -73,11 +73,7 @@ function App() {
   }, [hidesidebar, navigate]);
 
   async function handleLogout() {
-    await supabase.auth.signOut();
-    localStorage.removeItem('user');
-    localStorage.removeItem('characters');
-    localStorage.removeItem('playerDraft');
-    localStorage.removeItem('npcDraft');
+    await signOutAndClearDrafts();
     navigate('/');
   }
   return (

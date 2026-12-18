@@ -5,27 +5,30 @@ type SessionState = {
   sessionId: string | null
   game: SessionSnapshot | null
   error: string | null
+  ended: boolean
   live: boolean
   watch: (id: string) => () => void
   retry: () => void
 }
 
-const empty = { sessionId: null, game: null, error: null, live: false }
+const empty = { ended: false, sessionId: null, game: null, error: null, live: false }
 
 export const useSessionStore = create<SessionState>((set, get) => ({
   ...empty,
   watch(id) {
     set({ ...empty, sessionId: id })
     const subscribe = () => {
+      if (get().ended) return
       set({ game: null, error: null, live: false })
       socket.emit('session:watch', id)
     }
     const disconnected = () => set({ game: null, live: false, error: 'Session connection interrupted.' })
     const snapshot = (game: SessionSnapshot) => {
-      if (game.sessionId === id) set({ game, error: null })
+      if (!get().ended && game.sessionId === id) set({ game, error: null })
     }
-    const failed = (sessionId: string, error: string) => {
-      if (sessionId === id) set({ game: null, error })
+    const failed = (sessionId: string, error: string, status?: number) => {
+      if (sessionId !== id || get().ended) return
+      set({ game: null, error, live: false, ended: status === 403 || status === 404 })
     }
     const live = (available: boolean) => set({ live: available })
     socket.on('connect', subscribe)
@@ -50,7 +53,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   },
   retry() {
     const id = get().sessionId
-    if (!id) return
+    if (!id || get().ended) return
     if (socket.connected) {
       set({ error: null })
       socket.emit('session:watch', id)

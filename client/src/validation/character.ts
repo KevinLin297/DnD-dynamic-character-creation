@@ -1,4 +1,6 @@
 import {
+  abilities,
+  abilityBonusPoints,
   createEmptyNpc,
   createEmptyPlayer,
   equipmentSlots,
@@ -37,9 +39,8 @@ export function parseEffectivenessInput(value: string): number | null {
 }
 
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-const abilityNames = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 
-function clientId() {
+export function clientId() {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -104,11 +105,11 @@ export function normalizeSkill(skill: Partial<Skill> = {}): Skill {
   };
 }
 
-function normalizeModifiers(value: Partial<Record<`${typeof abilityNames[number]}_modifier`, unknown>>) {
-  return Object.fromEntries(abilityNames.map((ability) => {
+function normalizeModifiers(value: Partial<Record<`${typeof abilities[number]}_modifier`, unknown>>) {
+  return Object.fromEntries(abilities.map((ability) => {
     const parsed = Number(value[`${ability}_modifier`]);
     return [`${ability}_modifier`, Number.isInteger(parsed) ? Math.max(-VALIDATION_LIMITS.modifier, Math.min(VALIDATION_LIMITS.modifier, parsed)) : 0];
-  })) as Pick<Skill, `${typeof abilityNames[number]}_modifier`>;
+  })) as Pick<Skill, `${typeof abilities[number]}_modifier`>;
 }
 
 export function normalizeStatus(status: Partial<StatusEffect> | string = {}): StatusEffect {
@@ -143,7 +144,7 @@ function normalizeShared<T extends EditableInfo>(info: Partial<T> | null | undef
       return [slot, value === null || value === undefined || value === '' ? null : String(value)];
     })),
   } as T;
-  for (const ability of abilityNames) next[ability] = score(source[ability]);
+  for (const ability of abilities) next[ability] = score(source[ability]);
   next.max_hp = hitPoints(source.max_hp ?? legacy.hp);
   next.current_hp = Math.min(next.max_hp, hitPoints(source.current_hp ?? legacy.hp ?? source.max_hp));
   next.level = score(source.level);
@@ -221,8 +222,8 @@ export function generationPayload<T extends EditableInfo>(info: T, kind: 'player
 export function statsGenerationPayload(info: EditableInfo) {
   const normalized = 'type' in info ? normalizeNpcDraft(info) : normalizePlayerDraft(info);
   return {
-    stats: Object.fromEntries(abilityNames.map((ability) => [ability, normalized[ability]])) as Record<string, number>,
-    ASbonuses: normalized.level > 19 ? 5 : normalized.level > 16 ? 4 : normalized.level > 12 ? 3 : normalized.level > 8 ? 2 : normalized.level > 4 ? 1 : 0,
+    stats: Object.fromEntries(abilities.map((ability) => [ability, normalized[ability]])) as Record<string, number>,
+    ASbonuses: abilityBonusPoints(normalized.level),
     classes: normalized.classes,
   };
 }
@@ -267,7 +268,7 @@ function record(value: unknown, label: string): Record<string, unknown> {
 
 function infoRecord(value: unknown, kind: 'players' | 'npcs', label: string) {
   const data = record(value, label);
-  const numeric = ['str', 'dex', 'con', 'int', 'wis', 'cha', 'level'];
+  const numeric = [...abilities, 'level'];
   const strings = ['id', 'name', 'gender', 'physical_description', 'background', 'image_url', 'image_path', 'alignment'];
   if (kind === 'npcs') strings.push('type');
   if (numeric.some((field) => field in data && (!Number.isInteger(data[field]) || Number(data[field]) < 0 || Number(data[field]) > 20))
@@ -313,32 +314,34 @@ export function entityListResponse(value: unknown, kind: 'players' | 'npcs'): Ed
 export function locationsResponse(value: unknown): InfoLocation[] {
   const data = record(value, 'locations');
   if (!Array.isArray(data.locations)) throw new Error('The server returned an invalid locations response.');
-  return data.locations.map((entry) => {
-    const location = record(entry, 'locations');
-    if ((location.id !== undefined && typeof location.id !== 'string' && typeof location.id !== 'number')
-      || typeof location.name !== 'string' || typeof location.relation !== 'string' || typeof location.background !== 'string') {
-      throw new Error('The server returned an invalid locations response.');
-    }
-    return normalizeLocation(location as Partial<InfoLocation>);
-  });
+  return data.locations.map(entry => locationResponse(entry, 'locations'));
+}
+
+function characterResponse(value: unknown, kind: 'players' | 'npcs', operation: 'save' | 'detail') {
+  const label = kind + ' ' + operation;
+  const data = record(value, label);
+  const singular = kind === 'players' ? 'player' : 'npc';
+  if (!(singular in data)) throw new Error(`The server returned an invalid ${label} response.`);
+  const entity = infoRecord(data[singular], kind, label);
+  return kind === 'players' ? normalizePlayerDraft(entity as Partial<PlayerInfo>) : normalizeNpcDraft(entity as Partial<NpcInfo>);
 }
 
 export function saveResponse(value: unknown, kind: 'players'): PlayerInfo;
 export function saveResponse(value: unknown, kind: 'npcs'): NpcInfo;
 export function saveResponse(value: unknown, kind: 'players' | 'npcs'): EditableInfo {
-  const data = record(value, `${kind} save`);
-  const singular = kind === 'players' ? 'player' : 'npc';
-  if (!(singular in data)) throw new Error(`The server returned an invalid ${kind} save response.`);
-  const entity = infoRecord(data[singular], kind, `${kind} save`);
-  return kind === 'players' ? normalizePlayerDraft(entity as Partial<PlayerInfo>) : normalizeNpcDraft(entity as Partial<NpcInfo>);
+  return characterResponse(value, kind, 'save');
 }
 
 export function copyLocationResponse(value: unknown): InfoLocation {
   const data = record(value, 'location copy');
-  const location = record(data.location, 'location copy');
+  return locationResponse(data.location, 'location copy');
+}
+
+function locationResponse(value: unknown, label: string) {
+  const location = record(value, label);
   if ((location.id !== undefined && typeof location.id !== 'string' && typeof location.id !== 'number')
     || typeof location.name !== 'string' || typeof location.relation !== 'string' || typeof location.background !== 'string') {
-    throw new Error('The server returned an invalid location copy response.');
+    throw new Error(`The server returned an invalid ${label} response.`);
   }
   return normalizeLocation(location as Partial<InfoLocation>);
 }
@@ -352,7 +355,7 @@ export function copyItemResponse(value: unknown): InventoryItem {
 function invalidEffect(value: unknown, requireDescription: boolean) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
   const entry = value as Record<string, unknown>;
-  const modifierFields = abilityNames.map((ability) => `${ability}_modifier`);
+  const modifierFields = abilities.map((ability) => `${ability}_modifier`);
   return typeof entry.name !== 'string' || entry.name.length < 1 || entry.name.length > VALIDATION_LIMITS.statusText
     || (requireDescription && (typeof entry.description !== 'string' || entry.description.length < 1 || entry.description.length > VALIDATION_LIMITS.text))
     || modifierFields.some((field) => !Number.isInteger(entry[field]) || Number(entry[field]) < -VALIDATION_LIMITS.modifier || Number(entry[field]) > VALIDATION_LIMITS.modifier);
@@ -361,7 +364,7 @@ function invalidEffect(value: unknown, requireDescription: boolean) {
 function invalidItem(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return true;
   const entry = value as Record<string, unknown>;
-  const modifierFields = abilityNames.map((ability) => `${ability}_modifier`);
+  const modifierFields = abilities.map((ability) => `${ability}_modifier`);
   return (entry.id !== undefined && typeof entry.id !== 'string' && typeof entry.id !== 'number')
     || typeof entry.name !== 'string' || !itemTypeOptions.includes(entry.item_type as InventoryItem['item_type'])
     || typeof entry.description !== 'string' || entry.description.length > VALIDATION_LIMITS.text
@@ -382,11 +385,7 @@ function invalidEquipment(value: unknown) {
 export function entityResponse(value: unknown, kind: 'players'): PlayerInfo;
 export function entityResponse(value: unknown, kind: 'npcs'): NpcInfo;
 export function entityResponse(value: unknown, kind: 'players' | 'npcs'): EditableInfo {
-  const data = record(value, `${kind} detail`);
-  const singular = kind === 'players' ? 'player' : 'npc';
-  if (!(singular in data)) throw new Error(`The server returned an invalid ${kind} detail response.`);
-  const entity = infoRecord(data[singular], kind, `${kind} detail`);
-  return kind === 'players' ? normalizePlayerDraft(entity as Partial<PlayerInfo>) : normalizeNpcDraft(entity as Partial<NpcInfo>);
+  return characterResponse(value, kind, 'detail');
 }
 
 function playState(value: unknown, label: string): PlayState {
@@ -432,16 +431,16 @@ export function backgroundResponse(value: unknown, kind: 'players'): Partial<Pla
 export function backgroundResponse(value: unknown, kind: 'npcs'): Partial<NpcInfo>;
 export function backgroundResponse(value: unknown, kind: 'players' | 'npcs'): Partial<EditableInfo> {
   const data = infoRecord(value, kind, `${kind} background`);
-  const fields = ['name', 'gender', 'physical_description', 'background', 'str', 'dex', 'con', 'int', 'wis', 'cha', 'max_hp', 'level', 'alignment', 'classes', 'titles', 'races', 'locations', 'inventory', 'statuses', 'skills', ...(kind === 'npcs' ? ['type'] : [])];
+  const fields = ['name', 'gender', 'physical_description', 'background', ...abilities, 'max_hp', 'level', 'alignment', 'classes', 'titles', 'races', 'locations', 'inventory', 'statuses', 'skills', ...(kind === 'npcs' ? ['type'] : [])];
   return Object.fromEntries(fields.filter((field) => field in data).map((field) => [field, data[field]])) as Partial<EditableInfo>;
 }
 
 export function statsResponse(value: unknown): Pick<EditableInfo, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'> {
   const data = record(value, 'stats');
-  for (const ability of abilityNames) {
+  for (const ability of abilities) {
     if (!Number.isInteger(data[ability]) || Number(data[ability]) < 0 || Number(data[ability]) > 20) throw new Error('The server returned an invalid stats response.');
   }
-  return Object.fromEntries(abilityNames.map((ability) => [ability, data[ability]])) as Pick<EditableInfo, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>;
+  return Object.fromEntries(abilities.map((ability) => [ability, data[ability]])) as Pick<EditableInfo, 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'>;
 }
 
 export function locationError(location: Pick<InfoLocation, 'name' | 'relation' | 'background'>): string | null {

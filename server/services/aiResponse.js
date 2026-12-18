@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ITEM_TYPES, LIMITS, NPC_TYPES } from '../validation/schemas.js';
+import { ITEM_TYPES, LIMITS, modifiers, NPC_TYPES } from '../validation/schemas.js';
 
 export function parseGeminiJson(responseText) {
     if (typeof responseText !== 'string' || responseText.trim() === '') {
@@ -36,28 +36,17 @@ const generatedLocation = z.object({
     relation: generatedText(LIMITS.locationText),
     background: generatedText(LIMITS.locationText),
 });
-const generatedModifier = z.number().int().min(-20).max(20);
 const generatedItem = z.object({
     name: generatedText(),
     item_type: z.enum(ITEM_TYPES),
     description: generatedText(LIMITS.text),
     quantity: z.number().int().min(1).max(99),
-    str_modifier: generatedModifier,
-    dex_modifier: generatedModifier,
-    con_modifier: generatedModifier,
-    int_modifier: generatedModifier,
-    wis_modifier: generatedModifier,
-    cha_modifier: generatedModifier,
+    ...modifiers,
     effectiveness: z.number().int().min(0).max(100),
 });
 const generatedStatus = z.object({
     name: generatedText(LIMITS.statusText),
-    str_modifier: generatedModifier,
-    dex_modifier: generatedModifier,
-    con_modifier: generatedModifier,
-    int_modifier: generatedModifier,
-    wis_modifier: generatedModifier,
-    cha_modifier: generatedModifier,
+    ...modifiers,
 });
 const generatedSkill = generatedStatus.extend({ description: generatedText(LIMITS.text) });
 const generatedBackgroundFields = {

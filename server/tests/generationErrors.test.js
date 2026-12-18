@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { generateContentMock } = vi.hoisted(() => ({ generateContentMock: vi.fn() }));
 vi.mock('@google/genai', () => ({
@@ -14,7 +14,7 @@ import {
   generate_npc_stats,
   generate_player_background,
   generate_player_stats,
-} from '../controllers.js';
+} from '../controllers/generation.js';
 
 function response() {
   const res = { status: vi.fn(), json: vi.fn() };
@@ -23,6 +23,7 @@ function response() {
 }
 
 describe('generation error responses', () => {
+  afterEach(() => vi.restoreAllMocks());
   beforeEach(() => {
     generateContentMock.mockReset();
     vi.spyOn(console, 'error').mockImplementation(() => {});

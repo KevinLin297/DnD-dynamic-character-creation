@@ -38,7 +38,7 @@
 .character-card {
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   background: var(--surface);
   overflow: hidden;
 }
@@ -102,7 +102,7 @@
   place-items: center;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--field-bg);
   color: var(--text-muted);
   cursor: pointer;
@@ -130,7 +130,7 @@
   border-radius: 7px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+  box-shadow: 0 8px 24px var(--shade);
 }
 
 .character-copy-status:empty {
@@ -155,7 +155,7 @@
   justify-content: center;
   padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   cursor: pointer;
   background: transparent;
   color: var(--text);
@@ -208,7 +208,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--field-bg);
 }
 
@@ -222,7 +222,7 @@
 .ability-score dd {
   margin: 2px 0 0;
   color: var(--text-heading);
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--display-font);
   font-size: 1.35rem;
   font-weight: 700;
 }

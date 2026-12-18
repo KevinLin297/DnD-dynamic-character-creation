@@ -40,7 +40,7 @@ The React and TypeScript client uses reducers for editing and TanStack Query for
 
 | Directory | Checks |
 | --- | --- |
-| `client/` | `npm run lint`, `npm test`, `npm run build` |
+| `client/` | `npm run lint`, `npm run test:types`, `npm test`, `npm run build` |
 | `server/` | `npm test` |
 
 ## Possible improvements

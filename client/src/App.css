@@ -1,25 +1,34 @@
 :root {
-  --text: #d1d5db;
-  --text-muted: #9ca3af;
-  --text-heading: #f3f4f6;
-  --bg: #111315;
-  --surface: #1a1d21;
-  --surface-raised: #23272d;
-  --panel-dark: #14171b;
-  --field-bg: #0d0f12;
-  --border: #3b424b;
-  --border-strong: #59616c;
-  --accent: #d1d5db;
-  --accent-bg: rgba(209, 213, 219, 0.12);
-  --accent-bg-strong: rgba(209, 213, 219, 0.2);
-  --button-bg: #2b3037;
-  --button-hover-bg: #3a414a;
-  --danger: #f87171;
-  --danger-bg: rgba(248, 113, 113, 0.12);
-  --success: #4ade80;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
-
-  font: 18px/145% 'Trebuchet MS', 'Segoe UI', sans-serif;
+  color-scheme: dark;
+  --bg: #101010;
+  --token-friendly: #40dc97;
+  --token-neutral: #ffc552;
+  --token-enemy: #ff646e;
+  --panel-dark: #141414;
+  --surface: #1b1b1b;
+  --surface-raised: #252525;
+  --field-bg: #090909;
+  --text: #e2e2e2;
+  --text-muted: #b0b0b0;
+  --text-heading: #ffffff;
+  --border: #393939;
+  --border-strong: #656565;
+  --accent: var(--text-heading);
+  --accent-bg: rgb(255 255 255 / 9%);
+  --accent-bg-strong: rgb(255 255 255 / 18%);
+  --button-bg: #2b2b2b;
+  --button-hover-bg: #414141;
+  --danger: var(--text-heading);
+  --danger-bg: var(--accent-bg-strong);
+  --success: var(--text);
+  --scrim: rgb(0 0 0 / 78%);
+  --shade: rgb(0 0 0 / 32%);
+  --shadow: 0 10px 30px var(--shade);
+  --display-font: Georgia, 'Times New Roman', serif;
+  --radius: 8px;
+  --card-radius: 12px;
+  accent-color: var(--accent);
+  font: 16px/1.5 'Segoe UI', system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -50,12 +59,13 @@ body {
 
 .sidebar {
   position: fixed;
+  z-index: 20;
   top: 0;
   left: 0;
   width: 64px;
   height: 100vh;
   color: var(--text);
-  background: var(--bg);
+  background: var(--panel-dark);
   padding: 24px 12px;
   border-inline: 1px solid var(--border);
   display: flex;
@@ -67,7 +77,7 @@ body {
   box-sizing: border-box;
 }
 
-.sidebar:hover {
+.sidebar:hover, .sidebar:focus-within {
   width: 260px;
 }
 
@@ -88,7 +98,7 @@ body {
   transition: opacity 0.25s ease;
 }
 
-.sidebar:hover .linktext {
+.sidebar:hover .linktext, .sidebar:focus-within .linktext {
   opacity: 1;
 }
 
@@ -130,12 +140,13 @@ body {
   h3,
   h4 {
     color: var(--text-heading);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--display-font);
     font-weight: 600;
   }
 
   h1 {
-    font-size: 56px;
+    font-size: clamp(2rem, 4vw, 3.25rem);
+    line-height: 1.1;
     letter-spacing: 0;
     margin: 32px 0;
   }
@@ -234,7 +245,8 @@ body {
   }
 .sidebar .active {
   font-weight: bold;
-  color: var(--text-heading);
+  background: var(--accent);
+  color: var(--bg);
 }
 
 .sidebar .tabdisplay {
@@ -268,15 +280,6 @@ body {
   .page-content { padding: 18px 14px; }
 }
 
-.menu-button {
-  margin: 15px;
-  padding: 10px 12px;
-  font-size: medium;
-  background-color: transparent;
-  border: transparent;
-  color: var(--text);
-}
-
 .auth-layout {
   min-height: 100vh;
   display: flex;
@@ -290,4 +293,36 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.sidebar a:not(.active):hover { background: var(--surface-raised); }
+.sidebar a > span:first-child { display: flex; font-size: 1.25rem; }
+a { color: var(--accent); text-underline-offset: .2em; }
+:where(button, input, textarea, select) {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: .5rem .8rem;
+}
+:where(button) { cursor: pointer; font-weight: 600; }
+button:where(:enabled:hover) { background: var(--button-hover-bg); }
+:where(button, a, input, textarea, select) {
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+:where([role=alert], .error-message):not(:empty) {
+  border-inline-start: 3px solid var(--accent);
+  background: var(--danger-bg);
+  padding: .6rem .9rem;
+}
+button.primary, .login-container .button-row button, .home-card-link {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+button.primary:enabled:hover, .login-container .button-row button:hover, .home-card-link:hover {
+  background: var(--text);
+  color: var(--bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: .01ms !important; }
 }

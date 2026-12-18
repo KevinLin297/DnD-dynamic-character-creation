@@ -1,3 +1,4 @@
+import CharacterCard from '../components/CharacterCard';
 import LoadingModal from "../components/loading_modal.tsx";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -68,113 +69,24 @@ export default function Char_list() {
                 ) : (
                     <div className="character-grid">
                         {charlist.map((character) => (
-                            <div className="character-card" key={character.id}>
-                                <div className="character-card-top">
-                                    <div className="character-image-box">
-                                        {character.image_url ? (
-                                            <img src={character.image_url} alt={character.name} className="character-card-image" />
-                                        ) : (
-                                            <div className="character-placeholder">No Image</div>
-                                        )}
-                                    </div>
-
-                                    <div className="character-info">
-                                        <div className="character-name-row">
-                                            <h3>{character.name || "Unnamed Character"}</h3>
-                                            <button
-                                                type="button"
-                                                className="character-copy-id"
-                                                aria-label={`Copy ${character.name || "character"} ID`}
-                                                title={copiedCharacterId === String(character.id) ? "Copied" : "Copy character ID"}
-                                                onClick={() => handleCopyCharacterId(character.id)}
-                                            >
-                                                {copiedCharacterId === String(character.id) ? <FiCheck aria-hidden="true" /> : <FiCopy aria-hidden="true" />}
-                                            </button>
-                                        </div>
-
-                                        <p>
-                                            <strong>Level:</strong> {character.level ?? 1}
-                                        </p>
-
-                                        <p>
-                                            <strong>Race:</strong>{" "}
-                                            {character.races?.length ? character.races.join(", ") : "Unknown"}
-                                        </p>
-
-                                        <p>
-                                            <strong>Class:</strong>{" "}
-                                            {character.classes?.length ? character.classes.join(", ") : "Unknown"}
-                                        </p>
-
-                                        <p>
-                                            <strong>Alignment:</strong> {character.alignment || "Unknown"}
-                                        </p>
-
-                                        <div className="character-actions">
-                                            <button
-                                                type="button"
-                                                className="character-action-button"
-                                                onClick={() => navigate(`/play-character/${character.id}`)}
-                                                disabled={editMutation.isPending || removeMutation.isPending}
-                                            >
-                                                Play
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="character-action-button character-edit-button"
-                                                onClick={() => handleEditCharacter(character)}
-                                                disabled={editMutation.isPending || removeMutation.isPending}
-                                            >
-                                                Edit
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                className="character-action-button character-remove-button"
-                                                onClick={() => handleRemoveCharacter(character)}
-                                                disabled={editMutation.isPending || removeMutation.isPending}
-                                            >
-                                                Remove
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <section className="character-abilities" aria-label={`${character.name || "Character"} ability scores`}>
-                                        <h4>Ability Scores</h4>
-                                        <dl className="ability-score-grid">
-                                            <div className="ability-score">
-                                                <dt>STR</dt>
-                                                <dd>{character.str}</dd>
-                                            </div>
-                                            <div className="ability-score">
-                                                <dt>DEX</dt>
-                                                <dd>{character.dex}</dd>
-                                            </div>
-                                            <div className="ability-score">
-                                                <dt>CON</dt>
-                                                <dd>{character.con}</dd>
-                                            </div>
-                                            <div className="ability-score">
-                                                <dt>INT</dt>
-                                                <dd>{character.int}</dd>
-                                            </div>
-                                            <div className="ability-score">
-                                                <dt>WIS</dt>
-                                                <dd>{character.wis}</dd>
-                                            </div>
-                                            <div className="ability-score">
-                                                <dt>CHA</dt>
-                                                <dd>{character.cha}</dd>
-                                            </div>
-                                        </dl>
-                                    </section>
-                                </div>
-
-                                <div className="character-background-section">
-                                    <h4>Background</h4>
-                                    <p>{character.background ? character.background : "No background provided."}</p>
-                                </div>
-                            </div>
+                            <CharacterCard
+                                key={character.id}
+                                character={character}
+                                busy={editMutation.isPending || removeMutation.isPending}
+                                onPlay={() => navigate(`/play-character/${character.id}`)}
+                                onEdit={() => handleEditCharacter(character)}
+                                onRemove={() => handleRemoveCharacter(character)}
+                            >
+                                <button
+                                    type="button"
+                                    className="character-copy-id"
+                                    aria-label={`Copy ${character.name || "character"} ID`}
+                                    title={copiedCharacterId === String(character.id) ? "Copied" : "Copy character ID"}
+                                    onClick={() => handleCopyCharacterId(character.id)}
+                                >
+                                    {copiedCharacterId === String(character.id) ? <FiCheck aria-hidden="true" /> : <FiCopy aria-hidden="true" />}
+                                </button>
+                            </CharacterCard>
                         ))}
                     </div>
                 )}

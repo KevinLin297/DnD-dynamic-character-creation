@@ -1,3 +1,5 @@
+import { abilities } from './player_info';
+import EffectEntries from './EffectEntries';
 import { useRef, useState, type FormEvent } from 'react';
 import type { AbilityName, EditableInfo, PlayAction, PlayEntityKind, SpellLevel } from './player_info';
 import { spellLevels } from './player_info';
@@ -9,15 +11,17 @@ import PopupModal from './popup_modal';
 import ModifierBreakdown from './ModifierBreakdown';
 import EffectsEditorModal from './EffectsEditorModal';
 import { FiEdit3 } from 'react-icons/fi';
+import type { SessionSnapshot } from '../socket';
+import { useEncounterCommand } from '../hooks/useEncounterCommand';
 
-const abilities: AbilityName[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 type LogEntry = { id: number; message: string };
 type RollResult = { id: number; label: string; sides: number; die: number; modifier: number; total: number };
 
-export default function PlayActions({ info, kind }: { info: EditableInfo; kind: PlayEntityKind }) {
+export default function PlayActions({ info, kind, game }: { info: EditableInfo; kind: PlayEntityKind; game?: SessionSnapshot }) {
   const actionMutation = usePlayActionMutation(kind, info.id);
-  const players = usePlayersQuery();
-  const npcs = useNpcsQuery();
+  const players = usePlayersQuery(!game);
+  const npcs = useNpcsQuery(!game);
+  const encounterAction = useEncounterCommand(game);
   const [damage, setDamage] = useState('1');
   const [healing, setHealing] = useState('1');
   const [target, setTarget] = useState('');
@@ -75,8 +79,18 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
       setError('Choose one of your saved characters or NPCs as the target.');
       return;
     }
-    const candidates = targetKind === 'players' ? players.data : npcs.data;
-    const targetName = (candidates || []).find((entry) => String(entry.id) === targetId)?.name || 'Target';
+    const candidates = targetKind === 'players' ? playerTargets : npcTargets;
+    const selected = candidates.find(entry => String(entry.id) === targetId);
+    if (!selected) { setError('Choose an available target.'); return; }
+    const targetName = selected.name || 'Target';
+    if (game) {
+      setError('');
+      encounterAction.mutate({ type: 'damage', targetKind, targetId, amount }, {
+        onSuccess: () => addLog(`Dealt ${amount} damage to ${targetName}.`),
+        onError: err => setError(playActionError(err)),
+      });
+      return;
+    }
     run({ type: 'deal_damage', targetKind, targetId, amount }, `${targetName} took ${amount} damage.`);
   };
 
@@ -121,16 +135,17 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
     setClearedLog([]);
   };
 
-  const playerTargets = (players.data || []).filter((entry) => kind !== 'players' || String(entry.id) !== String(info.id));
-  const npcTargets = (npcs.data || []).filter((entry) => kind !== 'npcs' || String(entry.id) !== String(info.id));
-  const targetLoading = players.isLoading || npcs.isLoading;
-  const targetUnavailable = players.isError || npcs.isError;
-  const pending = actionMutation.isPending;
+  const playerTargets = (game ? game.encounter.players : players.data || []).filter((entry) => kind !== 'players' || String(entry.id) !== String(info.id));
+  const npcTargets = (game ? game.encounter.enemies : npcs.data || []).filter((entry) => kind !== 'npcs' || String(entry.id) !== String(info.id));
+  const targetLoading = !game && (players.isLoading || npcs.isLoading);
+  const targetUnavailable = !game && (players.isError || npcs.isError);
+  const pending = actionMutation.isPending || encounterAction.isPending;
   const controlsDisabled = pending || rollModalOpen || effectsEditor !== null;
+  const actionUsed = Boolean(game?.encounter.actionUsed);
   const diceModifier = diceAbility === 'none' ? 0 : abilityContribution(info, diceAbility).total;
 
   return (
-    <section className="play-action-dashboard" aria-labelledby="play-actions-heading">
+    <section className="play-action-dashboard" data-kind={kind} aria-labelledby="play-actions-heading">
       <div className="play-action-heading">
         <div><p className="play-eyebrow">Live session</p><h3 id="play-actions-heading">Campaign Actions</h3></div>
       </div>
@@ -139,35 +154,58 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
         {!error && message && <p className="play-action-success">{message}</p>}
       </div>
 
-      <div className="play-action-grid">
-        <section className="play-tool-card">
-          <h4>Hit Points</h4>
-          <form onSubmit={(event) => submitAmount(event, 'damage')}><div className="play-inline-control"><input id="self-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={damage} onChange={(event) => setDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled} type="submit">Take damage</button></div></form>
-          <form onSubmit={(event) => submitAmount(event, 'heal')}><div className="play-inline-control"><input id="self-healing" aria-label="Healing" placeholder="Healing" inputMode="numeric" value={healing} onChange={(event) => setHealing(event.target.value)} /><button className="button" disabled={controlsDisabled} type="submit">Heal</button></div></form>
+      <section className="play-effects-layout" aria-label="Character effects">
+        <section className="play-tool-card play-effect-card" aria-label="Statuses">
+          <div className="play-effect-heading">
+            <h4>Statuses</h4><span>{info.statuses.length}</span>
+            <button type="button" className="play-section-edit" aria-label="Edit statuses" disabled={controlsDisabled} onClick={() => setEffectsEditor('statuses')}><FiEdit3 aria-hidden="true" /></button>
+          </div>
+          {info.statuses.length
+            ? <div className="play-status-list"><EffectEntries entries={info.statuses} /></div>
+            : <p className="play-tool-note">No active statuses.</p>}
         </section>
-
-        <section className="play-tool-card">
-          <h4>Deal Damage</h4>
-          <form onSubmit={submitTargetDamage}>
-            <select id="damage-target" aria-label="Owned target" disabled={pending || targetLoading} value={target} onChange={(event) => setTarget(event.target.value)}>
-              <option value="">{targetLoading ? 'Loading targets…' : 'Choose target'}</option>
-              {playerTargets.length > 0 && <optgroup label="Players">{playerTargets.map((entry) => <option key={`players:${entry.id}`} value={`players:${entry.id}`}>{entry.name || 'Unnamed player'}</option>)}</optgroup>}
-              {npcTargets.length > 0 && <optgroup label="NPCs">{npcTargets.map((entry) => <option key={`npcs:${entry.id}`} value={`npcs:${entry.id}`}>{entry.name || 'Unnamed NPC'}</option>)}</optgroup>}
-            </select>
-            <div className="play-inline-control"><input id="target-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={targetDamage} onChange={(event) => setTargetDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled || !target} type="submit">Deal damage</button></div>
-            <div className="play-damage-roll"><select aria-label="Damage die" value={damageDie} onChange={(event) => setDamageDie(Number(event.target.value))}>{DIE_SIZES.filter((sides) => sides <= 20).map((sides) => <option key={sides} value={sides}>d{sides}</option>)}</select><button disabled={controlsDisabled} type="button" onClick={rollDamage}>Roll damage</button></div>
-          </form>
-          {targetUnavailable && <p className="play-tool-note">Some targets could not be loaded. Self actions are still available.</p>}
+        <section className="play-tool-card play-effect-card" aria-label="Passives">
+          <div className="play-effect-heading">
+            <h4>Passives</h4><span>{info.skills.length}</span>
+            <button type="button" className="play-section-edit" aria-label="Edit passives" disabled={controlsDisabled} onClick={() => setEffectsEditor('passives')}><FiEdit3 aria-hidden="true" /></button>
+          </div>
+          {info.skills.length
+            ? <div className="play-skill-actions"><EffectEntries entries={info.skills} /></div>
+            : <p className="play-tool-note">No passives added.</p>}
         </section>
-
-      </div>
-
-      <section className="play-tool-card play-spell-actions">
-        <h4>Spell Slot Controls</h4>
-        <div>{spellLevels.map((level) => <article key={level}><strong>Level {level}</strong><span>{info.spell_slots[level]} available</span><div><button disabled={controlsDisabled || info.spell_slots[level] === 0} type="button" onClick={() => spellAction(level, 'use_spell_slot')}>Use</button><button disabled={controlsDisabled || info.spell_slots[level] >= 99} type="button" onClick={() => spellAction(level, 'restore_spell_slot')}>Restore</button></div></article>)}</div>
       </section>
 
-      <div className="play-roll-layout">
+      <section className="play-combat-group" aria-label="Combat and resources">
+        <div className="play-action-grid">
+          <section className="play-tool-card">
+            <h4>Hit Points</h4>
+            <form onSubmit={(event) => submitAmount(event, 'damage')}><div className="play-inline-control"><input id="self-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={damage} onChange={(event) => setDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled} type="submit">Take damage</button></div></form>
+            <form onSubmit={(event) => submitAmount(event, 'heal')}><div className="play-inline-control"><input id="self-healing" aria-label="Healing" placeholder="Healing" inputMode="numeric" value={healing} onChange={(event) => setHealing(event.target.value)} /><button className="button" disabled={controlsDisabled || actionUsed} type="submit">Heal</button></div></form>
+          </section>
+
+          <section className="play-tool-card">
+            <h4>Deal Damage</h4>
+            <form onSubmit={submitTargetDamage}>
+              <select id="damage-target" aria-label={game ? "Session target" : "Owned target"} disabled={pending || targetLoading} value={target} onChange={(event) => setTarget(event.target.value)}>
+                <option value="">{targetLoading ? 'Loading targets…' : 'Choose target'}</option>
+                {playerTargets.length > 0 && <optgroup label="Players">{playerTargets.map((entry) => <option key={`players:${entry.id}`} value={`players:${entry.id}`}>{entry.name || 'Unnamed player'}</option>)}</optgroup>}
+                {npcTargets.length > 0 && <optgroup label={game ? "Encounter NPCs" : "NPCs"}>{npcTargets.map((entry, index) => <option key={`npcs:${entry.id}`} value={`npcs:${entry.id}`}>{entry.name || 'Unnamed NPC'}{'disposition' in entry && ` (${entry.disposition})`}{'hp' in entry && ` #${index + 1} · ${entry.hp} HP`}</option>)}</optgroup>}
+              </select>
+              <div className="play-inline-control"><input id="target-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={targetDamage} onChange={(event) => setTargetDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled || actionUsed || !target} type="submit">Deal damage</button></div>
+              <div className="play-damage-roll"><select aria-label="Damage die" value={damageDie} onChange={(event) => setDamageDie(Number(event.target.value))}>{DIE_SIZES.filter((sides) => sides <= 20).map((sides) => <option key={sides} value={sides}>d{sides}</option>)}</select><button disabled={controlsDisabled} type="button" onClick={rollDamage}>Roll damage</button></div>
+            </form>
+            {targetUnavailable && <p className="play-tool-note">Some targets could not be loaded. Self actions are still available.</p>}
+          </section>
+
+        </div>
+
+        <section className="play-tool-card play-spell-actions">
+          <h4>Spell Slot Controls</h4>
+          <div>{spellLevels.map((level) => <article key={level}><strong>Level {level}</strong><span>{info.spell_slots[level]} available</span><div><button disabled={controlsDisabled || actionUsed || info.spell_slots[level] === 0} type="button" onClick={() => spellAction(level, 'use_spell_slot')}>Use</button><button disabled={controlsDisabled || info.spell_slots[level] >= 99} type="button" onClick={() => spellAction(level, 'restore_spell_slot')}>Restore</button></div></article>)}</div>
+        </section>
+      </section>
+
+      <section className="play-roll-layout" aria-label="Checks, dice and roll history">
         <section className="play-tool-card"><h4>Ability Checks</h4><div className="play-check-grid">{abilities.map((ability) => { const contribution = abilityContribution(info, ability); return <button disabled={controlsDisabled} key={ability} type="button" onClick={() => makeRoll(`${ability.toUpperCase()} check`, 20, contribution.total)}><strong>{ability.toUpperCase()}</strong><ModifierBreakdown contribution={contribution} /></button>; })}</div></section>
         <section className="play-tool-card play-dice-tray">
           <div className="play-dice-heading"><div><p className="play-eyebrow">Current roll</p><h4>Dice Tray</h4></div>{rollResult && <span>{rollResult.label}</span>}</div>
@@ -204,17 +242,7 @@ export default function PlayActions({ info, kind }: { info: EditableInfo; kind: 
           </div>
           {log.length ? <ol aria-label="Session action log">{log.map((entry) => <li key={entry.id}>{entry.message}</li>)}</ol> : <p className="play-tool-note">{clearedLog.length ? 'The log is cleared. Restore brings back the most recently cleared entries.' : 'Rolls and successful actions appear here for this session.'}</p>}
         </section>
-      </div>
-      <div className="play-effects-layout">
-        <section className="play-tool-card play-effect-card">
-          <div className="play-effect-heading"><h4>Statuses</h4><button type="button" className="play-section-edit" aria-label="Edit statuses" disabled={controlsDisabled} onClick={() => setEffectsEditor('statuses')}><FiEdit3 aria-hidden="true" /></button></div>
-          {info.statuses.length ? <div className="play-status-list">{info.statuses.map((entry) => <article key={entry.clientId}><strong>{entry.name}</strong><div className="play-effect-modifiers">{abilities.filter((ability) => entry[`${ability}_modifier`] !== 0).map((ability) => { const value = entry[`${ability}_modifier`]; return <span className={value > 0 ? 'is-positive' : 'is-negative'} key={ability}>{ability.toUpperCase()} {signed(value)}</span>; })}</div></article>)}</div> : <p className="play-tool-note">No active statuses.</p>}
-        </section>
-        <section className="play-tool-card play-effect-card">
-          <div className="play-effect-heading"><h4>Passives</h4><button type="button" className="play-section-edit" aria-label="Edit passives" disabled={controlsDisabled} onClick={() => setEffectsEditor('passives')}><FiEdit3 aria-hidden="true" /></button></div>
-          {info.skills.length ? <div className="play-skill-actions">{info.skills.map((skill) => <article className="play-passive-entry" key={skill.clientId}><strong>{skill.name}</strong><span>{skill.description}</span><div className="play-effect-modifiers">{abilities.filter((ability) => skill[`${ability}_modifier`] !== 0).map((ability) => { const value = skill[`${ability}_modifier`]; return <span className={value > 0 ? 'is-positive' : 'is-negative'} key={ability}>{ability.toUpperCase()} {signed(value)}</span>; })}</div></article>)}</div> : <p className="play-tool-note">No passives added.</p>}
-        </section>
-      </div>
+      </section>
       <PopupModal
         isOpen={rollModalOpen && Boolean(rollResult)}
         isSuccess

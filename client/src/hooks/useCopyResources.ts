@@ -1,4 +1,4 @@
-import api from '../../api';
+import api from '../api';
 import type { InfoLocation, InventoryItem, PlayEntityKind } from '../components/player_info';
 import { copyItemResponse, copyLocationResponse } from '../validation/character';
 

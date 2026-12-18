@@ -1,6 +1,30 @@
 import { io, type Socket } from 'socket.io-client'
 
+export type TokenSymbol = typeof import('./session/sessionGrid').tokenSymbols[number]
+
+export type Disposition = 'friendly' | 'neutral' | 'enemy'
+export type EncounterNpc = {
+  id: string
+  name: string
+  icon: TokenSymbol
+  cell: number | null
+  hp: number
+  maxHp: number
+  disposition: Disposition
+  sourceNpcId?: string | null
+}
+
 export type SessionSnapshot = {
+  encounter: {
+    dmIcon: TokenSymbol
+    moveUsed: boolean
+    actionUsed: boolean
+    round: number
+    turn: string | null
+    token: string
+    players: { id: string; name: string; icon: TokenSymbol; cell: number | null; hp: number }[]
+    enemies: EncounterNpc[]
+  }
   sessionId: string
   viewer: { role: 'dm' | 'player'; characterId: string | null }
   characterIds: string[]
@@ -9,7 +33,7 @@ export type SessionSnapshot = {
 
 type SessionEvents = {
   'session:snapshot': (snapshot: SessionSnapshot) => void
-  'session:error': (sessionId: string, message: string) => void
+  'session:error': (sessionId: string, message: string, status?: number) => void
   'session:live': (live: boolean) => void
 }
 

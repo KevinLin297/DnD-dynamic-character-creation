@@ -33,7 +33,7 @@ const score = z.number().int().min(0).max(20);
 const hitPoints = z.number().int().min(0).max(LIMITS.hp);
 const list = z.array(string()).max(LIMITS.listItems);
 const modifier = z.number().int().min(-20).max(20);
-const modifiers = {
+export const modifiers = {
   str_modifier: modifier,
   dex_modifier: modifier,
   con_modifier: modifier,
@@ -151,7 +151,22 @@ const playAction = z.discriminatedUnion('type', [
   }).strict(),
 ]);
 
+const disposition = z.enum(['friendly','neutral','enemy']);
+
 export const contracts = {
+  encounter: { params: z.object({ sessionId: z.uuid() }).strict(), body: z.discriminatedUnion('type', [
+    ...['start', 'next', 'finish', 'action'].map(type => z.object({ type: z.literal(type), token: z.uuid() }).strict()),
+    z.object({
+      type: z.literal('icon'), token: z.uuid(), targetId: z.uuid().nullable(),
+      icon: z.enum(['default','shield','moon','star','zap','feather','eye','sun','heart']),
+    }).strict(),
+    z.object({ type: z.literal('move'), token: z.uuid(), targetId: z.uuid(), cell: z.number().int().min(0).max(191) }).strict(),
+    z.object({ type: z.literal('spawn'), token: z.uuid(), name: string().min(1), hp: actionAmount, disposition: disposition.optional() }).strict(),
+    z.object({ type: z.literal('disposition'), token: z.uuid(), targetId: z.uuid(), disposition }).strict(),
+    z.object({ type: z.literal('heal_npc'), token: z.uuid(), targetId: z.uuid(), amount: actionAmount }).strict(),
+    z.object({ type: z.literal('import'), token: z.uuid(), npcId: z.uuid() }).strict(),
+    z.object({ type: z.literal('damage'), token: z.uuid(), targetKind: z.enum(['players','npcs']), targetId: z.uuid(), amount: actionAmount }).strict(),
+  ]) },
   none: { params: noInput, body: noInput },
   infoId: { params: infoParams, body: noInput },
   itemCopy: { params: itemCopyParams, body: noInput },

@@ -1,17 +1,17 @@
+import { abilities } from './player_info';
 import { useEffect, useRef, useState } from 'react';
-import { equipmentSlotLabels, itemTypeSlots, type EditableInfo, type EquipmentSlot, type InventoryItem, type NpcInfo, type PlayerInfo } from './player_info';
+import { equipmentSlotLabels, itemTypeSlots, type EditableInfo, type EquipmentSlot, type InventoryItem } from './player_info';
 import '../pages/Play.css';
 import PlayActions from './PlayActions';
+import type { SessionSnapshot } from '../socket';
 import { healthState as getHealthState, sortInventoryByType } from './playTools';
 import ItemTypeIcon from './ItemTypeIcon';
 import PopupModal from './popup_modal';
 import { playActionError, usePlayActionMutation } from '../hooks/usePlayActions';
 import { FiEdit3, FiPlus } from 'react-icons/fi';
 import SheetSectionEditorModal, { type SheetEditorSection } from './SheetSectionEditorModal';
-import { useSavePlayerMutation } from '../hooks/usePlayers';
-import { useSaveNpcMutation } from '../hooks/useNpcs';
+import { useSaveCharacter } from '../hooks/useSaveCharacter';
 
-const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 
 function Values({ label, values }: { label: string; values: string[] }) {
   return (
@@ -22,11 +22,10 @@ function Values({ label, values }: { label: string; values: string[] }) {
   );
 }
 
-export default function PlayInfo({ info, label }: { info: EditableInfo; label: 'Player' | 'NPC' }) {
+export default function PlayInfo({ info, label, game }: { info: EditableInfo; label: 'Player' | 'NPC'; game?: SessionSnapshot }) {
   const kind = label === 'Player' ? 'players' : 'npcs';
   const equipmentMutation = usePlayActionMutation(kind, info.id);
-  const savePlayer = useSavePlayerMutation();
-  const saveNpc = useSaveNpcMutation();
+  const saveMutation = useSaveCharacter(kind);
   const [equipmentMessage, setEquipmentMessage] = useState('');
   const [equipmentPopupOpen, setEquipmentPopupOpen] = useState(false);
   const [editorSection, setEditorSection] = useState<SheetEditorSection | null>(null);
@@ -52,11 +51,10 @@ export default function PlayInfo({ info, label }: { info: EditableInfo; label: '
       { onError: (error) => { setEquipmentMessage(playActionError(error)); setEquipmentPopupOpen(true); } },
     );
   };
-  const savePending = savePlayer.isPending || saveNpc.isPending;
+  const savePending = saveMutation.isPending;
   const saveSheet = async () => {
     try {
-      if (kind === 'players') await savePlayer.mutateAsync({ player: info as PlayerInfo });
-      else await saveNpc.mutateAsync({ npc: info as NpcInfo });
+      await saveMutation.mutateAsync({ info });
       setSavePopup({ open: true, success: true, message: `${label} saved successfully.` });
     } catch (error) {
       setSavePopup({ open: true, success: false, message: playActionError(error) });
@@ -75,8 +73,7 @@ export default function PlayInfo({ info, label }: { info: EditableInfo; label: '
     };
 
     try {
-      if (kind === 'players') await savePlayer.mutateAsync({ player: updatedInfo as PlayerInfo });
-      else await saveNpc.mutateAsync({ npc: updatedInfo as NpcInfo });
+      await saveMutation.mutateAsync({ info: updatedInfo });
       setItemToDelete(null);
       setSavePopup({ open: true, success: true, message: `${deletedItemName} was removed from the inventory and deleted.` });
     } catch (error) {
@@ -141,7 +138,7 @@ export default function PlayInfo({ info, label }: { info: EditableInfo; label: '
         </section>
       </div>
 
-      <PlayActions info={info} kind={label === 'Player' ? 'players' : 'npcs'} />
+      <PlayActions info={info} kind={kind} game={game} />
 
       <section className="play-details" aria-labelledby="play-details-heading">
         <div className="play-section-heading"><div><p className="play-eyebrow">Reference</p><h2 id="play-details-heading">Character Details</h2></div></div>
