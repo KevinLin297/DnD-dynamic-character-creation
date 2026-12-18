@@ -1,207 +1,50 @@
-# DnD Dynamic Character Creation
+# D&D character creator
 
-## Description
-DnD Dynamic Character Creation is a full-stack web app for creating, generating, saving, editing, and managing Dungeons & Dragons players and NPCs.
-The project combines manual character customization with AI-assisted generation for background and stat allocation, supports image upload for character portraits, and stores persistent data in Supabase.
+A web app for building player characters and NPCs, managing their sheets and sharing character information during game sessions.
 
-The repository is organized as a monorepo with:
-- A React + TypeScript + Vite client
-- An Express server API
+## What you can do
 
-## Features
-- Authentication-aware API requests via Supabase session tokens
-- Separate player (`/create`) and NPC (`/create-npc`) creation forms with:
-	- Core metadata (name, alignment, and gender, plus an NPC-only type)
-	- Ability scores, level, current/max HP, statuses, and level 1–9 spell slots
-	- Background and appearance text
-	- Classes, races, and titles lists
-	- Multi-location relationship entries
-	- Inventory items with type, effectiveness, and ability-score modifiers
-- Reducer-based character state management in the client
-- AI-assisted generation endpoints for:
-	- Background details
-	- Stat allocation support
-- Image upload pipeline to Supabase Storage
-- Full character save/update flow with complete replacement of local cached character
-- Separate player and NPC list pages with TanStack Query for fetching, cache updates, and mutations
-- Delete and edit flows with local storage and query cache synchronization
-- Authenticated read-only play sheets for players and NPCs
+- Create, edit and delete characters in separate player and NPC lists. Add portraits, backgrounds, classes, ability scores, skills, locations and inventory.
+- Request background text or stat suggestions from Gemini. Track equipment, hit points, statuses and spell slots during play.
+- Create or join a session and view roster updates. The server receives Supabase Realtime broadcasts and sends refreshed snapshots to authorized viewers over Socket.IO.
 
-## Tech Stack
-### Frontend
-- React 19
-- TypeScript
-- Vite
-- TanStack Query
-- React Router
-- Axios
-- Supabase JS client
+## Local setup
 
-### Backend
-- Node.js
-- Express
-- Multer (in-memory upload handling)
-- Supabase JS client
-- Google GenAI SDK
+Use Node.js 24 and npm 11.6.2. You also need a compatible Supabase project and a Gemini API key. The server initializes the Gemini client at startup.
 
-### Tooling and Testing
-- ESLint
-- Vitest
+**Database prerequisite.** The [first migration](supabase/migrations/202609190001_split_players_and_npcs.sql) expects existing `characters` and `locations` tables. The migrations alone cannot initialize an empty database. Back up a compatible database and apply pending [migrations](supabase/migrations) in order. Check that Auth, profiles and Realtime are configured. Portraits use public URLs from the `char_images` Storage bucket.
 
-## Planned Features
-- Route-level and field-level API validation (schema-based)
-- Better API versioning and OpenAPI documentation
-- Selective generation
-- Dono-button
-- Richer AI generation controls (tone, campaign style, constraints)
-- Optimistic updates and toast notifications for key mutations
+1. Copy [client/.env.example](client/.env.example) to `client/.env`. Set the API origin to `http://localhost:3001` and provide the Supabase URL and publishable key.
+2. Copy [server/.env.example](server/.env.example) to `server/.env`. Set the matching Supabase URL, server secret and Gemini key. Omit `REDIS_URL` unless using Redis for session roster caching. Keep secrets out of browser variables and version control.
+3. Install dependencies and start the two processes from the repository root in separate terminals.
 
-## Setup Instructions
-### 1. Prerequisites
-- Node.js 24
-- npm 11.6.2
-- A Supabase project (database + auth + storage)
-- A Google GenAI API key
-
-### 2. Clone and Install
-From the repository root:
-
-```bash
-git clone <your-repo-url>
-cd DnD-dynamic-character-creation
-
-cd client
-npm ci
-
-cd ../server
-npm ci
-```
-
-### 3. Configure Environment Variables
-Create env files from the provided examples:
-
-- [client/.env.example](client/.env.example) -> copy to `client/.env`
-- [server/.env.example](server/.env.example) -> copy to `server/.env`
-
-Fill in real values before running.
-
-### 4. Run the Server
-In one terminal:
-
-```bash
+```sh
+# Terminal 1
 cd server
+npm ci
 npm run server
 ```
 
-Server default URL:
-- `http://localhost:3001`
-
-### 5. Run the Client
-In a second terminal:
-
-```bash
+```sh
+# Terminal 2
 cd client
+npm ci
 npm run dev
 ```
 
-Client default URL:
-- `http://localhost:5173`
+Check [API health](http://localhost:3001/health), then open [the client](http://localhost:5173). The server allows this specific development origin. The health check only confirms that Express responds.
 
-## Project Structure
-```text
-DnD-dynamic-character-creation/
-	client/
-		src/
-			components/
-			hooks/
-			pages/
-			reducers/
-	server/
-		auth/
-		services/
-		controllers.js
-		routes.js
-		server.js
-```
+## Code and checks
 
-## API Overview
-Base path: `/api`
+The React and TypeScript client uses reducers for editing and TanStack Query for server data. [Express routes](server/routes.js) handle authenticated requests under `/api` for players, NPCs, profiles, sessions and copying items or locations. The server validates requests and handles uploads.
 
-### Player Routes
-- `GET /players` -> List the current user's players
-- `POST /players` -> Create a player
-- `GET /players/:infoId` -> Fetch a player with locations and inventory
-- `PUT /players/:infoId` -> Update a player
-- `DELETE /players/:infoId` -> Delete a player
-- `GET /players/:infoId/locations` -> Fetch a player's locations
+| Directory | Checks |
+| --- | --- |
+| `client/` | `npm run lint`, `npm test`, `npm run build` |
+| `server/` | `npm test` |
 
-### NPC Routes
-- `GET /npcs` -> List the current user's NPCs
-- `POST /npcs` -> Create an NPC
-- `GET /npcs/:infoId` -> Fetch an NPC with locations and inventory
-- `PUT /npcs/:infoId` -> Update an NPC
-- `DELETE /npcs/:infoId` -> Delete an NPC
-- `GET /npcs/:infoId/locations` -> Fetch an NPC's locations
+## Possible improvements
 
-### Generation Routes
-- `POST /players/generation/{background|stats}`
-- `POST /npcs/generation/{background|stats}`
-
-### Image Route
-- `POST /players/images` -> Upload a player image
-- `POST /npcs/images` -> Upload an NPC image
-
-### Database Migration
-The migrations preserve existing IDs while splitting players and NPCs, then migrate HP to current/max values and add statuses, spell slots, and securely owned inventory items. Apply them through the normal Supabase migration workflow after backing up the database; the application does not apply migrations at runtime.
-
-## Available Scripts
-### Client
-- `npm run dev` -> Start Vite dev server
-- `npm run build` -> Type-check and build production assets
-- `npm run test` -> Run test suite once
-- `npm run test:watch` -> Watch mode tests
-- `npm run lint` -> Run ESLint
-
-### Server
-- `npm run server` -> Start Express server
-- `npm run test` -> Run test suite once
-- `npm run test:watch` -> Watch mode tests
-
-## Testing and Validation
-Suggested validation flow after changes:
-
-```bash
-cd client && npm run build
-cd client && npm run test
-cd ../server && npm run test
-```
-
-Pull requests and pushes to `main` run the same client checks, server tests, and
-container builds automatically through GitHub Actions. CI uses non-production
-placeholder values for the client build and does not require Supabase or Gemini
-secrets.
-
-## Troubleshooting
-- If client requests fail with 401:
-	- Ensure Supabase auth is configured and active
-	- Re-authenticate and verify token-bearing requests
-- If CORS errors occur:
-	- Confirm server allows `http://localhost:5173`
-- If image upload fails:
-	- Verify Supabase storage bucket setup and access policies
-- If generation fails:
-	- Confirm `GEMINI_API_KEY` exists and is valid
-
-## Security Notes
-- Never commit real `.env` files
-- Use least-privilege access where possible
-- Keep service-role credentials server-side only
-
-## Contributing
-1. Create a feature branch.
-2. Make scoped, tested changes.
-3. Run build/tests locally.
-4. Open a pull request with a concise summary.
-
-## License
-No license is currently declared in the root repository. Add one if you plan to distribute publicly.
+- Add a baseline schema and sample records for a fresh Supabase project.
+- Test session reconnection with two browsers, including membership changes during a disconnect.
+- Preview generated changes field by field before applying them to a sheet.
