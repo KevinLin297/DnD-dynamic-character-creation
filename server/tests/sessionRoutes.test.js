@@ -2,8 +2,9 @@ import express from 'express';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import router from '../routes.js';
+import { sessionServiceInstance as sessions } from '../services/sessions.js';
 import { supabase } from '../supabaseAdmin.ts';
 
 const users = { dm: crypto.randomUUID(), player: crypto.randomUUID() };
@@ -59,6 +60,11 @@ beforeAll(async () => {
     }
   });
 }, 30000);
+
+beforeEach(() => {
+  redis.get.mockClear();
+  redis.set.mockClear();
+});
 
 afterAll(async () => {
   vi.unstubAllEnvs();
@@ -243,5 +249,33 @@ it('creates, joins, snapshots, leaves and ends through the session routes', asyn
     }));
   } finally {
     await new Promise(resolve => server.close(resolve));
+  }
+});
+
+it('invalidates a cached roster after direct membership and session deletions', async () => {
+  const { sessionId, joinCode } = await sessions.createSession(users.dm);
+  try {
+    await sessions.joinSession(users.player, joinCode, characterId);
+    expect((await sessions.getSnapshot(sessionId, users.dm)).characterIds).toEqual([characterId]);
+    expect((await sessions.getSnapshot(sessionId, users.player)).characterIds).toEqual([characterId]);
+    expect(redis.set).toHaveBeenCalledOnce();
+
+    await db.query('delete from game_sessions.members where session_id = $1 and character_id = $2',
+      [sessionId, characterId]);
+    await expect(sessions.getSnapshot(sessionId, users.player)).rejects.toMatchObject({ status: 403 });
+    const empty = await sessions.getSnapshot(sessionId, users.dm);
+    expect(empty.characterIds).toEqual([]);
+    expect(empty.encounter.players).toEqual([]);
+    expect(await sessions.listSessions(users.player)).toEqual([]);
+
+    await sessions.joinSession(users.player, joinCode, characterId);
+    expect((await sessions.getSnapshot(sessionId, users.player)).characterIds).toEqual([characterId]);
+    await db.query('delete from game_sessions.sessions where id = $1', [sessionId]);
+    await expect(sessions.getSnapshot(sessionId, users.player)).rejects.toMatchObject({ status: 404 });
+    expect(await sessions.listSessions(users.player)).toEqual([]);
+    const rows = await db.query('select character_id from game_sessions.members where character_id = $1', [characterId]);
+    expect(rows.rows).toEqual([]);
+  } finally {
+    await db.query('delete from game_sessions.sessions where id = $1', [sessionId]);
   }
 });

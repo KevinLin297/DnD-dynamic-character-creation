@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyNpc, createEmptyPlayer } from '../src/components/player_info';
 
 const { apiPostMock } = vi.hoisted(() => ({ apiPostMock: vi.fn() }));
@@ -7,6 +7,7 @@ vi.mock('../src/api', () => ({ default: { post: apiPostMock } }));
 import { GENERATION_UNAVAILABLE_MESSAGE, runGenerationWorkflow } from '../src/services/generate';
 
 describe('generation failure behavior', () => {
+  afterEach(() => vi.restoreAllMocks());
   beforeEach(() => { apiPostMock.mockReset(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 
   it.each([['players', createEmptyPlayer()], ['npcs', createEmptyNpc()]])('preserves a %s draft and reports a sanitized 503', async (kind, draft) => {

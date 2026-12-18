@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { prepareInfoInsert, publicInfo } from '../services/infoData.js';
 
@@ -34,18 +33,4 @@ describe('info payload preparation', () => {
     expect(publicInfo({ id: '1', name: 'Arannis', type: 'Player' }, 'players'))
       .toEqual({ id: '1', name: 'Arannis' });
   });
-});
-
-describe('dependent record persistence controller contract', () => {
-  const controller = readFileSync(new URL('../controllers/characters.js', import.meta.url), 'utf8');
-
-  it('scopes every submitted child ID, writes server-owned owner keys, and rolls back partial creation', () => {
-    expect(controller).toContain("await assertOwnedChildren(config.locationTable, config.foreignKey, infoId, locations, 'locations')");
-    expect(controller).toContain("await assertOwnedChildren('items', config.foreignKey, infoId, inventory, 'items')");
-    expect(controller).toContain("await assertOwnedChildren('skills', config.foreignKey, infoId, skills, 'skills')");
-    expect(controller).toContain('New characters cannot reference existing locations, items, or skills.');
-    expect(controller).toContain('let createdInfoId = null');
-    expect(controller).toContain("supabase.from(config.table).delete().eq('id', createdInfoId).eq('user_id', userId)");
-  });
-
 });

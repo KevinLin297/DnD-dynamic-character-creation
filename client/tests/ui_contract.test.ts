@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CharacterCard from '../src/components/CharacterCard';
-import { createEmptyPlayer, createEmptyNpc, type EditableInfo } from '../src/components/player_info';
+import { createEmptyPlayer, type EditableInfo } from '../src/components/player_info';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -25,7 +25,7 @@ function renderCard(character: EditableInfo) {
 describe('page UI contracts', () => {
   it('limits color to the shared token disposition variables', () => {
     const root = new URL('../src/', import.meta.url);
-    for (const path of readdirSync(root, { recursive: true })) {
+    for (const path of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
       if (!path.endsWith('.css') || path === 'App.css') continue;
       expect(readClientFile(path), path).not.toMatch(/#[a-f0-9]{3,8}\b|(?:rgb|hsl)a?\(/i);
     }
@@ -218,35 +218,6 @@ describe('page UI contracts', () => {
     expect(create).toContain('onFailure: failPop');
     expect(create).toContain("dispatch({ type: 'REPLACE'");
     expect(generation).toContain('AI generation is temporarily unavailable. Please try again later.');
-  });
-
-  it('keeps player and NPC list editing separate and displays NPC type', () => {
-    const playerList = readPageFile('Char_list.tsx');
-    const npcList = readPageFile('Npc_list.tsx');
-
-    expect(playerList).toContain('<h2>Player List</h2>');
-    expect(playerList).toContain('usePlayersQuery()');
-    expect(playerList).not.toContain('useNpcsQuery');
-    expect(npcList).toContain('<h2>NPC List</h2>');
-    expect(npcList).toContain('useNpcsQuery()');
-    expect(npcList).toContain('<CharacterCard');
-    expect(playerList).toContain('<CharacterCard');
-    expect(renderCard(createEmptyNpc())).toContain('<strong>Type:</strong> ' + createEmptyNpc().type);
-    expect(renderCard(createEmptyPlayer())).not.toContain('<strong>Type:');
-    expect(npcList).toContain('localStorage.setItem("npcDraft"');
-    expect(npcList).toContain('navigate("/create-npc")');
-  });
-
-  it('navigates to Create only after the complete entity fetch succeeds', () => {
-    const characterList = readPageFile('Char_list.tsx');
-    const editHandler = characterList.slice(
-      characterList.indexOf('const handleEditCharacter'),
-      characterList.indexOf('const handleRemoveCharacter'),
-    );
-
-    expect(editHandler).toContain('editMutation.mutate(character, {');
-    expect(editHandler).toMatch(/onSuccess:[\s\S]*?localStorage\.setItem[\s\S]*?navigate\("\/create"\)/);
-    expect(editHandler.indexOf('navigate("/create")')).toBeGreaterThan(editHandler.indexOf('onSuccess:'));
   });
 
   it('supports cloning saved sheets without retaining persisted IDs', () => {

@@ -51,11 +51,11 @@ describe('session play tools', () => {
 
   it('sorts inventory by the configured item type order and then by name', () => {
     const base = createEmptyPlayer().inventory;
-    const item = (clientId: string, name: string, item_type: 'Weapon' | 'Potion') => ({
+    const item = (clientId: string, name: string, item_type: 'Weapon' | 'Consumable') => ({
       id: '', clientId, name, item_type, description: '', quantity: 1,
       str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 0,
     });
-    const items = [...base, item('potion', 'Healing', 'Potion'), item('z', 'Zweihander', 'Weapon'), item('a', 'Axe', 'Weapon')];
+    const items = [...base, item('potion', 'Healing', 'Consumable'), item('z', 'Zweihander', 'Weapon'), item('a', 'Axe', 'Weapon')];
 
     expect(sortInventoryByType(items).map((entry) => entry.name)).toEqual(['Axe', 'Zweihander', 'Healing']);
     expect(items.map((entry) => entry.name)).toEqual(['Healing', 'Zweihander', 'Axe']);
