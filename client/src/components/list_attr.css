@@ -8,8 +8,8 @@
   gap: 16px;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.02);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .list-input-row {
@@ -17,11 +17,6 @@
   grid-template-columns: minmax(0, 1fr) 90px;
   align-items: center;
   gap: 10px;
-}
-
-.list-label {
-  text-align: right;
-  white-space: nowrap;
 }
 
 .list-control {
@@ -70,7 +65,7 @@
   gap: 8px;
   padding: 0 4px 0 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .list-item {
@@ -96,7 +91,7 @@
 }
 
 .xicon {
-  color: red;
+  color: var(--danger);
   height: 26px;
   width: 26px;
 }
@@ -108,5 +103,5 @@
   opacity: 0.65;
   font-size: 0.9rem;
   border: 1px dashed var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }

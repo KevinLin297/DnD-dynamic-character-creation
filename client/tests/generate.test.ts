@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEmptyPlayer } from '../src/components/player_info';
 
 const { apiPostMock } = vi.hoisted(() => ({ apiPostMock: vi.fn() }));
-vi.mock('../api', () => ({ default: { post: apiPostMock } }));
+vi.mock('../src/api', () => ({ default: { post: apiPostMock } }));
 
-import { CharacterGenerationError, complete_character_generation } from '../src/hooks/generate';
+import { CharacterGenerationError, complete_character_generation } from '../src/services/generate';
 import { recommendedSpellSlots } from '../src/components/spellSlots';
 
 function completePlayer() {

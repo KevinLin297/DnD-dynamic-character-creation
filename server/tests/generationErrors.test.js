@@ -14,7 +14,7 @@ import {
   generate_npc_stats,
   generate_player_background,
   generate_player_stats,
-} from '../controllers.js';
+} from '../controllers/generation.js';
 
 function response() {
   const res = { status: vi.fn(), json: vi.fn() };

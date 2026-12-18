@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import api from '../../api';
+import api from '../api';
 import { supabase } from '../supabaseClient';
 
 export function profileQueryOptions(userId: string | null | undefined) {

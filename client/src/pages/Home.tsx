@@ -15,6 +15,7 @@ export default function Home() {
                 <p className="home-intro">
                     Create and manage your Dungeons & Dragons players and NPCs in separate, focused lists.
                 </p>
+                <Link className="home-card-link" to="/session">Host or join a session</Link>
             </section>
 
             <section className="home-actions" aria-labelledby="home-actions-heading">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import validChar from '../src/hooks/validChar';
+import validChar from '../src/validation/validChar';
 
 const scores = (overrides: Partial<{ str: number; dex: number; con: number; int: number; wis: number; cha: number }> = {}) => ({
   str: 10,
@@ -12,6 +12,16 @@ const scores = (overrides: Partial<{ str: number; dex: number; con: number; int:
 });
 
 describe('validChar', () => {
+  it('only counts the six abilities when passed a complete sheet', () => {
+    const sheet = { ...scores(), max_hp: 30, current_hp: 30, name: 'Rook' };
+    expect(validChar(sheet, 30, 3, ['Fighter'])).toBe('valid');
+  });
+
+  it('checks title-case classes and the absolute ability cap', () => {
+    expect(validChar(scores(), 10, 2, ['Wizard', 'Rogue'])).toContain('requires at least 13 int');
+    expect(validChar(scores({ dex: 21 }), 10, 19, ['Rogue'])).toContain('Ability scores exceed');
+  });
+
   it('accepts valid scores and hit points', () => {
     expect(validChar(scores(), 6, 1, ['Wizard'])).toBe('valid');
   });

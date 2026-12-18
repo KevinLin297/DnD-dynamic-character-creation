@@ -1,18 +1,20 @@
+import { useSaveCharacter } from '../hooks/useSaveCharacter';
+import { abilities } from '../components/player_info';
 import './Create.css';
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import axios from 'axios';
 import { BiX } from 'react-icons/bi';
 import { FiCopy, FiEdit3 } from 'react-icons/fi';
 import ListAttr from '../components/list_attr.tsx';
-import validChar from '../hooks/validChar.tsx';
+import validChar from '../validation/validChar';
 import LoadingModal from '../components/loading_modal.tsx';
-import { runGenerationWorkflow, type InfoKind } from '../hooks/generate.tsx';
+import { runGenerationWorkflow, type InfoKind } from '../services/generate.ts';
 import type { AbilityName, EditableInfo, InventoryItem, NpcAction, NpcField, PlayerAction, PlayerField } from '../components/player_info.ts';
 import { classOptions, itemTypeOptions, npcTypeOptions, spellLevels } from '../components/player_info.ts';
 import PopupModal from '../components/popup_modal.tsx';
 import EntryListEditor, { type NameDescriptionEntry } from '../components/EntryListEditor.tsx';
-import { fetchPlayer, useSavePlayerMutation } from '../hooks/usePlayers.ts';
-import { fetchNpc, useSaveNpcMutation } from '../hooks/useNpcs.ts';
+import { fetchPlayer } from '../hooks/usePlayers.ts';
+import { fetchNpc } from '../hooks/useNpcs.ts';
 import {
   npcReducer,
   normalizeNpc,
@@ -70,8 +72,7 @@ export function CreatePage({ kind }: CreatePageProps) {
     return editableInfoFields.includes(value as PlayerField | NpcField);
   };
 
-  const savePlayerMutation = useSavePlayerMutation();
-  const saveNpcMutation = useSaveNpcMutation();
+  const saveMutation = useSaveCharacter(kind);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [popup, setpopup] = useState(false);
@@ -127,7 +128,7 @@ export function CreatePage({ kind }: CreatePageProps) {
   const rollFeedbackTimeout = useRef<number | null>(null);
 
   const[imageFile, setImageFile] = useState<File | null>(null);
-  const saveloading = savePlayerMutation.isPending || saveNpcMutation.isPending;
+  const saveloading = saveMutation.isPending;
 
   const rollAllAbilities = () => {
     const rolledAbilities = rollAbilities();
@@ -172,7 +173,7 @@ export function CreatePage({ kind }: CreatePageProps) {
   const changeHandler = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, type } = e.target;
     let { value } = e.target;
-    if (['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(name)) {
+    if (abilities.some(ability => ability === name)) {
       if (parseInt(value) > 20) {
         value = '20';
       }
@@ -563,9 +564,7 @@ export function CreatePage({ kind }: CreatePageProps) {
     }
 
     try {
-      const savedInfo = isNpc
-        ? await saveNpcMutation.mutateAsync({ npc: normalizeNpc(charInfo), imageFile })
-        : await savePlayerMutation.mutateAsync({ player: normalizePlayer(charInfo), imageFile });
+      const savedInfo = await saveMutation.mutateAsync({ info: charInfo, imageFile });
 
       dispatch({ type: 'REPLACE', info: savedInfo } as PlayerAction | NpcAction);
       setImageFile(null);
@@ -905,7 +904,7 @@ export function CreatePage({ kind }: CreatePageProps) {
               <fieldset className="inventory-modifiers">
                 <legend>Ability modifiers <span>Optional</span></legend>
                 <div className="inventory-modifier-grid">
-                  {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ability) => (
+                  {abilities.map((ability) => (
                     <label className="inventory-modifier-cell" key={ability}>
                       <span>{ability.toUpperCase()}</span>
                       <input aria-label={`${ability.toUpperCase()} item modifier`} className="form-input" disabled={saveloading || loading} type="number" min={-VALIDATION_LIMITS.modifier} max={VALIDATION_LIMITS.modifier} value={itemDraft[`${ability}_modifier`]} onChange={(event) => updateItemNumber(`${ability}_modifier`, event.target.value)} />
@@ -941,7 +940,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                       </div>
                       <div className="inventory-card-details">
                         <dl className="inventory-card-modifiers">
-                          {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ability) => (
+                          {abilities.map((ability) => (
                             <div className={item[`${ability}_modifier`] === 0 ? 'is-neutral' : ''} key={ability}>
                               <dt>{ability.toUpperCase()}</dt>
                               <dd className={item[`${ability}_modifier`] > 0 ? 'is-positive' : item[`${ability}_modifier`] < 0 ? 'is-negative' : 'is-neutral'}>{item[`${ability}_modifier`] >= 0 ? '+' : ''}{item[`${ability}_modifier`]}</dd>

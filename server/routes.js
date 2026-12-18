@@ -3,28 +3,19 @@ import multer from 'multer';
 import { SessionError } from './services/sessions.js';
 import { authMiddleware } from './auth/authMiddleware.js';
 import {
-  delete_npc,
-  delete_player,
   generate_npc_background,
   generate_npc_stats,
   generate_player_background,
   generate_player_stats,
-  get_copy_item,
-  get_copy_location,
-  get_npc,
-  get_npc_locations,
-  get_player,
-  get_player_locations,
+} from './controllers/generation.js';
+import {
   get_profile,
   get_profile_picture,
   put_profile_picture,
-  list_npcs,
-  list_players,
-  play_npc_action,
-  play_player_action,
-  save_npc,
-  save_player,
   submit_image,
+} from './controllers/profile.js';
+import {
+  list_sessions,
   create_session,
   resume_session,
   update_encounter,
@@ -32,7 +23,23 @@ import {
   leave_session,
   delete_session,
   get_session_snapshot,
-} from './controllers.js';
+} from './controllers/sessions.js';
+import {
+  delete_npc,
+  delete_player,
+  get_copy_item,
+  get_copy_location,
+  get_npc,
+  get_npc_locations,
+  get_player,
+  get_player_locations,
+  list_npcs,
+  list_players,
+  play_npc_action,
+  play_player_action,
+  save_npc,
+  save_player,
+} from './controllers/characters.js';
 import { validate, validateImage, validationErrorHandler } from './validation/middleware.js';
 import { contracts, LIMITS } from './validation/schemas.js';
 
@@ -49,22 +56,13 @@ router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item);
 router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location);
 
 
-function registerSessionRoutes(path, handlers) {
-  router.post(path, validate(contracts.none), handlers.create);
-  router.post(`${path}/:sessionId/resume`, validate(contracts.sessionId), resume_session);
-  router.post(`${path}/join`, validate(contracts.sessionJoin), handlers.join);
-  router.get(`${path}/:sessionId`, validate(contracts.sessionId), handlers.playerInfo);
-  router.delete(`${path}/:sessionId/members/me`, validate(contracts.sessionId), handlers.leavePlayer);
-  router.delete(`${path}/:sessionId`, validate(contracts.sessionId), handlers.deleteSession);
-}
-
-registerSessionRoutes('/sessions', {
-  create: create_session,
-  join: join_session,
-  playerInfo: get_session_snapshot,
-  leavePlayer: leave_session,
-  deleteSession: delete_session,
-});
+router.get('/sessions', validate(contracts.none), list_sessions);
+router.post('/sessions', validate(contracts.none), create_session);
+router.post('/sessions/:sessionId/resume', validate(contracts.sessionId), resume_session);
+router.post('/sessions/join', validate(contracts.sessionJoin), join_session);
+router.get('/sessions/:sessionId', validate(contracts.sessionId), get_session_snapshot);
+router.delete('/sessions/:sessionId/members/me', validate(contracts.sessionId), leave_session);
+router.delete('/sessions/:sessionId', validate(contracts.sessionId), delete_session);
 router.post('/sessions/:sessionId/encounter', validate(contracts.encounter), update_encounter);
 
 function registerInfoRoutes(path, handlers) {

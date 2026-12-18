@@ -14,10 +14,17 @@ import {
   playActionResponse,
   playerSavePayload,
   saveResponse,
+  statsGenerationPayload,
   statsResponse,
 } from '../src/validation/character';
 
 describe('client character validation', () => {
+  it('allocates generation bonuses at the same levels as character validation', () => {
+    const points = [3, 4, 8, 12, 16, 19, 20].map(level =>
+      statsGenerationPayload({ ...createEmptyPlayer(), level }).ASbonuses);
+    expect(points).toEqual([0, 1, 2, 3, 4, 5, 5]);
+  });
+
   it('accepts only effectiveness integers in the persisted range', () => {
     expect(['0', '7', '100'].map(parseEffectivenessInput)).toEqual([0, 7, 100]);
     for (const value of ['', '1.5', '-1', '+1', '1e2', ' 7', '7 ', '101', 'abc']) {

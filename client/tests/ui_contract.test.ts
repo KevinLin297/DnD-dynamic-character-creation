@@ -1,4 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import CharacterCard from '../src/components/CharacterCard';
+import { createEmptyPlayer, createEmptyNpc, type EditableInfo } from '../src/components/player_info';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const readPageFile = (fileName: string) => readFileSync(
@@ -11,7 +15,33 @@ const readClientFile = (relativePath: string) => readFileSync(
   'utf8',
 );
 
+function renderCard(character: EditableInfo) {
+  const noop = () => {};
+  return renderToStaticMarkup(createElement(CharacterCard, {
+    character, busy: true, onPlay: noop, onEdit: noop, onRemove: noop,
+  }));
+}
+
 describe('page UI contracts', () => {
+  it('limits color to the shared token disposition variables', () => {
+    const root = new URL('../src/', import.meta.url);
+    for (const path of readdirSync(root, { recursive: true })) {
+      if (!path.endsWith('.css') || path === 'App.css') continue;
+      expect(readClientFile(path), path).not.toMatch(/#[a-f0-9]{3,8}\b|(?:rgb|hsl)a?\(/i);
+    }
+    const palette = readClientFile('App.css');
+    for (const side of ['friendly', 'enemy', 'neutral']) {
+      expect(palette).toContain('--token-' + side + ': #');
+      expect(readPageFile('Session.css')).toContain('var(--token-' + side + ')');
+    }
+    const monochrome = palette.replace(/--token-(friendly|neutral|enemy): #[a-f0-9]{6};/gi, '');
+    for (const match of monochrome.matchAll(/#(\w\w)(\w\w)(\w\w)\b|rgb\((\d+) (\d+) (\d+)/g)) {
+      const [r, g, b] = match.slice(match[1] ? 1 : 4);
+      expect(r).toBe(g);
+      expect(g).toBe(b);
+    }
+  });
+
   it('uses a centered, muted auth switch prompt on login and sign up', () => {
     const login = readPageFile('Login.tsx');
     const signUp = readPageFile('Sign_In.tsx');
@@ -20,7 +50,7 @@ describe('page UI contracts', () => {
     expect(login).toContain('className="auth-switch-prompt"');
     expect(signUp).toContain('className="auth-switch-prompt"');
     expect(styles).toMatch(/\.auth-switch-prompt\s*\{[^}]*text-align:\s*center/s);
-    expect(styles).toMatch(/\.auth-switch-prompt a\s*\{[^}]*color:\s*#[0-9a-f]{6}/is);
+    expect(styles).toMatch(/\.auth-switch-prompt a\s*\{[^}]*color:\s*var\(--accent\)/is);
     expect(styles).toContain('.auth-switch-prompt a:focus-visible');
   });
 
@@ -56,10 +86,10 @@ describe('page UI contracts', () => {
   });
 
   it('isolates character list portraits and gives both actions matching dimensions', () => {
-    const characterList = readPageFile('Char_list.tsx');
+    const characterList = renderCard({ ...createEmptyPlayer(), image_url: '/portrait.png' });
     const styles = readPageFile('Char_list.css');
 
-    expect(characterList).toContain('className="character-card-image"');
+    expect(characterList).toContain('class="character-card-image"');
     expect(characterList).toContain('character-action-button character-edit-button');
     expect(characterList).toContain('character-action-button character-remove-button');
     expect(styles).toMatch(/\.character-image-box\s*\{[^}]*width:\s*248px[^}]*height:\s*248px/s);
@@ -68,17 +98,17 @@ describe('page UI contracts', () => {
   });
 
   it('places Level below the character name and renders all six ability scores directly', () => {
-    const characterList = readPageFile('Char_list.tsx');
+    const characterList = renderCard({ ...createEmptyPlayer(), str: 11, dex: 12, con: 13, int: 14, wis: 15, cha: 16 });
     const styles = readPageFile('Char_list.css');
     const levelPosition = characterList.indexOf('<strong>Level:');
     const racePosition = characterList.indexOf('<strong>Race:');
 
     expect(levelPosition).toBeGreaterThan(characterList.indexOf('<h3>'));
     expect(levelPosition).toBeLessThan(racePosition);
-    expect(characterList).toContain('className="character-abilities"');
-    for (const ability of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
-      expect(characterList).toContain(`<dd>{character.${ability}}</dd>`);
-    }
+    expect(characterList).toContain('class="character-abilities"');
+    ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].forEach((ability, index) => {
+      expect(characterList).toContain(`<dt>${ability}</dt><dd>${11 + index}</dd>`);
+    });
     expect(styles).toContain('.ability-score-grid');
     expect(styles).toMatch(/\.character-abilities\s*\{[^}]*height:\s*248px/s);
     expect(styles).toMatch(/\.ability-score-grid\s*\{[^}]*grid-template-rows:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
@@ -91,8 +121,8 @@ describe('page UI contracts', () => {
     const createStyles = readPageFile('Create.css');
     const listStyles = readClientFile('components/list_attr.css');
 
-    expect(appStyles).toContain('--field-bg: #0d0f12');
-    expect(appStyles).toContain("font: 18px/145% 'Trebuchet MS'");
+    expect(appStyles).toContain('--field-bg: #090909');
+    expect(appStyles).toContain("font: 16px/1.5 'Segoe UI'");
     expect(createStyles).toMatch(/\.form \.form-select,[\s\S]*?\.form \.form-input\s*\{[^}]*height:\s*40px[^}]*background:\s*var\(--field-bg\)/s);
     expect(createStyles).toMatch(/\.list-attr-group\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
     expect(listStyles).toMatch(/\.list-attr\s*\{[^}]*width:\s*100%[^}]*min-height:\s*292px/s);
@@ -159,14 +189,14 @@ describe('page UI contracts', () => {
   it('drives save progress and action disabling from the live mutation state', () => {
     const create = readPageFile('Create.tsx');
 
-    expect(create).toContain('const saveloading = savePlayerMutation.isPending || saveNpcMutation.isPending;');
+    expect(create).toContain('const saveloading = saveMutation.isPending;');
     expect(create).toContain('<LoadingModal isOpen={saveloading} description="Saving character..." />');
     expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => save()}');
     expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => handlegenerate()}');
     expect(create).toContain("disabled={saveloading || loading} type='reset'");
     expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action remove-button"');
     expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action edit-button"');
-    expect(create).toMatch(/const validationResult = validChar[\s\S]*?if \(validationResult != "valid"\)[\s\S]*?return;[\s\S]*?saveNpcMutation\.mutateAsync/);
+    expect(create).toMatch(/const validationResult = validChar[\s\S]*?if \(validationResult != "valid"\)[\s\S]*?return;[\s\S]*?saveMutation\.mutateAsync/);
   });
 
   it('keeps player and NPC creation separate', () => {
@@ -183,7 +213,7 @@ describe('page UI contracts', () => {
 
   it('shows the sanitized failure popup for 503 errors before replacing the draft', () => {
     const create = readPageFile('Create.tsx');
-    const generation = readClientFile('hooks/generate.tsx');
+    const generation = readClientFile('services/generate.ts');
     expect(create).toContain('runGenerationWorkflow({');
     expect(create).toContain('onFailure: failPop');
     expect(create).toContain("dispatch({ type: 'REPLACE'");
@@ -199,7 +229,10 @@ describe('page UI contracts', () => {
     expect(playerList).not.toContain('useNpcsQuery');
     expect(npcList).toContain('<h2>NPC List</h2>');
     expect(npcList).toContain('useNpcsQuery()');
-    expect(npcList).toContain('<strong>Type:</strong> {npc.type}');
+    expect(npcList).toContain('<CharacterCard');
+    expect(playerList).toContain('<CharacterCard');
+    expect(renderCard(createEmptyNpc())).toContain('<strong>Type:</strong> ' + createEmptyNpc().type);
+    expect(renderCard(createEmptyPlayer())).not.toContain('<strong>Type:');
     expect(npcList).toContain('localStorage.setItem("npcDraft"');
     expect(npcList).toContain('navigate("/create-npc")');
   });
@@ -346,7 +379,8 @@ describe('page UI contracts', () => {
     expect(play).toContain("item.description || 'No description provided.'");
     expect(play.indexOf('<ItemTypeIcon type={item.item_type}')).toBeLessThan(play.indexOf("<h4>{item.name || 'Unnamed item'}</h4>"));
     expect(play.indexOf("<h4>{item.name || 'Unnamed item'}</h4>")).toBeLessThan(play.indexOf('className="play-item-type"'));
-    expect(play).toContain("const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;");
+    expect(play).toContain('abilities.map(');
+    expect(readClientFile('components/player_info.ts')).toContain("export const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;");
     expect(styles).toMatch(/\.play-inventory-icon\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px/s);
     expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*grid-template-columns:\s*repeat\(3/s);
     expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*width:\s*100%[^}]*padding:\s*0/s);
@@ -373,8 +407,8 @@ describe('page UI contracts', () => {
     expect(play).toContain('title="Delete inventory item?"');
     expect(play).toContain("inventory: info.inventory.filter((item) => item.clientId !== itemToDelete.clientId)");
     expect(play).toContain('itemId === deletedItemId ? null : itemId');
-    expect(play).toContain("await savePlayer.mutateAsync({ player: updatedInfo as PlayerInfo })");
-    expect(play).toContain("await saveNpc.mutateAsync({ npc: updatedInfo as NpcInfo })");
+    expect(play).toContain('const saveMutation = useSaveCharacter(kind)');
+    expect(play).toContain('await saveMutation.mutateAsync({ info: updatedInfo })');
     expect(play).toContain("aria-label={`Delete ${item.name || 'inventory item'}`}");
     expect(play).toContain("savePending ? 'Deleting…' : 'Delete item'");
     expect(styles).toMatch(/\.play-delete-item\s*,\s*\.play-confirm-delete\s*\{/s);
@@ -392,11 +426,25 @@ describe('page UI contracts', () => {
     expect(editor).toContain("section: 'statuses' | 'passives'");
     expect(editor).toContain("section === 'statuses' ? <EntryListEditor");
     expect(styles).toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*overflow-y:\s*auto[^}]*\}/s);
-    expect(styles).toMatch(/\.play-status-list article, \.play-passive-entry\s*\{[^}]*justify-items:\s*center[^}]*text-align:\s*center/s);
+    expect(styles).toMatch(/\.play-status-list article, \.play-skill-actions article\s*\{[^}]*text-align:\s*left/s);
     expect(styles).toMatch(/\.play-spell-actions article\s*\{[^}]*justify-items:\s*center[^}]*text-align:\s*center/s);
     expect(styles).not.toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*scrollbar-gutter/s);
     expect(styles).not.toMatch(/\.play-spell-actions > div\s*\{[^}]*scrollbar-gutter/s);
     expect(styles).not.toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*border:/s);
+  });
+
+  it('keeps session effects distinct, portrait aligned and drawer headings centered', () => {
+    const session = readPageFile('Session.css');
+    const play = readPageFile('Play.css');
+    const actions = readClientFile('components/PlayActions.tsx');
+    expect(actions).toContain('<span>{info.statuses.length}</span>');
+    expect(actions).toContain('<span>{info.skills.length}</span>');
+    expect(play).toContain('grid-template-rows: auto auto 1fr');
+    expect(play).toMatch(/\.play-effect-card\s*\{[^}]*border-color: var\(--border-strong\)/);
+    expect(session).not.toMatch(/\.player-play-display :is\([^)]*\.play-tool-card/);
+    expect(session).toMatch(/\.player-play-display \.play-header\s*\{[^}]*align-items: stretch/);
+    expect(session).toContain('grid-template-columns: 44px minmax(0, 1fr) 44px');
+    expect(session).toContain('.session-lobby h1, .session-status h1 { text-align: center; }');
   });
 
   it('shows full-width locations with two cards visible before scrolling in play', () => {
@@ -530,7 +578,7 @@ describe('page UI contracts', () => {
     expect(create).toContain("abilitiesRolled ? ' is-rolled' : ''");
     expect(create).toContain('rollCharacterHitPoints(charInfo.classes, charInfo.level, rolledAbilities.con)');
     expect(create).toContain('window.setTimeout(() =>');
-    expect(styles).toMatch(/\.ability-roll-button\.is-rolled\s*\{[^}]*background:\s*#15181c/s);
+    expect(styles).toMatch(/\.ability-roll-button\.is-rolled\s*\{[^}]*background:\s*var\(--panel-dark\)/s);
     expect(create).toContain('signed(abilityModifier(charInfo[key]))');
     expect(styles).toMatch(/\.name-description-sections\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/s);
     expect(styles).toMatch(/\.create-form-actions\s*\{[^}]*position:\s*sticky/s);

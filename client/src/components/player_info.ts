@@ -1,12 +1,9 @@
-export type AbilityName =
-  | "str"
-  | "dex"
-  | "con"
-  | "int"
-  | "wis"
-  | "cha";
+export const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+export type AbilityName = typeof abilities[number];
 
-export type AbilityModifiers = Record<AbilityName, number>;
+export function abilityBonusPoints(level: number) {
+  return [4, 8, 12, 16, 19].filter(threshold => level >= threshold).length;
+}
 
 export const itemTypeOptions = [
   "Weapon",
@@ -66,47 +63,29 @@ export const spellLevels = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as cons
 export type SpellLevel = (typeof spellLevels)[number];
 export type SpellSlots = Record<SpellLevel, number>;
 
-export type InventoryItem = {
-  id: string;
+type Modifiers = Record<`${AbilityName}_modifier`, number>;
+
+type NamedEffect = Modifiers & {
   clientId: string;
   name: string;
-  item_type: ItemType;
+};
+
+export type StatusEffect = NamedEffect;
+
+type StoredEffect = NamedEffect & {
+  id: string;
   description: string;
+};
+
+export type Skill = StoredEffect;
+
+export type InventoryItem = StoredEffect & {
+  item_type: ItemType;
   quantity: number;
-  str_modifier: number;
-  dex_modifier: number;
-  con_modifier: number;
-  int_modifier: number;
-  wis_modifier: number;
-  cha_modifier: number;
   effectiveness: number;
 };
 
-export type Skill = {
-  id: string;
-  clientId: string;
-  name: string;
-  description: string;
-  str_modifier: number;
-  dex_modifier: number;
-  con_modifier: number;
-  int_modifier: number;
-  wis_modifier: number;
-  cha_modifier: number;
-};
-
-export type StatusEffect = {
-  clientId: string;
-  name: string;
-  str_modifier: number;
-  dex_modifier: number;
-  con_modifier: number;
-  int_modifier: number;
-  wis_modifier: number;
-  cha_modifier: number;
-};
-
-type SharedInfo = {
+type SharedInfo = Record<AbilityName, number> & {
   id: string;
   name: string;
   gender: string;
@@ -114,12 +93,6 @@ type SharedInfo = {
   background: string;
   image_url: string;
   image_path: string;
-  str: number;
-  dex: number;
-  con: number;
-  int: number;
-  wis: number;
-  cha: number;
   current_hp: number;
   max_hp: number;
   level: number;

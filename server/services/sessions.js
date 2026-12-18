@@ -23,6 +23,9 @@ export const sessionServiceInstance = {
     encounter(sessionId, userId, command) {
         return callSessionFunction('session_encounter', { p_session: sessionId, p_user: userId, p_command: command });
     },
+    listSessions(userId) {
+        return callSessionFunction('list_game_sessions', { p_user: userId });
+    },
     createSession(userId) {
         return callSessionFunction('create_game_session', { p_user: userId });
     },

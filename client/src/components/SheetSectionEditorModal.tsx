@@ -1,10 +1,10 @@
+import { abilities } from './player_info';
 import { useState } from 'react';
 import axios from 'axios';
 import { BiX } from 'react-icons/bi';
-import { itemTypeOptions, type EditableInfo, type InfoLocation, type InventoryItem, type NpcInfo, type PlayerInfo, type PlayEntityKind } from './player_info';
+import { itemTypeOptions, type EditableInfo, type InfoLocation, type InventoryItem, type PlayEntityKind } from './player_info';
 import { itemError, locationError, normalizeItem, normalizeLocation, VALIDATION_LIMITS } from '../validation/character';
-import { useSavePlayerMutation } from '../hooks/usePlayers';
-import { useSaveNpcMutation } from '../hooks/useNpcs';
+import { useSaveCharacter } from '../hooks/useSaveCharacter';
 
 export type SheetEditorSection = 'background' | 'locations' | 'inventory';
 
@@ -15,7 +15,6 @@ type Props = {
   onClose: () => void;
 };
 
-const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 const sectionTitle: Record<SheetEditorSection, string> = { background: 'Edit Background', locations: 'Add or Edit Location', inventory: 'Add or Edit Item' };
 
 export default function SheetSectionEditorModal({ info, kind, section, onClose }: Props) {
@@ -24,15 +23,13 @@ export default function SheetSectionEditorModal({ info, kind, section, onClose }
   const [locationDraft, setLocationDraft] = useState<InfoLocation>(() => normalizeLocation());
   const [itemDraft, setItemDraft] = useState<InventoryItem>(() => normalizeItem());
   const [error, setError] = useState('');
-  const savePlayer = useSavePlayerMutation();
-  const saveNpc = useSaveNpcMutation();
-  const pending = savePlayer.isPending || saveNpc.isPending;
+  const saveMutation = useSaveCharacter(kind);
+  const pending = saveMutation.isPending;
 
   const persist = async (updatedInfo: EditableInfo) => {
     setError('');
     try {
-      if (kind === 'players') await savePlayer.mutateAsync({ player: updatedInfo as PlayerInfo });
-      else await saveNpc.mutateAsync({ npc: updatedInfo as NpcInfo });
+      await saveMutation.mutateAsync({ info: updatedInfo });
       onClose();
     } catch (saveError) {
       setError(axios.isAxiosError(saveError) && typeof saveError.response?.data?.error === 'string'

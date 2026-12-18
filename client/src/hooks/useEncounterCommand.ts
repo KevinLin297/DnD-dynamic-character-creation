@@ -1,11 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
-import api from '../../api'
-import type { SessionSnapshot } from '../socket'
+import api from '../api'
+import type { SessionSnapshot, TokenSymbol, Disposition } from '../socket'
 import { useSessionStore } from '../stores/sessionStore'
 
 type Command =
-  | { type: 'start' | 'next' | 'finish' }
-  | { type: 'spawn'; name: string; hp: number }
+  | { type: 'start' | 'next' | 'finish' | 'action' }
+  | { type: 'icon'; targetId: string | null; icon: TokenSymbol }
+  | { type: 'move'; targetId: string; cell: number }
+  | { type: 'spawn'; name: string; hp: number; disposition?: Disposition }
+  | { type: 'disposition'; targetId: string; disposition: Disposition }
+  | { type: 'heal_npc'; targetId: string; amount: number }
   | { type: 'import'; npcId: string }
   | { type: 'damage'; targetKind: 'players' | 'npcs'; targetId: string; amount: number }
 

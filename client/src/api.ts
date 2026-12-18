@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { supabase } from './src/supabaseClient';
+import { signOutAndClearDrafts, supabase } from './supabaseClient';
 
 
 const api = axios.create({
@@ -20,11 +20,7 @@ api.interceptors.response.use(
     (response) => response,
     async (error) => {
         if (error.response?.status === 401) {
-            await supabase.auth.signOut();
-            localStorage.removeItem('user');
-            localStorage.removeItem('characters');
-            localStorage.removeItem('playerDraft');
-            localStorage.removeItem('npcDraft');
+            await signOutAndClearDrafts();
             window.dispatchEvent(new Event('auth-expired'));
         }
 

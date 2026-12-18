@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { from, storage } = vi.hoisted(() => ({ from: vi.fn(), storage: { from: vi.fn() } }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => ({ from, storage })) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
-import { get_profile, get_profile_picture, put_profile_picture } from '../controllers.js';
+import { get_profile, get_profile_picture, put_profile_picture } from '../controllers/profile.js';
 
 it('saves replacement portraits to the signed-in user’s path and reads them back', async () => {
   const bucket = {

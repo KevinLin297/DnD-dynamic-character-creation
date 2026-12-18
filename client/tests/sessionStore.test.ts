@@ -28,3 +28,21 @@ it('watches again on reconnect, clears lost access, and cleans up on navigation'
   expect(useSessionStore.getState().sessionId).toBeNull()
   expect(useSessionStore.getState().game).toBeNull()
 })
+
+it.each([403, 404])('clears revoked tables and ignores stale snapshots after status %i', status => {
+  const events = socket as unknown as EventEmitter
+  const stop = useSessionStore.getState().watch('table')
+  const game = { sessionId: 'table' }
+  events.emit('session:snapshot', game)
+  events.emit('session:error', 'previous', 'Session not found', status)
+  expect(useSessionStore.getState().game).toEqual(game)
+  events.emit('session:error', 'table', 'Failed read', 500)
+  expect(useSessionStore.getState().ended).toBe(false)
+  useSessionStore.getState().retry()
+  events.emit('session:snapshot', game)
+  events.emit('session:error', 'table', 'No access', status)
+  events.emit('session:snapshot', game)
+  expect(useSessionStore.getState()).toMatchObject({ ended: true, live: false, game: null })
+  stop()
+  expect(useSessionStore.getState().ended).toBe(false)
+})

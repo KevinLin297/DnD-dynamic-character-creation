@@ -5,7 +5,7 @@ const { apiDeleteMock, apiGetMock } = vi.hoisted(() => ({
   apiDeleteMock: vi.fn(),
   apiGetMock: vi.fn(),
 }));
-vi.mock('../api', () => ({ default: { delete: apiDeleteMock, get: apiGetMock } }));
+vi.mock('../src/api', () => ({ default: { delete: apiDeleteMock, get: apiGetMock } }));
 
 import {
   clearMatchingNpcDraft,

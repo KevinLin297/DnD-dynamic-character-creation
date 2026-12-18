@@ -2,10 +2,9 @@ import { useState } from 'react';
 import axios from 'axios';
 import { BiX } from 'react-icons/bi';
 import EntryListEditor, { type NameDescriptionEntry } from './EntryListEditor';
-import type { EditableInfo, NpcInfo, PlayerInfo, PlayEntityKind } from './player_info';
+import type { EditableInfo, PlayEntityKind } from './player_info';
 import { normalizeSkill, normalizeStatus } from '../validation/character';
-import { useSavePlayerMutation } from '../hooks/usePlayers';
-import { useSaveNpcMutation } from '../hooks/useNpcs';
+import { useSaveCharacter } from '../hooks/useSaveCharacter';
 
 type Props = {
   info: EditableInfo;
@@ -17,9 +16,8 @@ type Props = {
 export default function EffectsEditorModal({ info, kind, section, onClose }: Props) {
   const [draft, setDraft] = useState(() => ({ ...info, statuses: [...info.statuses], skills: [...info.skills] }));
   const [error, setError] = useState('');
-  const savePlayer = useSavePlayerMutation();
-  const saveNpc = useSaveNpcMutation();
-  const pending = savePlayer.isPending || saveNpc.isPending;
+  const saveMutation = useSaveCharacter(kind);
+  const pending = saveMutation.isPending;
 
   const addStatus = (entry: NameDescriptionEntry) => {
     setDraft((current) => ({ ...current, statuses: [...current.statuses, normalizeStatus(entry)] }));
@@ -32,8 +30,7 @@ export default function EffectsEditorModal({ info, kind, section, onClose }: Pro
   const save = async () => {
     setError('');
     try {
-      if (kind === 'players') await savePlayer.mutateAsync({ player: draft as PlayerInfo });
-      else await saveNpc.mutateAsync({ npc: draft as NpcInfo });
+      await saveMutation.mutateAsync({ info: draft });
       onClose();
     } catch (saveError) {
       setError(axios.isAxiosError(saveError) && typeof saveError.response?.data?.error === 'string'
