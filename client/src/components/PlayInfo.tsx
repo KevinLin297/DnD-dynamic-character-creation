@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { equipmentSlotLabels, itemTypeSlots, type EditableInfo, type EquipmentSlot, type InventoryItem, type NpcInfo, type PlayerInfo } from './player_info';
 import '../pages/Play.css';
 import PlayActions from './PlayActions';
+import type { SessionSnapshot } from '../socket';
 import { healthState as getHealthState, sortInventoryByType } from './playTools';
 import ItemTypeIcon from './ItemTypeIcon';
 import PopupModal from './popup_modal';
@@ -22,7 +23,7 @@ function Values({ label, values }: { label: string; values: string[] }) {
   );
 }
 
-export default function PlayInfo({ info, label }: { info: EditableInfo; label: 'Player' | 'NPC' }) {
+export default function PlayInfo({ info, label, game }: { info: EditableInfo; label: 'Player' | 'NPC'; game?: SessionSnapshot }) {
   const kind = label === 'Player' ? 'players' : 'npcs';
   const equipmentMutation = usePlayActionMutation(kind, info.id);
   const savePlayer = useSavePlayerMutation();
@@ -141,7 +142,7 @@ export default function PlayInfo({ info, label }: { info: EditableInfo; label: '
         </section>
       </div>
 
-      <PlayActions info={info} kind={label === 'Player' ? 'players' : 'npcs'} />
+      <PlayActions info={info} kind={label === 'Player' ? 'players' : 'npcs'} game={game} />
 
       <section className="play-details" aria-labelledby="play-details-heading">
         <div className="play-section-heading"><div><p className="play-eyebrow">Reference</p><h2 id="play-details-heading">Character Details</h2></div></div>

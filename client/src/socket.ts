@@ -1,6 +1,13 @@
 import { io, type Socket } from 'socket.io-client'
 
 export type SessionSnapshot = {
+  encounter: {
+    round: number
+    turn: string | null
+    token: string
+    players: { id: string; name: string; hp: number }[]
+    enemies: { id: string; name: string; hp: number; maxHp: number }[]
+  }
   sessionId: string
   viewer: { role: 'dm' | 'player'; characterId: string | null }
   characterIds: string[]

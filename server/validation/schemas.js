@@ -152,6 +152,12 @@ const playAction = z.discriminatedUnion('type', [
 ]);
 
 export const contracts = {
+  encounter: { params: z.object({ sessionId: z.uuid() }).strict(), body: z.discriminatedUnion('type', [
+    ...['start', 'next', 'finish'].map(type => z.object({ type: z.literal(type), token: z.uuid() }).strict()),
+    z.object({ type: z.literal('spawn'), token: z.uuid(), name: string().min(1), hp: actionAmount }).strict(),
+    z.object({ type: z.literal('import'), token: z.uuid(), npcId: z.uuid() }).strict(),
+    z.object({ type: z.literal('damage'), token: z.uuid(), targetKind: z.enum(['players','npcs']), targetId: z.uuid(), amount: actionAmount }).strict(),
+  ]) },
   none: { params: noInput, body: noInput },
   infoId: { params: infoParams, body: noInput },
   itemCopy: { params: itemCopyParams, body: noInput },

@@ -48,8 +48,8 @@ export async function savePlayer({ player, imageFile }: SavePlayerInput): Promis
   return saveResponse(response.data, 'players');
 }
 
-export function usePlayersQuery() {
-  return useQuery({ queryKey: playerListQueryKey, queryFn: fetchPlayers });
+export function usePlayersQuery(enabled = true) {
+  return useQuery({ queryKey: playerListQueryKey, queryFn: fetchPlayers, enabled });
 }
 
 export function useEditPlayerMutation() {

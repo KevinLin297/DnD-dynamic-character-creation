@@ -26,6 +26,8 @@ import {
   save_player,
   submit_image,
   create_session,
+  resume_session,
+  update_encounter,
   join_session,
   leave_session,
   delete_session,
@@ -49,6 +51,7 @@ router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.location
 
 function registerSessionRoutes(path, handlers) {
   router.post(path, validate(contracts.none), handlers.create);
+  router.post(`${path}/:sessionId/resume`, validate(contracts.sessionId), resume_session);
   router.post(`${path}/join`, validate(contracts.sessionJoin), handlers.join);
   router.get(`${path}/:sessionId`, validate(contracts.sessionId), handlers.playerInfo);
   router.delete(`${path}/:sessionId/members/me`, validate(contracts.sessionId), handlers.leavePlayer);
@@ -62,6 +65,7 @@ registerSessionRoutes('/sessions', {
   leavePlayer: leave_session,
   deleteSession: delete_session,
 });
+router.post('/sessions/:sessionId/encounter', validate(contracts.encounter), update_encounter);
 
 function registerInfoRoutes(path, handlers) {
   const create = path === '/players' ? contracts.playerCreate : contracts.npcCreate;

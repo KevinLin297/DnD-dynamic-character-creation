@@ -12,8 +12,12 @@ export default function Session() {
   const players = usePlayersQuery()
   const [characterId, setCharacterId] = useState('')
   const [joinCode, setJoinCode] = useState('')
+  const [resumeId, setResumeId] = useState('')
   const enter = useMutation({
-    mutationFn: async (mode: 'create' | 'join') => {
+    mutationFn: async (mode: 'create' | 'join' | 'resume') => {
+      if (mode === 'resume') {
+        return (await api.post<{ sessionId: string }>(`/api/sessions/${encodeURIComponent(resumeId.trim())}/resume`)).data
+      }
       const path = mode === 'create' ? '/api/sessions' : '/api/sessions/join'
       const body = mode === 'join' ? { characterId, joinCode: joinCode.trim().toUpperCase() } : undefined
       return (await api.post<{ sessionId: string }>(path, body)).data
@@ -28,6 +32,12 @@ export default function Session() {
         <h2>Host a session</h2>
         <p>Take the Dungeon Master seat and invite players with a join code.</p>
         <button disabled={enter.isPending} onClick={() => enter.mutate('create')}>Create session</button>
+        <form className="resume-session" onSubmit={event => { event.preventDefault(); enter.mutate('resume') }}>
+          <label>Session ID<input required placeholder="Paste your session ID" spellCheck={false}
+            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+            value={resumeId} onChange={event => setResumeId(event.target.value.trim())} /></label>
+          <button disabled={enter.isPending || !resumeId}>Resume session</button>
+        </form>
       </section>
       <form onSubmit={event => { event.preventDefault(); enter.mutate('join') }}>
         <GiDiceTwentyFacesTwenty aria-hidden="true" />

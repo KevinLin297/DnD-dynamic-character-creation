@@ -433,6 +433,7 @@ async function saveInfo(req, res, kind) {
       }
     }
     if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+    if (error.code === 'PT409') return res.status(409).json({ error: error.message });
     if (isMissingSkillsSchemaError(error)) return res.status(503).json({ error: 'Skills storage is not ready. Apply the pending database migration and try again.' });
     console.error(`Error saving ${config.singular}:`, error);
     return res.status(500).json({ error: `Failed to save ${config.singular}` });
@@ -581,12 +582,10 @@ async function playAction(req, res, kind) {
       const { data: target, error: targetError } = await fetchOwnedPlayRow(targetConfig, action.targetId, userId);
       if (targetError) throw targetError;
       if (!target) return res.status(404).json({ error: 'Damage target not found' });
-      const { data: updatedTarget, error: updateError } = await updatePlayRow(
-        targetConfig,
-        action.targetId,
-        userId,
-        applyPlayAction(target, { type: 'damage', amount: action.amount }),
-      );
+      const { data: updatedTarget, error: updateError } = await supabase.rpc('damage_owned_target', {
+        p_user: userId, p_actor: actorId, p_kind: kind, p_target: action.targetId,
+        p_target_kind: action.targetKind, p_amount: action.amount,
+      });
       if (updateError) throw updateError;
       return res.json({
         actor: { kind, ...publicPlayState(actor) },
@@ -612,6 +611,7 @@ async function playAction(req, res, kind) {
     return res.json({ actor: { kind, ...publicPlayState(updatedActor) } });
   } catch (error) {
     if (error instanceof PlayActionError) return res.status(error.status).json({ error: error.message });
+    if (['PT409','PT404'].includes(error.code)) return res.status(Number(error.code.slice(2))).json({ error: error.message });
     console.error(`Error applying ${config.singular} play action:`, error);
     return res.status(500).json({ error: `Failed to update ${config.singular}` });
   }
@@ -620,6 +620,17 @@ async function playAction(req, res, kind) {
 export async function create_session(req, res) {
   const { sessionId, joinCode } = await sessionService.createSession(req.user.id);
   return res.status(201).json({ sessionId, joinCode });
+}
+
+export async function update_encounter(req, res) {
+  const { sessionId } = req.validated.params;
+  await sessionService.encounter(sessionId, req.user.id, req.validated.body);
+  return res.status(204).end();
+}
+
+export async function resume_session(req, res) {
+  const result = await sessionService.resumeSession(req.validated.params.sessionId, req.user.id);
+  return res.json(result);
 }
 
 export async function join_session(req, res) {

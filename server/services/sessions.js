@@ -20,8 +20,14 @@ async function callSessionFunction(name, args) {
 }
 
 export const sessionServiceInstance = {
+    encounter(sessionId, userId, command) {
+        return callSessionFunction('session_encounter', { p_session: sessionId, p_user: userId, p_command: command });
+    },
     createSession(userId) {
         return callSessionFunction('create_game_session', { p_user: userId });
+    },
+    resumeSession(sessionId, userId) {
+        return callSessionFunction('resume_game_session', { p_session: sessionId, p_user: userId });
     },
     joinSession(userId, joinCode, characterId) {
         return callSessionFunction('join_game_session', {

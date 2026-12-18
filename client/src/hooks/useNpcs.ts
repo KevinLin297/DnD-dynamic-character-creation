@@ -64,8 +64,8 @@ export async function saveNpc({ npc, imageFile }: SaveNpcInput): Promise<NpcInfo
   return saveResponse(response.data, 'npcs');
 }
 
-export function useNpcsQuery() {
-  return useQuery({ queryKey: npcListQueryKey, queryFn: fetchNpcs });
+export function useNpcsQuery(enabled = true) {
+  return useQuery({ queryKey: npcListQueryKey, queryFn: fetchNpcs, enabled });
 }
 
 export function useEditNpcMutation() {
