@@ -158,6 +158,7 @@ export async function complete_character_generation<T extends EditableInfo>(
     }
   }
 
+  if (!updated.level) updated.level = Math.max(1, updated.classes.length);
   if (abilities.some(key => updated[key] === 0) || updated.max_hp === 0) {
     try {
       const result = await generate_stats(updated, kind);

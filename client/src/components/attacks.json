@@ -1,0 +1,38 @@
+{
+  "blade": {
+    "name": "Blade",
+    "damage": "Slashing",
+    "reach": 5,
+    "die": 10
+  },
+  "bow": {
+    "name": "Bow",
+    "damage": "Piercing",
+    "reach": 80,
+    "die": 8
+  },
+  "ember": {
+    "name": "Ember Lance",
+    "damage": "Fire",
+    "reach": 30,
+    "die": 12,
+    "spell": true,
+    "description": "Hurl a lance of flame at one nearby creature."
+  },
+  "frost": {
+    "name": "Frost Needle",
+    "damage": "Cold",
+    "reach": 60,
+    "die": 10,
+    "spell": true,
+    "description": "Send a shard of ice at one distant creature."
+  },
+  "storm": {
+    "name": "Storm Arc",
+    "damage": "Lightning",
+    "reach": 90,
+    "die": 8,
+    "spell": true,
+    "description": "Strike one creature with a bolt of lightning."
+  }
+}

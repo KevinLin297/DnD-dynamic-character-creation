@@ -95,7 +95,8 @@ export default function PlayInfo({ info, label, game }: { info: EditableInfo; la
 
   return (
     <article className="play-sheet">
-      <div className="play-save-actions"><button className="button" type="button" disabled={savePending || equipmentMutation.isPending} onClick={saveSheet}>{savePending ? `Saving ${label}…` : `Save ${label}`}</button></div>
+      {game && <PlayActions info={info} kind={kind} game={game} />}
+      {!game && <div className="play-save-actions"><button className="button" type="button" disabled={savePending || equipmentMutation.isPending} onClick={saveSheet}>{savePending ? `Saving ${label}…` : `Save ${label}`}</button></div>}
       <header className="play-header">
         <div className="play-portrait-column">
           {info.image_url ? <img src={info.image_url} alt={`${info.name || label} portrait`} /> : <div className="play-no-image">No portrait</div>}
@@ -138,7 +139,7 @@ export default function PlayInfo({ info, label, game }: { info: EditableInfo; la
         </section>
       </div>
 
-      <PlayActions info={info} kind={kind} game={game} />
+      {!game && <PlayActions info={info} kind={kind} />}
 
       <section className="play-details" aria-labelledby="play-details-heading">
         <div className="play-section-heading"><div><p className="play-eyebrow">Reference</p><h2 id="play-details-heading">Character Details</h2></div></div>

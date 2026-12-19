@@ -1,3 +1,4 @@
+import { rollSave, rollDamage } from '../services/combatRolls.js';
 import { supabase } from '../supabaseAdmin.ts';
 import { checkInfoAccess } from '../services/infoAccess.js';
 import { prepareInfoInsert, publicInfo } from '../services/infoData.js';
@@ -205,7 +206,7 @@ export async function get_copy_location(req, res) {
 }
 
 async function fetchOwnedPlayRow(config, infoId, userId) {
-  return supabase.from(config.table).select('id,current_hp,max_hp,statuses,spell_slots,equipped_items')
+  return supabase.from(config.table).select('id,classes,level,current_hp,max_hp,statuses,spell_slots,equipped_items')
     .eq('id', infoId).eq('user_id', userId).maybeSingle();
 }
 
@@ -224,6 +225,16 @@ async function playAction(req, res, kind) {
     if (actorError) throw actorError;
     if (!actor) return res.status(404).json({ error: `${config.singular} not found` });
 
+    if (action.type === 'death_save') {
+      if (kind !== 'players') throw new PlayActionError('Only players roll death saves.', 400);
+      const roll = rollSave();
+      const { data, error } = await supabase.rpc('player_death_save', {
+        p_user: userId, p_player: actorId, p_token: action.token ?? null, p_roll: roll,
+      });
+      if (error) throw error;
+      return res.json({ actor: { kind, ...publicPlayState(data) }, roll });
+    }
+    if (actor.current_hp <= 0 && actor.max_hp > 0) throw new PlayActionError('Downed characters cannot act.');
     if (action.type === 'deal_damage') {
       if (action.targetKind === kind && String(action.targetId) === String(actorId)) {
         return res.status(400).json({ error: 'Choose another character as the damage target.' });
@@ -232,14 +243,19 @@ async function playAction(req, res, kind) {
       const { data: target, error: targetError } = await fetchOwnedPlayRow(targetConfig, action.targetId, userId);
       if (targetError) throw targetError;
       if (!target) return res.status(404).json({ error: 'Damage target not found' });
-      const { data: updatedTarget, error: updateError } = await supabase.rpc('damage_owned_target', {
+      if (target.current_hp <= 0) throw new PlayActionError('Choose a living target.');
+      const roll = rollDamage(action.attack);
+      if (action.slot) applyPlayAction(actor, { type: 'use_spell_slot', level: action.slot });
+      const { data: result, error: updateError } = await supabase.rpc('attack_owned_target', {
+        p_slot: action.slot ?? null,
         p_user: userId, p_actor: actorId, p_kind: kind, p_target: action.targetId,
-        p_target_kind: action.targetKind, p_amount: action.amount,
+        p_target_kind: action.targetKind, p_amount: roll,
       });
       if (updateError) throw updateError;
       return res.json({
-        actor: { kind, ...publicPlayState(actor) },
-        target: { kind: action.targetKind, ...publicPlayState(updatedTarget) },
+        roll,
+        actor: { kind, ...publicPlayState(result.actor) },
+        target: { kind: action.targetKind, ...publicPlayState(result.target) },
       });
     }
 

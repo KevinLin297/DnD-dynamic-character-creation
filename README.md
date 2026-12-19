@@ -2,6 +2,8 @@
 
 A web app for building player characters and NPCs, managing their sheets and sharing character information during game sessions.
 
+Use [Game rules](GAME_RULES.md) as the implementation reference for character generation, stats, movement, attacks and spells.
+
 ## What you can do
 
 - Create, edit and delete characters in separate player and NPC lists. Add portraits, backgrounds, classes, ability scores, skills, locations and inventory.

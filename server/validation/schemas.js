@@ -1,3 +1,5 @@
+import { recommendedSpellSlots } from '../services/spellSlots.ts';
+import attacks from '../services/attacks.json' with { type: 'json' };
 import { z } from 'zod';
 
 export const LIMITS = Object.freeze({
@@ -104,6 +106,10 @@ const sharedInfo = {
 };
 
 const validHp = (value, context) => {
+  const caps = recommendedSpellSlots(value);
+  for (const [level, count] of Object.entries(value.spell_slots)) {
+    if (count > caps[level]) context.addIssue({ code: 'custom', path: ['spell_slots', level], message: 'Spell slots exceed class and level capacity.' });
+  }
   if (value.current_hp > value.max_hp) context.addIssue({ code: 'custom', path: ['current_hp'], message: 'Current HP cannot exceed Max HP' });
 };
 const writableInfo = z.object(sharedInfo).strict().superRefine(validHp);
@@ -134,7 +140,18 @@ const locationCopyParams = z.object({ ownerKind: z.enum(['players', 'npcs']), lo
 const actionAmount = z.number().int().min(1).max(LIMITS.hp);
 const statusValue = string(LIMITS.statusText).min(1);
 const spellLevel = z.enum(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+const attackFields = {
+  attack: z.enum(Object.keys(attacks)).default('bow'),
+  slot: spellLevel.optional(),
+};
+function validateAttack(value, context) {
+  const profile = attacks[value.attack];
+  if (Boolean(profile.spell) !== Boolean(value.slot)) {
+    context.addIssue({ code: 'custom', message: 'Invalid spell slot for this attack.' });
+  }
+}
 const playAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('death_save'), token: z.uuid().optional() }).strict(),
   z.object({ type: z.literal('damage'), amount: actionAmount }).strict(),
   z.object({ type: z.literal('heal'), amount: actionAmount }).strict(),
   z.object({ type: z.literal('add_status'), status }).strict(),
@@ -147,8 +164,8 @@ const playAction = z.discriminatedUnion('type', [
     type: z.literal('deal_damage'),
     targetKind: z.enum(['players', 'npcs']),
     targetId: id,
-    amount: actionAmount,
-  }).strict(),
+    ...attackFields,
+  }).strict().superRefine(validateAttack),
 ]);
 
 const disposition = z.enum(['friendly','neutral','enemy']);
@@ -165,7 +182,7 @@ export const contracts = {
     z.object({ type: z.literal('disposition'), token: z.uuid(), targetId: z.uuid(), disposition }).strict(),
     z.object({ type: z.literal('heal_npc'), token: z.uuid(), targetId: z.uuid(), amount: actionAmount }).strict(),
     z.object({ type: z.literal('import'), token: z.uuid(), npcId: z.uuid() }).strict(),
-    z.object({ type: z.literal('damage'), token: z.uuid(), targetKind: z.enum(['players','npcs']), targetId: z.uuid(), amount: actionAmount }).strict(),
+    z.object({ type: z.literal('damage'), token: z.uuid(), targetKind: z.enum(['players','npcs']), targetId: z.uuid(), actorId: z.uuid().optional(), ...attackFields }).strict().superRefine(validateAttack),
   ]) },
   none: { params: noInput, body: noInput },
   infoId: { params: infoParams, body: noInput },

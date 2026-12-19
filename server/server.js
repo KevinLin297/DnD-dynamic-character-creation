@@ -36,9 +36,17 @@ const PORT = process.env.PORT || 3001;
 const httpServer = createServer(app);
 const io = new Server(httpServer, { cors: corsOptions, transports: ['websocket'] });
 io.use(authenticateSocket);
-attachSessionUpdates(io);
 
+function onListenError(error) {
+    if (error.code !== 'EADDRINUSE') throw error;
+    console.error(`Port ${PORT} is already in use. Use the running server, stop it before restarting, or set PORT to a free port and update the client's VITE_API_URL.`);
+    process.exitCode = 1;
+}
+
+httpServer.once('error', onListenError);
 httpServer.listen(PORT, () => {
+    httpServer.off('error', onListenError);
+    attachSessionUpdates(io);
     console.log(`Server is running on port ${PORT}`);
 });
 

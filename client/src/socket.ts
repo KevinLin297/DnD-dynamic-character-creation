@@ -11,6 +11,7 @@ export type EncounterNpc = {
   hp: number
   maxHp: number
   disposition: Disposition
+  slots?: Record<string, number>
   sourceNpcId?: string | null
 }
 
@@ -21,6 +22,7 @@ export type SessionSnapshot = {
     actionUsed: boolean
     round: number
     turn: string | null
+    npcTurn?: string | null
     token: string
     players: { id: string; name: string; icon: TokenSymbol; cell: number | null; hp: number }[]
     enemies: EncounterNpc[]

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPlayAction, itemFitsSlot, PlayActionError, publicPlayState } from '../services/playActions.js';
 
 const row = () => ({
-  id: 'player-1',
+  id: 'player-1', classes: ['Wizard'], level: 3,
   current_hp: 8,
   max_hp: 10,
   statuses: [{ name: 'Blessed', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 1, cha_modifier: 0 }],
@@ -54,6 +54,7 @@ describe('play action state transitions', () => {
   });
 
   it('returns only authoritative play fields', () => {
-    expect(publicPlayState({ ...row(), user_id: 'secret', background: 'private detail' })).toEqual(row());
+    const { classes, level, ...expected } = row();
+    expect(publicPlayState({ ...row(), user_id: 'secret', background: 'private detail' })).toEqual(expected);
   });
 });

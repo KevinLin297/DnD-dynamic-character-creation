@@ -15,8 +15,8 @@ export default function PartyPanel({ game, inspect, openNpc }: { openNpc?: (id: 
   function picker(id: string, name: string, icon: TokenSymbol) {
     if (!isDm && id !== game.viewer.characterId) return null
     return <>
-      <button className="edit-icon" aria-label={`Change icon for ${name}`} aria-expanded={editing === id}
-        onClick={() => setEditing(editing === id ? '' : id)}><FiEdit3 /> Icon</button>
+      <button title="Change icon" className="edit-icon" aria-label={`Change icon for ${name}`} aria-expanded={editing === id}
+        onClick={() => setEditing(editing === id ? '' : id)}><FiEdit3 /></button>
       {editing === id && <div className="token-picker" role="group" aria-label={`Icon for ${name}`}>
         {tokenSymbols.map(symbol => <button key={symbol} disabled={change.isPending}
           title={symbol} aria-label={symbol} aria-pressed={symbol === (icon ?? 'default')}
@@ -34,19 +34,18 @@ export default function PartyPanel({ game, inspect, openNpc }: { openNpc?: (id: 
       <div className="roster-entry"><b><TokenIcon icon={dmIcon} label="DM" /></b>Dungeon Master</div>
       {picker('dm', 'Dungeon Master', dmIcon)}
     </div>
-    <p>Select a name to inspect its token on the map.</p>
     {mapTokens(game).map(token => <div className="party-row" key={token.id}>
       <button className="roster-entry" onClick={() => inspect(token.id)}>
-        <b data-disposition={token.disposition}><TokenIcon icon={token.icon} label={token.label} /></b>
+        <b data-disposition={token.disposition}><TokenIcon corpse={token.disposition === 'corpse'} icon={token.icon} label={token.label} /></b>
         <span>{token.name}{token.id === game.viewer.characterId && ' (you)'}
-          <small>{token.label} ({token.disposition}) · {token.turn && 'On turn · '}{token.cell == null ? 'Unplaced' : coordinate(token.cell)}</small>
+          <small>{token.turn && 'On turn · '}{token.npc && `${token.disposition} · `}{token.cell == null ? 'Unplaced' : coordinate(token.cell)}</small>
         </span>
         {token.hp} HP
       </button>
-      {token.npc && isDm && openNpc && <button onClick={() => openNpc(token.id)}>Sheet</button>}
-      {picker(token.id, token.name, token.icon)}
+      {token.npc && token.hp > 0 && isDm && openNpc && <button onClick={() => openNpc(token.id)}>Sheet</button>}
+      {token.disposition !== 'corpse' && picker(token.id, token.name, token.icon)}
     </div>)}
     {change.error && <p role="alert">{sessionError(change.error, 'Could not update icon.')}</p>}
-    {!players.length && isDm && <p>Share the join code in Session to invite players.</p>}
+    {!players.length && isDm && <p>Invite players with the join code.</p>}
   </div>
 }

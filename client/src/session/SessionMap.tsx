@@ -4,7 +4,7 @@ import { FiMinus, FiPlus, FiMaximize, FiX } from 'react-icons/fi'
 import { useEncounterCommand } from '../hooks/useEncounterCommand'
 import { movementError } from '../hooks/sessionError'
 import type { SessionSnapshot } from '../socket'
-import { coordinate, mapTokens, adjacentCell } from './sessionGrid'
+import { distanceFeet, coordinate, mapTokens, adjacentCell } from './sessionGrid'
 
 type Props = {
   game: SessionSnapshot
@@ -29,12 +29,14 @@ export default function SessionMap({ game, selected, select, openNpc }: Props) {
     box.scrollTop = (box.scrollHeight - box.clientHeight) / 2
   }, [zoom])
 
+  const reachable = (cell: number) => !game.encounter.round || active?.cell == null || distanceFeet(active.cell, cell) <= 30
+
   function choose(cell: number) {
     if (move.isPending) return
     move.reset()
     const token = occupied.get(cell)
     if (token) select(token.id === selected ? '' : token.id)
-    else if (active?.canMove) {
+    else if (active?.canMove && reachable(cell)) {
       move.mutate({ type: 'move', targetId: active.id, cell }, { onSuccess: () => select('') })
     }
   }
@@ -63,7 +65,7 @@ export default function SessionMap({ game, selected, select, openNpc }: Props) {
         {Array.from({ length: 192 }, (_, cell) => {
           const token = occupied.get(cell)
           const label = coordinate(cell) + (token ? ` · ${token.label} ${token.name} (${token.disposition}) · ${token.hp} HP` : '')
-          return <button key={cell} title={label} aria-label={label}
+          return <button key={cell} data-reachable={Boolean(game.encounter.round && active?.canMove && !token && reachable(cell))} title={label} aria-label={label}
             tabIndex={cursor === cell ? 0 : -1}
             onFocus={() => setCursor(cell)}
             onClick={event => { if (!event.detail || !dragged.current) choose(cell) }}
@@ -78,7 +80,7 @@ export default function SessionMap({ game, selected, select, openNpc }: Props) {
             {cell % 16 === 0 && <small className="row-number">{1 + cell / 16}</small>}
             {token && <span className={token.npc ? 'map-token npc' : 'map-token'}
               data-disposition={token.disposition} data-active={token.id === selected} data-turn={token.turn}>
-              <TokenIcon icon={token.icon} label={token.label} />
+              <TokenIcon corpse={token.disposition === 'corpse'} icon={token.icon} label={token.label} />
             </span>}
           </button>
         })}
@@ -87,15 +89,15 @@ export default function SessionMap({ game, selected, select, openNpc }: Props) {
     <div className="map-tools">
       <div aria-live="polite" className="map-hint">
         {move.error ? movementError(move.error) : move.isPending ? 'Moving…'
-          : active ? `${active.name} (${active.disposition}) · ${active.hp} HP${active.canMove ? ' · Choose an empty square' : ' · View only'}`
-          : tokens.length ? 'Select a token to inspect or move it' : 'Invite players or add NPCs to place tokens'}
-        {active?.npc && game.viewer.role === 'dm' && openNpc &&
+          : active ? `${active.name} (${active.disposition}) · ${active.hp} HP${active.canMove ? (game.encounter.round ? ' · Move up to 30 ft' : ' · Choose an empty square') : ' · View only'}`
+          : tokens.length ? 'Select a token' : 'Invite players or add an NPC'}
+        {active?.npc && active.hp > 0 && game.viewer.role === 'dm' && openNpc &&
           <button onClick={() => openNpc(active.id)}>NPC sheet</button>}
         {(active || move.error) && <button aria-label="Clear selection" onClick={() => { select(''); move.reset() }}><FiX /></button>}
       </div>
       <div className="zoom-tools">
-        <button aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom - .5)}><FiMinus /></button>
-        <button aria-label="Fit map" onClick={() => setZoom(1)}><FiMaximize /></button>
+        {zoom > 1 && <><button aria-label="Zoom out" onClick={() => setZoom(zoom - .5)}><FiMinus /></button>
+        <button aria-label="Fit map" onClick={() => setZoom(1)}><FiMaximize /></button></>}
         <button aria-label="Zoom in" disabled={zoom === 4} onClick={() => setZoom(zoom + .5)}><FiPlus /></button>
       </div>
     </div>

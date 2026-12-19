@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../api'
 import type { SessionSnapshot, TokenSymbol, Disposition } from '../socket'
 import { useSessionStore } from '../stores/sessionStore'
@@ -11,15 +11,20 @@ type Command =
   | { type: 'disposition'; targetId: string; disposition: Disposition }
   | { type: 'heal_npc'; targetId: string; amount: number }
   | { type: 'import'; npcId: string }
-  | { type: 'damage'; targetKind: 'players' | 'npcs'; targetId: string; amount: number }
+  | { type: 'damage'; actorId: string; attack: string; slot?: string; targetKind: 'players' | 'npcs'; targetId: string }
 
 export function useEncounterCommand(game?: SessionSnapshot) {
+  const client = useQueryClient()
   return useMutation({
     mutationFn: async (command: Command) => {
       if (!game) throw new Error('Session unavailable')
-      await api.post(`/api/sessions/${game.sessionId}/encounter`, { ...command, token: game.encounter.token })
+      const response = await api.post<{ amount: number }>(`/api/sessions/${game.sessionId}/encounter`, { ...command, token: game.encounter.token })
+      return response?.data?.amount
     },
-    onSuccess: () => {
+    onSuccess: (_, command) => {
+      if (command.type === 'damage' && command.slot && game?.viewer.role === 'player') {
+        void client.invalidateQueries({ queryKey: ['players', command.actorId] })
+      }
       const store = useSessionStore.getState()
       if (store.sessionId === game?.sessionId && !store.live) store.retry()
     },

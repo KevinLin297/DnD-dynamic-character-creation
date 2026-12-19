@@ -39,7 +39,7 @@ it('labels both sides and limits movement to the active player or DM', () => {
   const dm = mapTokens({ ...game, viewer: { role: 'dm', characterId: null } })
   expect(dm.every(t => !t.canMove)).toBe(true)
   const enemyTurn: SessionSnapshot = {
-    ...game, viewer: { role: 'dm', characterId: null }, encounter: { ...game.encounter, turn: null },
+    ...game, viewer: { role: 'dm', characterId: null }, encounter: { ...game.encounter, turn: null, npcTurn: 'c' },
   }
   expect(mapTokens(enemyTurn).map(t => t.canMove)).toEqual([false, false, true])
   enemyTurn.encounter.moveUsed = true
@@ -94,6 +94,7 @@ it('exposes the NPC sheet to the DM and keeps token disposition separate from mo
   const table = structuredClone(game)
   table.encounter.enemies[0].disposition = 'friendly'
   table.encounter.turn = null
+  table.encounter.npcTurn = 'c'
   const render = () => renderToStaticMarkup(createElement(SessionMap, {
     game: table, selected: 'c', select: vi.fn(), openNpc: vi.fn(),
   }))
@@ -122,15 +123,31 @@ it('shows encounter HP separately from the saved NPC and hides the sheet for pla
   expect(render()).toBe('')
   table.viewer = { role: 'dm', characterId: null }
   expect(render()).toContain('Heal this NPC')
-  expect(render()).toContain('Wait for the DM turn')
+  expect(render()).toContain('Wait for this NPC’s turn')
   npc.sourceNpcId = 'source'
   table.encounter.turn = null
+  table.encounter.npcTurn = 'c'
   const sheet = render()
   expect(sheet).toContain('Patrols the woods')
-  expect(sheet).toContain('Ability checks and dice')
+  expect(sheet).toContain('Ability checks')
   expect(sheet).toContain('<strong>4</strong>')
   expect(sheet).not.toContain('<strong>99</strong>')
-  expect(sheet).not.toContain('Wait for the DM turn')
+  expect(sheet).not.toContain('Wait for this NPC’s turn')
   table.encounter.actionUsed = true
-  expect(render()).toContain('DM action used')
+  expect(render()).toContain('NPC action used')
+})
+
+it('marks corpses and removes their DM controls even outside combat', () => {
+  const table = structuredClone(game)
+  table.viewer = {role:'dm',characterId:null}
+  table.encounter.round = 0
+  const npc = table.encounter.enemies[0]
+  npc.hp = 0
+  expect(mapTokens(table)[2]).toMatchObject({ disposition:'corpse', canMove:false, turn:false })
+  const map = renderToStaticMarkup(createElement(SessionMap, {game:table, selected:npc.id, select:vi.fn(), openNpc:vi.fn()}))
+  expect(map).toContain('Wolf (corpse)')
+  expect(map).toContain('<title>Corpse</title>')
+  expect(map).not.toContain('NPC sheet')
+  const sheet = renderToStaticMarkup(createElement(EncounterNpcSheet, {game:table,npc}))
+  expect(sheet).not.toContain('<button')
 })

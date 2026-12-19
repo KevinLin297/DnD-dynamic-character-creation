@@ -64,7 +64,7 @@ describe('client character validation', () => {
 
   it('strips UI and server-owned IDs from create/update save payloads', () => {
     const player: PlayerInfo = {
-      ...createEmptyPlayer(), id: 'player-1', current_hp: 80, max_hp: 120,
+      ...createEmptyPlayer(), id: 'player-1', classes: ['Wizard'], level: 10, current_hp: 80, max_hp: 120,
       statuses: [{ clientId: 'status-ui', name: 'Poisoned', str_modifier: -1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0 }], spell_slots: { '1': 4, '2': 3, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 },
       locations: [{ id: 'location-1', clientId: 'ui-id', name: 'Home', relation: 'Home', background: 'Village' }],
       inventory: [{ id: 'item-1', clientId: 'item-ui', name: 'Sword', item_type: 'Weapon', description: 'A balanced steel blade.', quantity: 2, str_modifier: 1, dex_modifier: 0, con_modifier: 0, int_modifier: 0, wis_modifier: 0, cha_modifier: 0, effectiveness: 75 }],

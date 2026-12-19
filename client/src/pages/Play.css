@@ -149,7 +149,7 @@
 .play-spell-actions article > span { color: var(--text-muted); font-size: .78rem; }
 .play-spell-actions article div { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .play-spell-actions button, .play-check-grid button, .play-dice-grid button, .play-log-heading button { padding: 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--field-bg); color: var(--text); }
-.play-roll-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(280px, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.play-roll-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .play-check-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .play-check-grid button { min-height: 116px; display: grid; grid-template-rows: auto 1fr; align-items: start; justify-items: stretch; gap: 6px; padding: 10px 8px; }
 .play-check-grid button > strong { text-align: center; }
@@ -275,7 +275,7 @@
 }
 [data-kind="players"] :is(.play-roll-layout, .play-effects-layout) { margin-top: 1.5rem; }
 [data-kind="players"] .play-roll-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-[data-kind="players"] .play-roll-layout > :first-child { grid-column: 1 / -1; }
+[data-kind="players"] .play-roll-layout > :first-child { min-width: 0; }
 [data-kind="players"] .play-check-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--action-gap); }
 [data-kind="players"] .play-spell-actions > div {
   grid-template-columns: repeat(3, minmax(0, 1fr));

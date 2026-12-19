@@ -1,3 +1,5 @@
+import { SpellBook } from '../components/CombatOptions';
+import { recommendedSpellSlots } from '../components/spellSlots';
 import { useSaveCharacter } from '../hooks/useSaveCharacter';
 import { abilities } from '../components/player_info';
 import './Create.css';
@@ -146,11 +148,12 @@ export function CreatePage({ kind }: CreatePageProps) {
     }, 180);
   };
 
+  const capacity = recommendedSpellSlots(charInfo);
   const setSpellSlots = (spellLevel: (typeof spellLevels)[number], value: number) => {
     dispatch({
       type: 'SET_SPELL_SLOT',
       level: spellLevel,
-      value: Math.max(0, Math.min(VALIDATION_LIMITS.spellSlots, value)),
+      value: Math.max(0, Math.min(capacity[spellLevel], Math.trunc(value))),
     });
   };
 
@@ -807,15 +810,17 @@ export function CreatePage({ kind }: CreatePageProps) {
               />
             </div>
 
+            <SpellBook available={Object.values(capacity).some(Boolean)} />
+
             <section className="spell-slots-section">
               <div className="spell-slot-heading">
                 <div><p className="create-eyebrow">Casting capacity</p><h3>Spell Slots</h3></div>
-                <p>Set the available slots for each spell level.</p>
+                <p>Class and level set capacity. Adjust remaining slots below.</p>
               </div>
               <div className="spell-slot-grid">
                 {spellLevels.map((spellLevel) => (
                   <div className="spell-slot-control" key={spellLevel}>
-                    <label htmlFor={`spell-slot-${spellLevel}`}><span>Level {spellLevel}</span><small>Available slots</small></label>
+                    <label htmlFor={`spell-slot-${spellLevel}`}><span>Level {spellLevel}</span><small>Max {capacity[spellLevel]}</small></label>
                     <div>
                       <button type="button" aria-label={`Decrease level ${spellLevel} spell slots`} disabled={saveloading || loading || charInfo.spell_slots[spellLevel] === 0} onClick={() => setSpellSlots(spellLevel, charInfo.spell_slots[spellLevel] - 1)}>−</button>
                     <input
@@ -824,11 +829,11 @@ export function CreatePage({ kind }: CreatePageProps) {
                       aria-label={`Level ${spellLevel} spell slots`}
                       type="number"
                       min="0"
-                      max={VALIDATION_LIMITS.spellSlots}
+                      max={capacity[spellLevel]}
                       value={charInfo.spell_slots[spellLevel]}
                       onChange={(event) => setSpellSlots(spellLevel, Number(event.target.value) || 0)}
                     />
-                      <button type="button" aria-label={`Increase level ${spellLevel} spell slots`} disabled={saveloading || loading || charInfo.spell_slots[spellLevel] >= VALIDATION_LIMITS.spellSlots} onClick={() => setSpellSlots(spellLevel, charInfo.spell_slots[spellLevel] + 1)}>+</button>
+                      <button type="button" aria-label={`Increase level ${spellLevel} spell slots`} disabled={saveloading || loading || charInfo.spell_slots[spellLevel] >= capacity[spellLevel]} onClick={() => setSpellSlots(spellLevel, charInfo.spell_slots[spellLevel] + 1)}>+</button>
                     </div>
                   </div>
                 ))}

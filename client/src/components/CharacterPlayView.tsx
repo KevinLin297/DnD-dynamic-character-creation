@@ -1,5 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import DeathSaves from './DeathSaves';
+import { FaSkull } from 'react-icons/fa';
+import { Link, useNavigate } from 'react-router-dom';
 import type { EditableInfo } from './player_info';
 import PlayInfo from './PlayInfo';
 import LoadingModal from './loading_modal';
@@ -11,6 +13,7 @@ type Props = {
 };
 
 export default function CharacterPlayView({ label, query, listPath }: Props) {
+  const navigate = useNavigate();
   const { data, isLoading, isError, isFetching, refetch } = query;
   const noun = label === 'Player' ? 'player' : label;
   if (isLoading) return <LoadingModal isOpen description={`Loading ${noun}...`} />;
@@ -27,6 +30,10 @@ export default function CharacterPlayView({ label, query, listPath }: Props) {
         </div>
       </section>
     );
+  }
+  if (!data.current_hp && data.max_hp > 0) {
+    return label === 'Player' ? <DeathSaves info={data} close={() => navigate(listPath)} />
+      : <section className="play-empty-state"><h2><FaSkull /> {data.name} · Corpse</h2><Link to={listPath}>Back to NPCs</Link></section>;
   }
   return <PlayInfo info={data} label={label} />;
 }

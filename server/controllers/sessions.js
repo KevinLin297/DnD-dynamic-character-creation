@@ -1,3 +1,4 @@
+import { rollDamage } from '../services/combatRolls.js';
 import { sessionServiceInstance as sessionService } from '../services/sessions.js';
 
 export async function list_sessions(req, res) {
@@ -12,7 +13,13 @@ export async function create_session(req, res) {
 
 export async function update_encounter(req, res) {
   const { sessionId } = req.validated.params;
-  await sessionService.encounter(sessionId, req.user.id, req.validated.body);
+  const command = req.validated.body;
+  if (command.type === 'damage') {
+    const amount = rollDamage(command.attack);
+    await sessionService.encounter(sessionId, req.user.id, { ...command, amount });
+    return res.json({ amount });
+  }
+  await sessionService.encounter(sessionId, req.user.id, command);
   return res.status(204).end();
 }
 

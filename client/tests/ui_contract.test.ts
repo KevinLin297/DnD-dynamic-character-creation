@@ -32,7 +32,7 @@ describe('page UI contracts', () => {
     const palette = readClientFile('App.css');
     for (const side of ['friendly', 'enemy', 'neutral']) {
       expect(palette).toContain('--token-' + side + ': #');
-      expect(readPageFile('Session.css')).toContain('var(--token-' + side + ')');
+      expect(readClientFile('components/CombatOptions.css')).toContain('var(--token-' + side + ')');
     }
     const monochrome = palette.replace(/--token-(friendly|neutral|enemy): #[a-f0-9]{6};/gi, '');
     for (const match of monochrome.matchAll(/#(\w\w)(\w\w)(\w\w)\b|rgb\((\d+) (\d+) (\d+)/g)) {
@@ -505,7 +505,7 @@ describe('page UI contracts', () => {
     const actions = readClientFile('components/PlayActions.tsx');
     const hooks = readClientFile('hooks/usePlayActions.ts');
 
-    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'Roll damage', 'Statuses', 'Passives', 'Spell Slot Controls', 'Ability Checks', 'Dice Tray', 'Session Log']) {
+    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'and deal damage', 'Statuses', 'Passives', 'Spell Slot Controls', 'Ability Checks', 'Session Log']) {
       expect(actions).toContain(label);
     }
     expect(actions).not.toContain('Roll initiative');
@@ -515,17 +515,15 @@ describe('page UI contracts', () => {
     expect(hooks).toContain('api.post(`/api/${kind}/${infoId}/actions`, action)');
   });
 
-  it('shows every roll in a modal and animated dice tray with restorable session history', () => {
+  it('keeps ability checks separate from server-rolled attacks and preserves session history', () => {
     const actions = readClientFile('components/PlayActions.tsx');
     const styles = readPageFile('Play.css');
 
     expect(actions).toContain('variant="roll"');
-    expect(actions).toContain('className="play-die-stage"');
-    expect(actions).toContain('id="dice-ability"');
-    expect(actions).toContain('<option value="none">No modifier</option>');
-    expect(actions).toContain('diceModifier');
-    expect(actions).toContain('abilityContribution(info, ability).total');
-    expect(actions).toContain("rollResult?.sides === sides ? 'is-rolling' : ''");
+    expect(actions).not.toContain('Dice Tray');
+    expect(actions).not.toContain('target-damage');
+    expect(actions).toContain('const contribution = abilityContribution(info, ability)');
+    expect(actions).toContain('20, contribution.total');
     expect(actions).toContain('setRollModalOpen(true)');
     expect(actions).toContain('disabled={controlsDisabled}');
     expect(actions).toContain('onClick={() => reroll(false)}>Reroll</button>');
