@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('../api', () => ({ default: { get } }));
+vi.mock('../src/api', () => ({ default: { get } }));
 vi.mock('../src/supabaseClient', () => ({ supabase: {} }));
 import { profileQueryOptions } from '../src/hooks/useProfile';
 

@@ -1,4 +1,5 @@
-import api from "../../api";
+import { abilities } from '../components/player_info';
+import api from "../api";
 import type { EditableInfo, NpcInfo, PlayerInfo } from "../components/player_info";
 import { rollCharacterHitPoints } from '../components/characterRolls';
 import { recommendedSpellSlots } from '../components/spellSlots';
@@ -81,7 +82,6 @@ export async function runGenerationWorkflow({
     onSuccess(result.info, result.usedFallback);
     return true;
   } catch (error) {
-    console.error("Error generating character:", error);
     onFailure(generationFailureMessage(error, "Failed to generate character. Please try again."));
     return false;
   }
@@ -99,20 +99,20 @@ export async function generate_stats<T extends EditableInfo>(
     locations: [...info.locations],
   };
 
-  for (const stat of ["str", "dex", "con", "int", "wis", "cha"] as const) {
+  for (const stat of abilities) {
     if (updated[stat] <= 3) updated[stat] = Math.floor(Math.random() * 14) + 4;
   }
   if (updated.level === 0) updated.level = updated.classes.length > 1 ? 2 : 1;
 
-  const bonuses = updated.level > 19 ? 5 : updated.level > 16 ? 4 : updated.level > 12 ? 3 : updated.level > 8 ? 2 : updated.level > 4 ? 1 : 0;
   if (updated.max_hp === 0 && updated.level > 0) {
     const hitPoints = rollCharacterHitPoints(updated.classes, updated.level, updated.con);
     updated.max_hp = hitPoints.maxHp;
     updated.current_hp = hitPoints.maxHp;
   }
 
-  if (bonuses > 0) {
-    const response = await api.post(`/api/${kind}/generation/stats`, statsGenerationPayload(updated));
+  const payload = statsGenerationPayload(updated);
+  if (payload.ASbonuses > 0) {
+    const response = await api.post(`/api/${kind}/generation/stats`, payload);
     Object.assign(updated, statsResponse(response.data));
   }
   return { info: updated, usedFallback: false };
@@ -157,8 +157,8 @@ export async function complete_character_generation<T extends EditableInfo>(
     }
   }
 
-  if (updated.str === 0 || updated.dex === 0 || updated.con === 0 || updated.int === 0 || updated.wis === 0
-    || updated.cha === 0 || updated.max_hp === 0) {
+  if (!updated.level) updated.level = Math.max(1, updated.classes.length);
+  if (abilities.some(key => updated[key] === 0) || updated.max_hp === 0) {
     try {
       const result = await generate_stats(updated, kind);
       updated = result.info;

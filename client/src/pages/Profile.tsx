@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FiUser } from 'react-icons/fi'
-import api from '../../api'
+import api from '../api'
 import { useProfileQuery } from '../hooks/useProfile'
 import { imageFileError } from '../validation/character'
 import './Profile.css'

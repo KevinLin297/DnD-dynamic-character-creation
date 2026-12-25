@@ -7,7 +7,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: clamp(1rem, 4vw, 2rem);
-	background: rgb(17 19 21 / 0.82);
+	background: var(--scrim);
 }
 
 .popup-modal {
@@ -24,11 +24,11 @@
 }
 
 .popup-modal--success {
-	border-color: #16a34a;
+	border-color: var(--accent);
 }
 
 .popup-modal--failure {
-	border-color: #dc2626;
+	border-color: var(--danger);
 }
 
 .popup-modal--roll {
@@ -133,7 +133,7 @@
 
 .popup-modal__total strong {
 	color: var(--text-heading);
-	font-family: Georgia, 'Times New Roman', serif;
+	font-family: var(--display-font);
 	font-size: 2rem;
 }
 

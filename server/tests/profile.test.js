@@ -1,15 +1,16 @@
+import { withImages } from '../services/images.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { from, storage } = vi.hoisted(() => ({ from: vi.fn(), storage: { from: vi.fn() } }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => ({ from, storage })) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
-import { get_profile, get_profile_picture, put_profile_picture } from '../controllers.js';
+import { get_profile, get_profile_picture, put_profile_picture } from '../controllers/profile.js';
 
 it('saves replacement portraits to the signed-in user’s path and reads them back', async () => {
   const bucket = {
     upload: vi.fn().mockResolvedValue({ error: null }),
     list: vi.fn().mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ name: 'portrait', updated_at: 'today' }] }),
-    getPublicUrl: vi.fn(() => ({ data: { publicUrl: 'https://example.test/portrait' } })),
+    createSignedUrl: vi.fn(() => ({ data: { signedUrl: 'https://example.test/portrait' } })),
   };
   storage.from.mockReturnValue(bucket);
   const req = { user: { id: 'owner' }, validated: { file: { buffer: Buffer.from('image'), mimeType: 'image/png' } } };
@@ -21,8 +22,8 @@ it('saves replacement portraits to the signed-in user’s path and reads them ba
     expect.objectContaining({ upsert: true, contentType: 'image/png' }));
   await get_profile_picture(req, res);
   expect(bucket.list).toHaveBeenCalledWith('owner/profile', { search: 'portrait' });
-  expect(bucket.getPublicUrl).toHaveBeenCalledWith('owner/profile/portrait');
-  expect(res.json).toHaveBeenLastCalledWith({ imageUrl: 'https://example.test/portrait?v=today' });
+  expect(bucket.createSignedUrl).toHaveBeenCalledWith('owner/profile/portrait', 1800);
+  expect(res.json).toHaveBeenLastCalledWith({ imageUrl: 'https://example.test/portrait' });
 });
 
 describe('profile endpoint', () => {
@@ -70,4 +71,14 @@ describe('profile endpoint', () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ error: 'Unable to load profile' });
   });
+});
+
+it('only signs owned images and discards submitted URLs and traversal paths', async () => {
+  const createSignedUrls = vi.fn().mockResolvedValue({ data: [{ path: 'owner/photo.png', signedUrl: 'temporary' }] });
+  storage.from.mockReturnValue({ createSignedUrls });
+  const rows = ['owner/photo.png', 'other/photo.png', 'owner/../other/photo.png', 'owner/%2e%2e%2Fsecret.png']
+    .map(image_path => ({ image_path, image_url: 'untrusted' }));
+  const result = await withImages(rows, 'owner');
+  expect(createSignedUrls).toHaveBeenCalledExactlyOnceWith(['owner/photo.png'], 1800);
+  expect(result.map(row => row.image_url)).toEqual(['temporary', '', '', '']);
 });

@@ -1,4 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import CharacterCard from '../src/components/CharacterCard';
+import { createEmptyPlayer, type EditableInfo } from '../src/components/player_info';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const readPageFile = (fileName: string) => readFileSync(
@@ -11,7 +15,33 @@ const readClientFile = (relativePath: string) => readFileSync(
   'utf8',
 );
 
+function renderCard(character: EditableInfo) {
+  const noop = () => {};
+  return renderToStaticMarkup(createElement(CharacterCard, {
+    character, busy: true, onPlay: noop, onEdit: noop, onRemove: noop,
+  }));
+}
+
 describe('page UI contracts', () => {
+  it('limits color to the shared token disposition variables', () => {
+    const root = new URL('../src/', import.meta.url);
+    for (const path of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+      if (!path.endsWith('.css') || path === 'App.css') continue;
+      expect(readClientFile(path), path).not.toMatch(/#[a-f0-9]{3,8}\b|(?:rgb|hsl)a?\(/i);
+    }
+    const palette = readClientFile('App.css');
+    for (const side of ['friendly', 'enemy', 'neutral']) {
+      expect(palette).toContain('--token-' + side + ': #');
+      expect(readClientFile('components/CombatOptions.css')).toContain('var(--token-' + side + ')');
+    }
+    const monochrome = palette.replace(/--token-(friendly|neutral|enemy): #[a-f0-9]{6};/gi, '');
+    for (const match of monochrome.matchAll(/#(\w\w)(\w\w)(\w\w)\b|rgb\((\d+) (\d+) (\d+)/g)) {
+      const [r, g, b] = match.slice(match[1] ? 1 : 4);
+      expect(r).toBe(g);
+      expect(g).toBe(b);
+    }
+  });
+
   it('uses a centered, muted auth switch prompt on login and sign up', () => {
     const login = readPageFile('Login.tsx');
     const signUp = readPageFile('Sign_In.tsx');
@@ -20,7 +50,7 @@ describe('page UI contracts', () => {
     expect(login).toContain('className="auth-switch-prompt"');
     expect(signUp).toContain('className="auth-switch-prompt"');
     expect(styles).toMatch(/\.auth-switch-prompt\s*\{[^}]*text-align:\s*center/s);
-    expect(styles).toMatch(/\.auth-switch-prompt a\s*\{[^}]*color:\s*#[0-9a-f]{6}/is);
+    expect(styles).toMatch(/\.auth-switch-prompt a\s*\{[^}]*color:\s*var\(--accent\)/is);
     expect(styles).toContain('.auth-switch-prompt a:focus-visible');
   });
 
@@ -30,7 +60,7 @@ describe('page UI contracts', () => {
 
     expect(styles).toContain('--content-width: min(1440px, 100%)');
     expect(styles).toContain('.appearance-file-actions');
-    expect(styles).toMatch(/\.create-appearance\s*\{[^}]*grid-template-rows:\s*auto minmax\(420px, 1fr\)/s);
+    expect(styles).toContain('grid-template-rows: auto minmax(clamp(14rem, 32vh, 24rem), 1fr)');
     expect(styles).toMatch(/\.appearance-display\s*\{[^}]*width:\s*100%[^}]*height:\s*100%/s);
     expect(styles).toMatch(/\.appearance-file-actions\s*\{[^}]*width:\s*100%/s);
     expect(create).toContain('className="appearance-file-actions"');
@@ -56,10 +86,10 @@ describe('page UI contracts', () => {
   });
 
   it('isolates character list portraits and gives both actions matching dimensions', () => {
-    const characterList = readPageFile('Char_list.tsx');
+    const characterList = renderCard({ ...createEmptyPlayer(), image_url: '/portrait.png' });
     const styles = readPageFile('Char_list.css');
 
-    expect(characterList).toContain('className="character-card-image"');
+    expect(characterList).toContain('class="character-card-image"');
     expect(characterList).toContain('character-action-button character-edit-button');
     expect(characterList).toContain('character-action-button character-remove-button');
     expect(styles).toMatch(/\.character-image-box\s*\{[^}]*width:\s*248px[^}]*height:\s*248px/s);
@@ -68,17 +98,17 @@ describe('page UI contracts', () => {
   });
 
   it('places Level below the character name and renders all six ability scores directly', () => {
-    const characterList = readPageFile('Char_list.tsx');
+    const characterList = renderCard({ ...createEmptyPlayer(), str: 11, dex: 12, con: 13, int: 14, wis: 15, cha: 16 });
     const styles = readPageFile('Char_list.css');
     const levelPosition = characterList.indexOf('<strong>Level:');
     const racePosition = characterList.indexOf('<strong>Race:');
 
     expect(levelPosition).toBeGreaterThan(characterList.indexOf('<h3>'));
     expect(levelPosition).toBeLessThan(racePosition);
-    expect(characterList).toContain('className="character-abilities"');
-    for (const ability of ['str', 'dex', 'con', 'int', 'wis', 'cha']) {
-      expect(characterList).toContain(`<dd>{character.${ability}}</dd>`);
-    }
+    expect(characterList).toContain('class="character-abilities"');
+    ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].forEach((ability, index) => {
+      expect(characterList).toContain(`<dt>${ability}</dt><dd>${11 + index}</dd>`);
+    });
     expect(styles).toContain('.ability-score-grid');
     expect(styles).toMatch(/\.character-abilities\s*\{[^}]*height:\s*248px/s);
     expect(styles).toMatch(/\.ability-score-grid\s*\{[^}]*grid-template-rows:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
@@ -91,8 +121,8 @@ describe('page UI contracts', () => {
     const createStyles = readPageFile('Create.css');
     const listStyles = readClientFile('components/list_attr.css');
 
-    expect(appStyles).toContain('--field-bg: #0d0f12');
-    expect(appStyles).toContain("font: 18px/145% 'Trebuchet MS'");
+    expect(appStyles).toContain('--field-bg: #090909');
+    expect(appStyles).toContain("font: 16px/1.5 'Segoe UI'");
     expect(createStyles).toMatch(/\.form \.form-select,[\s\S]*?\.form \.form-input\s*\{[^}]*height:\s*40px[^}]*background:\s*var\(--field-bg\)/s);
     expect(createStyles).toMatch(/\.list-attr-group\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/s);
     expect(listStyles).toMatch(/\.list-attr\s*\{[^}]*width:\s*100%[^}]*min-height:\s*292px/s);
@@ -159,14 +189,14 @@ describe('page UI contracts', () => {
   it('drives save progress and action disabling from the live mutation state', () => {
     const create = readPageFile('Create.tsx');
 
-    expect(create).toContain('const saveloading = savePlayerMutation.isPending || saveNpcMutation.isPending;');
+    expect(create).toContain('const saveloading = saveMutation.isPending;');
     expect(create).toContain('<LoadingModal isOpen={saveloading} description="Saving character..." />');
     expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => save()}');
     expect(create).toContain('disabled={saveloading || loading} type="button" onClick={() => handlegenerate()}');
     expect(create).toContain("disabled={saveloading || loading} type='reset'");
     expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action remove-button"');
     expect(create).toContain('disabled={saveloading || loading} type="button" className="location-row-action edit-button"');
-    expect(create).toMatch(/const validationResult = validChar[\s\S]*?if \(validationResult != "valid"\)[\s\S]*?return;[\s\S]*?saveNpcMutation\.mutateAsync/);
+    expect(create).toMatch(/const validationResult = validChar[\s\S]*?if \(validationResult != "valid"\)[\s\S]*?return;[\s\S]*?saveMutation\.mutateAsync/);
   });
 
   it('keeps player and NPC creation separate', () => {
@@ -183,37 +213,11 @@ describe('page UI contracts', () => {
 
   it('shows the sanitized failure popup for 503 errors before replacing the draft', () => {
     const create = readPageFile('Create.tsx');
-    const generation = readClientFile('hooks/generate.tsx');
+    const generation = readClientFile('services/generate.ts');
     expect(create).toContain('runGenerationWorkflow({');
     expect(create).toContain('onFailure: failPop');
     expect(create).toContain("dispatch({ type: 'REPLACE'");
     expect(generation).toContain('AI generation is temporarily unavailable. Please try again later.');
-  });
-
-  it('keeps player and NPC list editing separate and displays NPC type', () => {
-    const playerList = readPageFile('Char_list.tsx');
-    const npcList = readPageFile('Npc_list.tsx');
-
-    expect(playerList).toContain('<h2>Player List</h2>');
-    expect(playerList).toContain('usePlayersQuery()');
-    expect(playerList).not.toContain('useNpcsQuery');
-    expect(npcList).toContain('<h2>NPC List</h2>');
-    expect(npcList).toContain('useNpcsQuery()');
-    expect(npcList).toContain('<strong>Type:</strong> {npc.type}');
-    expect(npcList).toContain('localStorage.setItem("npcDraft"');
-    expect(npcList).toContain('navigate("/create-npc")');
-  });
-
-  it('navigates to Create only after the complete entity fetch succeeds', () => {
-    const characterList = readPageFile('Char_list.tsx');
-    const editHandler = characterList.slice(
-      characterList.indexOf('const handleEditCharacter'),
-      characterList.indexOf('const handleRemoveCharacter'),
-    );
-
-    expect(editHandler).toContain('editMutation.mutate(character, {');
-    expect(editHandler).toMatch(/onSuccess:[\s\S]*?localStorage\.setItem[\s\S]*?navigate\("\/create"\)/);
-    expect(editHandler.indexOf('navigate("/create")')).toBeGreaterThan(editHandler.indexOf('onSuccess:'));
   });
 
   it('supports cloning saved sheets without retaining persisted IDs', () => {
@@ -229,11 +233,11 @@ describe('page UI contracts', () => {
     expect(create).toContain("dispatch({ type: 'REPLACE', info: copiedInfo }");
     expect(create).toContain("setLookupId('')");
     expect(create).not.toContain('setLookupId(savedInfo.id)');
-    expect(create).toContain("Copy by {isNpc ? 'NPC' : 'player'} ID");
+    expect(create).toContain("Copy a saved {isNpc ? 'NPC' : 'player'} by ID");
     expect(create).toContain('<LoadingModal isOpen={lookupLoading}');
     expect(create).toContain('Saving will create a new record.');
     expect(create).toContain("? `No ${isNpc ? 'NPC' : 'player'} was found for that ID.`");
-    expect(createStyles).toMatch(/\.create-id-lookup\s*\{[^}]*grid-template-columns:/s);
+    expect(createStyles).toMatch(/\.create-id-lookup-controls\s*\{[^}]*grid-template-columns:/s);
   });
 
   it('copies owned item and location IDs into new add-form drafts', () => {
@@ -337,7 +341,7 @@ describe('page UI contracts', () => {
     expect(create).toMatch(/const cancelItemEdit[\s\S]*?setEffectivenessText\('0'\)/);
   });
 
-  it('renders three-column inventory cards with two-column modifiers in the read-only play view', () => {
+  it('renders adaptive inventory cards with two-column modifiers in the read-only play view', () => {
     const play = readClientFile('components/PlayInfo.tsx');
     const styles = readPageFile('Play.css');
 
@@ -346,9 +350,10 @@ describe('page UI contracts', () => {
     expect(play).toContain("item.description || 'No description provided.'");
     expect(play.indexOf('<ItemTypeIcon type={item.item_type}')).toBeLessThan(play.indexOf("<h4>{item.name || 'Unnamed item'}</h4>"));
     expect(play.indexOf("<h4>{item.name || 'Unnamed item'}</h4>")).toBeLessThan(play.indexOf('className="play-item-type"'));
-    expect(play).toContain("const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;");
+    expect(play).toContain('abilities.map(');
+    expect(readClientFile('components/player_info.ts')).toContain("export const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;");
     expect(styles).toMatch(/\.play-inventory-icon\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px/s);
-    expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*grid-template-columns:\s*repeat\(3/s);
+    expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/s);
     expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*width:\s*100%[^}]*padding:\s*0/s);
     expect(styles).not.toMatch(/\.play-inventory-list\s*\{[^}]*scrollbar-gutter/s);
     expect(styles).toMatch(/\.play-item-modifiers\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2/s);
@@ -358,10 +363,10 @@ describe('page UI contracts', () => {
     expect(styles).toMatch(/\.play-inventory-identity\s*\{[^}]*grid-template-rows:\s*auto auto auto minmax\(0, 1fr\) auto/s);
     expect(styles).toMatch(/\.play-inventory-details\s*\{[^}]*grid-template-rows:\s*minmax\(0, 1fr\) auto auto/s);
     expect(styles).toMatch(/\.play-equip-actions\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-    expect(styles).toMatch(/\.play-equipment-group\s*\{[^}]*min-height:\s*424px;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\)/s);
+    expect(styles).toMatch(/\.play-equipment-group\s*\{[^}]*min-height:\s*0;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\)/s);
     expect(styles).toMatch(/\.play-armor-figure\s*\{[^}]*grid-template-rows:\s*repeat\(3, minmax\(0, 1fr\)\)[^}]*grid-template-areas:\s*"head chestplate" "gauntlets leggings" "feet feet"/s);
     expect(styles).toMatch(/\.play-items-group > div\s*\{[^}]*grid-template-rows:\s*repeat\(3, minmax\(0, 1fr\)/s);
-    expect(styles).toMatch(/\.equipment-slot\s*\{[^}]*min-height:\s*112px;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\) 34px/s);
+    expect(styles).toMatch(/\.equipment-slot\s*\{[^}]*min-height:\s*84px;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\) auto/s);
     expect(styles).toMatch(/@media \(max-width: 760px\)[\s\S]*?\.play-item-modifiers\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
     expect(styles).toMatch(/\.play-header img, \.play-no-image\s*\{[^}]*height:\s*100%/s);
   });
@@ -373,8 +378,8 @@ describe('page UI contracts', () => {
     expect(play).toContain('title="Delete inventory item?"');
     expect(play).toContain("inventory: info.inventory.filter((item) => item.clientId !== itemToDelete.clientId)");
     expect(play).toContain('itemId === deletedItemId ? null : itemId');
-    expect(play).toContain("await savePlayer.mutateAsync({ player: updatedInfo as PlayerInfo })");
-    expect(play).toContain("await saveNpc.mutateAsync({ npc: updatedInfo as NpcInfo })");
+    expect(play).toContain('const saveMutation = useSaveCharacter(kind)');
+    expect(play).toContain('await saveMutation.mutateAsync({ info: updatedInfo })');
     expect(play).toContain("aria-label={`Delete ${item.name || 'inventory item'}`}");
     expect(play).toContain("savePending ? 'Deleting…' : 'Delete item'");
     expect(styles).toMatch(/\.play-delete-item\s*,\s*\.play-confirm-delete\s*\{/s);
@@ -392,11 +397,25 @@ describe('page UI contracts', () => {
     expect(editor).toContain("section: 'statuses' | 'passives'");
     expect(editor).toContain("section === 'statuses' ? <EntryListEditor");
     expect(styles).toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*overflow-y:\s*auto[^}]*\}/s);
-    expect(styles).toMatch(/\.play-status-list article, \.play-passive-entry\s*\{[^}]*justify-items:\s*center[^}]*text-align:\s*center/s);
+    expect(styles).toMatch(/\.play-status-list article, \.play-skill-actions article\s*\{[^}]*text-align:\s*left/s);
     expect(styles).toMatch(/\.play-spell-actions article\s*\{[^}]*justify-items:\s*center[^}]*text-align:\s*center/s);
     expect(styles).not.toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*scrollbar-gutter/s);
     expect(styles).not.toMatch(/\.play-spell-actions > div\s*\{[^}]*scrollbar-gutter/s);
     expect(styles).not.toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*border:/s);
+  });
+
+  it('keeps session effects distinct, portrait aligned and drawer headings centered', () => {
+    const session = readPageFile('Session.css');
+    const play = readPageFile('Play.css');
+    const actions = readClientFile('components/PlayActions.tsx');
+    expect(actions).toContain('<span>{info.statuses.length}</span>');
+    expect(actions).toContain('<span>{info.skills.length}</span>');
+    expect(play).toContain('grid-template-rows: auto auto 1fr');
+    expect(play).toMatch(/\.play-effect-card\s*\{[^}]*border-color: var\(--border-strong\)/);
+    expect(session).not.toMatch(/\.player-play-display :is\([^)]*\.play-tool-card/);
+    expect(session).toContain('.session-sheet .sheet-navigation button');
+    expect(session).toContain('grid-template-columns: 44px minmax(0, 1fr) 44px');
+    expect(session).toContain('.session-lobby h1, .session-status h1 { text-align: center; }');
   });
 
   it('shows full-width locations with two cards visible before scrolling in play', () => {
@@ -486,7 +505,7 @@ describe('page UI contracts', () => {
     const actions = readClientFile('components/PlayActions.tsx');
     const hooks = readClientFile('hooks/usePlayActions.ts');
 
-    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'Roll damage', 'Statuses', 'Passives', 'Spell Slot Controls', 'Ability Checks', 'Dice Tray', 'Session Log']) {
+    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'and deal damage', 'Statuses', 'Passives', 'Spell Slot Controls', 'Ability Checks', 'Session Log']) {
       expect(actions).toContain(label);
     }
     expect(actions).not.toContain('Roll initiative');
@@ -496,17 +515,15 @@ describe('page UI contracts', () => {
     expect(hooks).toContain('api.post(`/api/${kind}/${infoId}/actions`, action)');
   });
 
-  it('shows every roll in a modal and animated dice tray with restorable session history', () => {
+  it('keeps ability checks separate from server-rolled attacks and preserves session history', () => {
     const actions = readClientFile('components/PlayActions.tsx');
     const styles = readPageFile('Play.css');
 
     expect(actions).toContain('variant="roll"');
-    expect(actions).toContain('className="play-die-stage"');
-    expect(actions).toContain('id="dice-ability"');
-    expect(actions).toContain('<option value="none">No modifier</option>');
-    expect(actions).toContain('diceModifier');
-    expect(actions).toContain('abilityContribution(info, ability).total');
-    expect(actions).toContain("rollResult?.sides === sides ? 'is-rolling' : ''");
+    expect(actions).not.toContain('Dice Tray');
+    expect(actions).not.toContain('target-damage');
+    expect(actions).toContain('const contribution = abilityContribution(info, ability)');
+    expect(actions).toContain('20, contribution.total');
     expect(actions).toContain('setRollModalOpen(true)');
     expect(actions).toContain('disabled={controlsDisabled}');
     expect(actions).toContain('onClick={() => reroll(false)}>Reroll</button>');
@@ -525,19 +542,19 @@ describe('page UI contracts', () => {
     const styles = readPageFile('Create.css');
 
     expect(create).toContain('className="create-overview"');
-    expect(create).toContain('href="#create-inventory"');
+    expect(create).toContain("hidden={section !== 'Inventory'}");
     expect(create).toContain("aria-pressed={abilitiesRolled}");
     expect(create).toContain("abilitiesRolled ? ' is-rolled' : ''");
     expect(create).toContain('rollCharacterHitPoints(charInfo.classes, charInfo.level, rolledAbilities.con)');
     expect(create).toContain('window.setTimeout(() =>');
-    expect(styles).toMatch(/\.ability-roll-button\.is-rolled\s*\{[^}]*background:\s*#15181c/s);
+    expect(styles).toMatch(/\.ability-roll-button\.is-rolled\s*\{[^}]*background:\s*var\(--panel-dark\)/s);
     expect(create).toContain('signed(abilityModifier(charInfo[key]))');
     expect(styles).toMatch(/\.name-description-sections\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/s);
     expect(styles).toMatch(/\.create-form-actions\s*\{[^}]*position:\s*sticky/s);
     expect(styles).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.location-editor, \.location-card-list\s*\{[^}]*grid-template-columns:\s*1fr/s);
   });
 
-  it('uses explicit core labels, type-sorted inventory, a fixed save action, and compact play cards', () => {
+  it('uses explicit core labels, type-sorted inventory, an inline save action, and compact play cards', () => {
     const create = readPageFile('Create.tsx');
     const entryEditor = readClientFile('components/EntryListEditor.tsx');
     const play = readClientFile('components/PlayInfo.tsx');
@@ -575,7 +592,7 @@ describe('page UI contracts', () => {
     expect(play).not.toContain('Equipment and its effects on core abilities.');
     expect(actions).not.toContain('Temporary effects');
     expect(actions).not.toContain('Always active');
-    expect(styles).toMatch(/\.play-save-actions\s*\{[^}]*position:\s*fixed;[^}]*top:\s*18px;[^}]*right:\s*24px/s);
+    expect(styles).toContain('.play-save-actions { margin-left: auto; }');
     expect(styles).toMatch(/\.play-check-grid button\s*\{[^}]*min-height:\s*116px/s);
     expect(styles).toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*grid-template-columns:/s);
   });

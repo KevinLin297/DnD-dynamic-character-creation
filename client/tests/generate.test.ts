@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEmptyPlayer } from '../src/components/player_info';
+import { createEmptyPlayer, type PlayerInfo } from '../src/components/player_info';
 
 const { apiPostMock } = vi.hoisted(() => ({ apiPostMock: vi.fn() }));
-vi.mock('../api', () => ({ default: { post: apiPostMock } }));
+vi.mock('../src/api', () => ({ default: { post: apiPostMock } }));
 
-import { CharacterGenerationError, complete_character_generation } from '../src/hooks/generate';
+import { CharacterGenerationError, complete_character_generation } from '../src/services/generate';
 import { recommendedSpellSlots } from '../src/components/spellSlots';
 
-function completePlayer() {
+function completePlayer(): PlayerInfo {
   return {
     ...createEmptyPlayer(), name: 'Kept Name', gender: 'female', physical_description: 'Described',
     background: 'Written', str: 12, dex: 12, con: 12, int: 12, wis: 12, cha: 12,
@@ -24,7 +24,7 @@ describe('character generation', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('does not call an appearance endpoint for a complete character', async () => {
-    const player = { ...completePlayer(), skills: [{ id: '1', clientId: 'skill-1', name: 'Arcana', description: 'Recall magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }] };
+    const player = completePlayer();
     const result = await complete_character_generation(player, 'players');
     expect(result.info.name).toBe('Kept Name');
     expect(result.info.skills).toEqual(player.skills);
@@ -34,7 +34,9 @@ describe('character generation', () => {
   it('surfaces provider failures rather than substituting character data', async () => {
     apiPostMock.mockRejectedValueOnce({ response: { status: 503 } });
     const draft = createEmptyPlayer();
-    await expect(complete_character_generation(draft, 'players')).rejects.toMatchObject<CharacterGenerationError>({ stage: 'background' });
+    const result = complete_character_generation(draft, 'players');
+    await expect(result).rejects.toBeInstanceOf(CharacterGenerationError);
+    await expect(result).rejects.toMatchObject({ stage: 'background' });
     expect(draft).toEqual(createEmptyPlayer());
   });
 

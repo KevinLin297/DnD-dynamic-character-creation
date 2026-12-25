@@ -4,7 +4,7 @@ const { supabaseMock } = vi.hoisted(() => ({ supabaseMock: { from: vi.fn() } }))
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => supabaseMock) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
 
-import { get_copy_item, get_copy_location } from '../controllers.js';
+import { get_copy_item, get_copy_location } from '../controllers/characters.js';
 
 function singleQuery(result) {
   const query = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue(result) };

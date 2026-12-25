@@ -1,3 +1,4 @@
+import { entityResponse } from '../src/validation/character';
 import { describe, expect, it } from 'vitest';
 import { classOptions, createEmptyNpc, createEmptyPlayer, npcTypeOptions, type InventoryItem, type Skill } from '../src/components/player_info';
 import { normalizeNpc, normalizePlayer, playerReducer } from '../src/reducers/infoReducer';
@@ -33,11 +34,11 @@ describe('player and NPC models', () => {
   });
 
   it('normalizes editable locations with stable client ids', () => {
-    const player = normalizePlayer({ locations: [
+    const player = entityResponse({ player: { locations: [
       { id: 'location-1', name: 'Waterdeep', relation: 'Home', background: 'A harbor city.' },
       { id: 'location-2', clientId: 'existing-client-id', name: 'Candlekeep', relation: 'Study', background: 'A library.' },
-    ] });
-    expect(player.locations[0].clientId).toEqual(expect.any(String));
+    ] } }, 'players');
+    expect(player.locations[0].clientId).toMatch(/\S/);
     expect(player.locations[1].clientId).toBe('existing-client-id');
   });
 

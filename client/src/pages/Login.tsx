@@ -18,7 +18,6 @@ export default function Login () {
 		});
 
 		if (error) {
-			console.error('Login error:', error);
       setErrors(error.message);
       setLoading(false);
       return;

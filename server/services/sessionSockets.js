@@ -20,7 +20,16 @@ export function attachSessionUpdates(io) {
 
     io.on('connection', socket => {
         let stopWatching;
+        const expiry = setTimeout(() => socket.disconnect(true), socket.data.expiresAt - Date.now());
+        expiry.unref();
+        let watches = 0;
+        let windowStart = Date.now();
         socket.on('session:watch', sessionId => {
+            if (Date.now() - windowStart >= 60000) {
+                watches = 0;
+                windowStart = Date.now();
+            }
+            if (++watches > 30 || Date.now() >= socket.data.expiresAt) return socket.disconnect(true);
             stopWatching?.();
             if (!z.uuid().safeParse(sessionId).success) {
                 socket.emit('session:error', sessionId, 'Invalid session ID');
@@ -38,10 +47,12 @@ export function attachSessionUpdates(io) {
                     dirty = false;
                     try {
                         const snapshot = await sessionServiceInstance.getSnapshot(sessionId, socket.data.userId);
+                        if (Date.now() >= socket.data.expiresAt) return socket.disconnect(true);
                         if (active) socket.emit('session:snapshot', snapshot);
                     } catch (error) {
                         if (active) {
-                            socket.emit('session:error', sessionId, error instanceof SessionError ? error.message : 'Session unavailable');
+                            const status = error instanceof SessionError ? error.status : 500;
+                            socket.emit('session:error', sessionId, error instanceof SessionError ? error.message : 'Session unavailable', status);
                             stopWatching();
                         }
                     }
@@ -51,7 +62,18 @@ export function attachSessionUpdates(io) {
             const group = watchers.get(sessionId) ?? new Set();
             watchers.set(sessionId, group);
             group.add(refresh);
+            // Even a subscribed broadcast feed can miss a deletion. Recheck access
+            // through the same serialized read, including for externally edited rows.
+            let ticks = 0;
+            const check = setInterval(() => {
+                // Fall back to five-second snapshots without re-subscribing the socket.
+                if (live && ++ticks < 2) return;
+                ticks = 0;
+                void refresh();
+            }, 5000);
+            check.unref?.();
             stopWatching = () => {
+                clearInterval(check);
                 active = false;
                 group.delete(refresh);
                 if (!group.size) watchers.delete(sessionId);
@@ -61,6 +83,6 @@ export function attachSessionUpdates(io) {
             void refresh();
         });
         socket.on('session:unwatch', () => stopWatching?.());
-        socket.on('disconnect', () => stopWatching?.());
+        socket.on('disconnect', () => { clearTimeout(expiry); stopWatching?.(); });
     });
 }

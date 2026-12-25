@@ -1,3 +1,5 @@
+import { recommendedSpellSlots } from './spellSlots.ts';
+
 export const PLAY_LIMITS = Object.freeze({
   amount: 500,
   statuses: 50,
@@ -47,6 +49,7 @@ export function publicPlayState(row) {
   return {
     id: String(row.id),
     current_hp: row.current_hp,
+    ...(row.death_saves && { death_saves: row.death_saves }),
     max_hp: row.max_hp,
     statuses: statuses(row),
     spell_slots: slots(row),
@@ -84,12 +87,12 @@ export function applyPlayAction(row, action) {
       return { equipped_items: { ...equipment(row), [action.slot]: null } };
     case 'use_spell_slot': {
       const current = slots(row);
-      if ((current[action.level] || 0) <= 0) throw new PlayActionError(`No level ${action.level} spell slots remain.`);
+      if (!recommendedSpellSlots(row)[action.level] || (current[action.level] || 0) <= 0) throw new PlayActionError(`No level ${action.level} spell slots remain.`);
       return { spell_slots: { ...current, [action.level]: current[action.level] - 1 } };
     }
     case 'restore_spell_slot': {
       const current = slots(row);
-      if ((current[action.level] || 0) >= PLAY_LIMITS.spellSlots) {
+      if ((current[action.level] || 0) >= recommendedSpellSlots(row)[action.level]) {
         throw new PlayActionError(`Level ${action.level} spell slots are already at the supported limit.`);
       }
       return { spell_slots: { ...current, [action.level]: (current[action.level] || 0) + 1 } };

@@ -1,3 +1,4 @@
+import { recommendedSpellSlots } from '../components/spellSlots';
 import {
   createEmptyNpc,
   createEmptyPlayer,
@@ -26,6 +27,16 @@ export function sanitizeNpcForStorage(info: NpcInfo): NpcInfo { return draftForS
 type CommonAction = Exclude<PlayerAction | NpcAction, { type: "REPLACE" } | { type: "RESET" }>;
 
 function reduceCommon<T extends EditableInfo>(state: T, action: CommonAction): T {
+  if ((action.type === 'SET_FIELD' && action.field === 'level') ||
+      ((action.type === 'ADD_LIST_ITEM' || action.type === 'REMOVE_LIST_ITEM') && action.field === 'classes')) {
+    const next = changeField(state, action);
+    if (state.level === next.level && state.classes === next.classes) return state;
+    return { ...next, spell_slots: recommendedSpellSlots(next) };
+  }
+  return changeField(state, action);
+}
+
+function changeField<T extends EditableInfo>(state: T, action: CommonAction): T {
   switch (action.type) {
     case "SET_FIELD":
       return { ...state, [action.field]: action.value };
@@ -47,7 +58,7 @@ function reduceCommon<T extends EditableInfo>(state: T, action: CommonAction): T
     case "REMOVE_STATUS":
       return { ...state, statuses: state.statuses.filter((status) => status.clientId !== action.clientId) };
     case "SET_SPELL_SLOT":
-      return { ...state, spell_slots: { ...state.spell_slots, [action.level]: action.value } };
+      return { ...state, spell_slots: { ...state.spell_slots, [action.level]: Math.min(recommendedSpellSlots(state)[action.level], Math.max(0, Math.trunc(action.value))) } };
     case "ADD_LOCATION":
       if (state.locations.length >= 50) return state;
       return { ...state, locations: [...state.locations, normalizeLocation(action.location)] };

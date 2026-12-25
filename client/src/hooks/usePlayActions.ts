@@ -1,9 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
-import api from '../../api';
-import type { EditableInfo, NpcInfo, PlayerInfo, PlayAction, PlayEntityKind, PlayState } from '../components/player_info';
-import { npcListQueryKey } from './useNpcs';
-import { playerListQueryKey } from './usePlayers';
+import api from '../api';
+import type { EditableInfo, PlayAction, PlayEntityKind, PlayState } from '../components/player_info';
 import { playActionResponse } from '../validation/character';
 
 export async function sendPlayAction(kind: PlayEntityKind, infoId: string, action: PlayAction) {
@@ -18,7 +16,7 @@ export function playActionError(error: unknown) {
 }
 
 function mergeState<T extends EditableInfo>(entity: T, state: PlayState): T {
-  return { ...entity, current_hp: state.current_hp, max_hp: state.max_hp, statuses: state.statuses, spell_slots: state.spell_slots, equipped_items: state.equipped_items };
+  return { ...entity, death_saves: state.death_saves ?? entity.death_saves, current_hp: state.current_hp, max_hp: state.max_hp, statuses: state.statuses, spell_slots: state.spell_slots, equipped_items: state.equipped_items };
 }
 
 export function usePlayActionMutation(kind: PlayEntityKind, infoId: string) {
@@ -27,11 +25,9 @@ export function usePlayActionMutation(kind: PlayEntityKind, infoId: string) {
   const updateCache = (state: PlayState) => {
     const detailKey = [state.kind, state.id] as const;
     queryClient.setQueryData<EditableInfo>(detailKey, (existing) => existing ? mergeState(existing, state) : existing);
-    if (state.kind === 'players') {
-      queryClient.setQueryData<PlayerInfo[]>(playerListQueryKey, (existing) => existing?.map((entry) => String(entry.id) === state.id ? mergeState(entry, state) : entry));
-    } else {
-      queryClient.setQueryData<NpcInfo[]>(npcListQueryKey, (existing) => existing?.map((entry) => String(entry.id) === state.id ? mergeState(entry, state) : entry));
-    }
+    queryClient.setQueryData<EditableInfo[]>([state.kind], existing =>
+      existing?.map(entry => String(entry.id) === state.id ? mergeState(entry, state) : entry),
+    );
   };
 
   return useMutation({

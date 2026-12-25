@@ -31,7 +31,6 @@ export default function Sign_In () {
 		});
 
     if (error) {
-			console.error('Sign up error:', error);
       if (error.message === "Anonymous sign-ins are disabled") {
         setErrors('All fields must be filled');
       } 

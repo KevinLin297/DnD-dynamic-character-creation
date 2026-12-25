@@ -1,3 +1,4 @@
+import { player } from './characterFixture.js';
 import { describe, expect, it } from 'vitest';
 import { validate, validateImage } from '../validation/middleware.js';
 import { contracts } from '../validation/schemas.js';
@@ -9,13 +10,14 @@ function run(middleware, request) {
   });
 }
 
-const player = {
-  name: '', gender: '', physical_description: '', background: '', image_url: '', image_path: '',
-  str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0, current_hp: 0, max_hp: 0, level: 0, alignment: '',
-  classes: [], titles: [], races: [], statuses: [], spell_slots: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0, '6': 0, '7': 0, '8': 0, '9': 0 }, equipped_items: { main_hand: null, off_hand: null, chestplate: null, head: null, gauntlets: null, leggings: null, feet: null, accessory: null }, locations: [], inventory: [], skills: [],
-};
-
 describe('central request contracts', () => {
+  it('enforces class and level capacity on both kinds of saved sheet', async () => {
+    const body = { ...player, level: 1, classes: ['Wizard'], spell_slots: { ...player.spell_slots, '1': 2 } };
+    expect((await run(validate(contracts.playerCreate), { params: {}, body })).status).toBe(200);
+    expect((await run(validate(contracts.playerCreate), { params: {}, body: { ...body, classes: ['Fighter'] } })).status).toBe(400);
+    expect((await run(validate(contracts.npcCreate), { params: {}, body: { ...body, type: 'Non-Player Enemy', classes: ['Warlock'] } })).status).toBe(400);
+  });
+
   it('declares a contract for every route category', () => {
     expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'itemCopy', 'locationCopy', 'playAction', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'stats', 'image']));
     expect(contracts).not.toHaveProperty('playerAppearance');
@@ -49,7 +51,8 @@ describe('central request contracts', () => {
   });
 
   it('accepts bounded skills and rejects client IDs, owner spoofing, and invalid effects', async () => {
-    const valid = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, skills: [{ id: '42', name: 'Arcana', description: 'Recognize magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 }] } });
+    const validSkill = { id: '42', name: 'Arcana', description: 'Recognize magical lore.', str_modifier: 0, dex_modifier: 0, con_modifier: 0, int_modifier: 1, wis_modifier: 0, cha_modifier: 0 };
+    const valid = await run(validate(contracts.playerCreate), { params: {}, body: { ...player, skills: [validSkill] } });
     expect(valid.status).toBe(200);
     for (const skill of [
       { clientId: 'ui-only', name: 'Arcana', description: 'Lore' },
@@ -57,7 +60,7 @@ describe('central request contracts', () => {
       { name: '', description: 'Lore' },
       { name: 'Arcana', description: '' },
     ]) {
-      const result = await run(validate(contracts.npcCreate), { params: {}, body: { ...player, type: 'Non-Player Ally', skills: [skill] } });
+      const result = await run(validate(contracts.npcCreate), { params: {}, body: { ...player, type: 'Non-Player Ally', skills: [{ ...validSkill, ...skill }] } });
       expect(result.status).toBe(400);
     }
   });
@@ -86,11 +89,13 @@ describe('central request contracts', () => {
   });
 
   it('accepts strict bounded play actions and rejects spoofed fields', async () => {
-    const valid = await run(validate(contracts.playAction), { params: { infoId: ' player-1 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' npc-1 ', amount: 12 } });
+    const valid = await run(validate(contracts.playAction), { params: { infoId: ' player-1 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' npc-1 ', attack: 'ember', slot: '1' } });
     expect(valid.status).toBe(200);
-    expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', amount: 12 });
+    expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', attack: 'ember', slot: '1' });
     expect((await run(validate(contracts.playAction), { params: { infoId: 'player-1' }, body: { type: 'equip_item', slot: 'main_hand', itemId: '42' } })).status).toBe(200);
     for (const body of [
+      { type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', amount: 1, attack: 'bow' },
+      { type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', attack: 'ember' },
       { type: 'damage', amount: 0 },
       { type: 'heal', amount: 501 },
       { type: 'add_status', status: ' ' },

@@ -1,3 +1,4 @@
+import { Account } from './drafts'
 import Create from './pages/Create.tsx'
 import CreateNpc from './pages/CreateNpc.tsx'
 import Char_list from './pages/Char_list.tsx'
@@ -21,7 +22,7 @@ import { FaUsers } from 'react-icons/fa6'
 import { FiLogOut, FiSettings, FiUser } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { supabase } from './supabaseClient.ts'
+import { signOutAndClearDrafts, supabase } from './supabaseClient.ts'
 import { socket } from './socket'
 import { useQueryClient } from '@tanstack/react-query'
 function App() {
@@ -31,9 +32,11 @@ function App() {
 
   const gamePage = /^\/session\/[^/]+\/?$/i.test(location.pathname);
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  const account = user?.id ?? null;
   const hidesidebar = ['/', '/sign_in', '/auth/callback'].includes(location.pathname);
 
   useEffect(() => {
+    localStorage.removeItem('user');
     let previousUserId: string | null | undefined;
     let previousToken: string | undefined;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -70,11 +73,7 @@ function App() {
   }, [user, hidesidebar, navigate]);
 
   async function handleLogout() {
-    await supabase.auth.signOut();
-    localStorage.removeItem('user');
-    localStorage.removeItem('characters');
-    localStorage.removeItem('playerDraft');
-    localStorage.removeItem('npcDraft');
+    await signOutAndClearDrafts();
     navigate('/');
   }
   if (!hidesidebar && !user) return <p role="status">Checking session…</p>;
@@ -127,7 +126,9 @@ function App() {
 				</aside>
       )}
       <main className={gamePage ? 'game-page' : hidesidebar ? 'auth' : 'page-content'}>
-        <Routes>
+        {/* Keep the callback mounted while the code exchange updates the session. */}
+        <Account.Provider value={account} key={hidesidebar ? 'auth' : account}>
+        {(account || hidesidebar) && <Routes>
           <Route path="/session" element={<Session />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={user && <Settings key={user.id} user={user} />} />
@@ -144,7 +145,8 @@ function App() {
           <Route path="/play-character/:infoId" element={<PlayCharacter />} />
           <Route path="/play-npc" element={<PlayNpc />} />
           <Route path="/play-npc/:infoId" element={<PlayNpc />} />
-        </Routes>
+        </Routes>}
+        </Account.Provider>
       </main>
     </div>
 

@@ -14,8 +14,9 @@ async function handshake(auth) {
 
 it('identifies a socket using the verified Supabase user', async () => {
     supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'verified' } } });
-    const { socket, next } = await handshake({ token: 'access-token', userId: 'untrusted' });
-    expect(supabase.auth.getUser).toHaveBeenCalledWith('access-token');
+    const token = 'header.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now()/1000) + 60 })).toString('base64url') + '.signature';
+    const { socket, next } = await handshake({ token, userId: 'untrusted' });
+    expect(supabase.auth.getUser).toHaveBeenCalledWith(token);
     expect(socket.data.userId).toBe('verified');
     expect(next).toHaveBeenCalledWith();
 });
@@ -35,4 +36,11 @@ it('rejects invalid tokens and verification failures', async () => {
         expect(socket.data).toEqual({});
         expect(next).toHaveBeenCalledWith(new Error('Unauthorized'));
     }
+});
+
+it.each([{}, { exp: 1 }])('requires a future expiry even for a recognized user', async claims => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'verified' } } });
+    const token = 'header.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature';
+    const { next } = await handshake({ token });
+    expect(next).toHaveBeenCalledWith(new Error('Unauthorized'));
 });

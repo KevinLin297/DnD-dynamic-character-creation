@@ -1,8 +1,5 @@
-export const NPC_TYPES = new Set([
-  'Non-Player Enemy',
-  'Non-Player Neutral',
-  'Non-Player Ally',
-]);
+import { InputError } from '../validation/inputError.js';
+import { NPC_TYPES } from '../validation/schemas.js';
 
 export function prepareInfoInsert(infoData, userId, kind) {
   const {
@@ -18,8 +15,8 @@ export function prepareInfoInsert(infoData, userId, kind) {
 
   if (kind === 'players') {
     delete infoRow.type;
-  } else if (!NPC_TYPES.has(infoRow.type)) {
-    throw new TypeError('NPC type must be Non-Player Enemy, Non-Player Neutral, or Non-Player Ally.');
+  } else if (!NPC_TYPES.includes(infoRow.type)) {
+    throw new InputError('NPC type must be Non-Player Enemy, Non-Player Neutral, or Non-Player Ally.');
   }
 
   return { infoRow: { ...infoRow, user_id: userId }, locations, inventory, skills };

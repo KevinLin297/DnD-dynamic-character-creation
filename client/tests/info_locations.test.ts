@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { apiGetMock } = vi.hoisted(() => ({ apiGetMock: vi.fn() }));
-vi.mock('../api', () => ({ default: { get: apiGetMock } }));
+vi.mock('../src/api', () => ({ default: { get: apiGetMock } }));
 
 import { fetchNpcLocations } from '../src/hooks/useNpcs';
 import { fetchPlayerLocations } from '../src/hooks/usePlayers';
