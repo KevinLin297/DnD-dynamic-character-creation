@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BiX } from "react-icons/bi";
+import CloseButton from './CloseButton';
 import "./list_attr.css";
 type Option = {
   value: string;
@@ -95,13 +95,7 @@ export default function ListAttr({
             <div className="list-row" key={`${value}-${index}`}>
               <span className="list-item">{value}</span>
 
-              <button
-                type="button"
-                className="x-button"
-                onClick={() => onRemove(index)}
-              >
-                <BiX className="xicon" />
-              </button>
+              <CloseButton label={`Remove ${value}`} onClick={() => onRemove(index)} />
             </div>
           ))
         )}

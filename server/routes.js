@@ -11,6 +11,7 @@ import {
 } from './controllers/generation.js';
 import {
   get_profile,
+  set_username,
   get_profile_picture,
   put_profile_picture,
   submit_image, refresh_image,
@@ -53,6 +54,7 @@ router.use(accountLimit(240));
 const uploads = accountLimit(12);
 const generation = accountLimit(10);
 router.get('/profile', validate(contracts.none), get_profile);
+router.put('/profile/username', accountLimit(12), validate(contracts.username), set_username);
 router.get('/profile/picture', validate(contracts.none), get_profile_picture);
 router.put('/profile/picture', uploads, upload.single('image'), validate(contracts.image), validateImage, put_profile_picture);
 

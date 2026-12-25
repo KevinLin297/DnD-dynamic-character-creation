@@ -73,22 +73,7 @@
   overflow-wrap: anywhere;
 }
 
-.x-button {
-  height: 34px;
-  width: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.x-button:hover {
-  background: var(--danger-bg);
-  border: 1px solid var(--danger);
-}
+.list-row { --close-size: 32px; }
 
 .xicon {
   color: var(--danger);

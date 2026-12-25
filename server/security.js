@@ -1,7 +1,7 @@
 import { rateLimit } from 'express-rate-limit';
 
-const origins = new Set((process.env.TRUSTED_ORIGINS || 'http://localhost:5173,http://localhost')
-  .split(',').map(value => new URL(value.trim()).origin));
+const origins = new Set((process.env.TRUSTED_ORIGINS || 'https://dnd-creator.me,http://localhost:5173,http://localhost')
+  .split(',').map(value => value.trim()).filter(Boolean).map(value => new URL(value).origin));
 
 export const allowed = origin => !origin || origins.has(origin);
 export const corsOptions = {

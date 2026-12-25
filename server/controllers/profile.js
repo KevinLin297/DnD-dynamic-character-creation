@@ -14,6 +14,36 @@ export async function get_profile(req, res) {
   }
 }
 
+export async function set_username(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const id = req.user.id;
+  const { username } = req.validated.body;
+  const failure = () => res.status(500).json({ error: 'Unable to save username' });
+  try {
+    const profiles = supabase.from('profiles');
+    const { data: current, error: lookupError } = await profiles.select('username').eq('id', id).maybeSingle();
+    if (lookupError) return failure();
+    if (current?.username?.trim()) return res.json({ username: current.username });
+
+    // Match the exact value we read so two setup tabs cannot rename each other.
+    let write;
+    if (current) {
+      const update = profiles.update({ username }).eq('id', id);
+      write = current.username === null ? update.is('username', null) : update.eq('username', current.username);
+    } else {
+      write = profiles.insert({ id, username });
+    }
+    const { data, error } = await write.select('username').maybeSingle();
+    if (error?.code === '23505' || (!error && !data)) {
+      return res.status(409).json({ error: 'Username unavailable or profile changed' });
+    }
+    if (error || !data?.username?.trim()) return failure();
+    return res.json({ username: data.username });
+  } catch {
+    return failure();
+  }
+}
+
 export async function get_profile_picture(req, res) {
   res.set('Cache-Control', 'no-store');
   const bucket = supabase.storage.from('char_images');

@@ -36,6 +36,14 @@ npm run dev
 
 Check [API health](http://localhost:3001/health), then open [the client](http://localhost:5173). The server allows this specific development origin. The health check only confirms that Express responds.
 
+## Hosted session connections
+
+Set `TRUSTED_ORIGINS` in the backend environment (for Compose, `server/.env`) to the exact browser origins, including scheme and any nonstandard port, separated by commas. For production use `TRUSTED_ORIGINS=https://dnd-creator.me` on every replica. An explicit list replaces the defaults of `https://dnd-creator.me`, `http://localhost:5173` and `http://localhost`. The REST API and Socket.IO share this list.
+
+For a same-origin deployment leave `VITE_API_URL` empty. For separate hosts, build the client with the HTTPS API origin, without an `/api` suffix. Forward both `/api/` and `/socket.io/` to the backend. The supplied Nginx configuration handles both. Any proxy in front of it must also pass the HTTP/1.1 Upgrade and Connection headers and allow long-lived connections.
+
+Open a game session and check the browser Network panel for a WebSocket upgrade at `/socket.io/?EIO=4&transport=websocket`. A successful upgrade returns 101. For 400 or 403 check the backend origin warning. For 200 with HTML or 404 check proxy routing. If the upgrade succeeds but authentication fails, check the Supabase project and session. While disconnected the client requests an authenticated session snapshot every five seconds. This fallback still requires a working API and an allowed origin.
+
 ## Google sign-in
 
 1. Create a Google web OAuth client. Register the Supabase callback URL shown in the [Google provider settings](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) as the authorized redirect URI in Google Cloud.

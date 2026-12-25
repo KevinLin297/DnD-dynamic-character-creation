@@ -55,4 +55,5 @@ type SessionCommands = {
 const origin = new URL(import.meta.env.VITE_API_URL || '/', window.location.origin).origin
 export const socket: Socket<SessionEvents, SessionCommands> = io(origin, {
   autoConnect: false, transports: ['websocket'],
+  timeout: 8000, reconnectionDelayMax: 30000,
 })

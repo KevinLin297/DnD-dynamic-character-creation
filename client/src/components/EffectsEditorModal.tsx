@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
-import { BiX } from 'react-icons/bi';
+import CloseButton from './CloseButton';
 import EntryListEditor, { type NameDescriptionEntry } from './EntryListEditor';
 import type { EditableInfo, PlayEntityKind } from './player_info';
 import { normalizeSkill, normalizeStatus } from '../validation/character';
@@ -42,7 +42,7 @@ export default function EffectsEditorModal({ info, kind, section, onClose }: Pro
   return (
     <div className="popup-overlay" role="presentation" onClick={() => { if (!pending) onClose(); }}>
       <section className="popup-modal effects-editor-modal" role="dialog" aria-modal="true" aria-labelledby="effects-editor-title" onClick={(event) => event.stopPropagation()}>
-        <button className="popup-modal__close" disabled={pending} type="button" aria-label={`Close ${section} editor`} onClick={onClose}><BiX /></button>
+        <CloseButton className="popup-modal__close" disabled={pending} label={`Close ${section} editor`} onClick={onClose} />
         <div className="effects-editor-heading">
           <p className="play-eyebrow">In-place editing</p>
           <h3 id="effects-editor-title">Edit {section === 'statuses' ? 'Statuses' : 'Passives'}</h3>

@@ -67,7 +67,8 @@
 .table-title small, .roster-entry small { color: var(--text-muted); display: block; }
 .turn-control { min-width: 0; }
 .turn-control button { flex: none; }
-.table-header button, .table-drawer > header button, .map-tools button, .copy-field button {
+.save-notice { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface); }
+.table-header button, .map-tools button:where(:not(.close-button)), .copy-field button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -322,7 +323,7 @@
   .turn-control { grid-column: 1 / -1; gap: 8px; }
   .table-header nav button { flex: 1; }
   .table-header, .map-tools { padding: 8px; }
-  .table-header button, .map-tools button { padding: 6px 8px; }
+  .table-header button, .map-tools button:where(:not(.close-button)) { padding: 6px 8px; }
 }
 @media (max-width: 540px) {
   .table-header nav button { font-size: .8rem; gap: 4px; padding-inline: 4px; }

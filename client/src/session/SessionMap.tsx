@@ -1,7 +1,8 @@
 import TerrainIcon from './TerrainIcon'
 import TokenIcon from './TokenIcon'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FiMinus, FiPlus, FiMaximize, FiX, FiCompass } from 'react-icons/fi'
+import { FiMinus, FiPlus, FiMaximize, FiCompass } from 'react-icons/fi'
+import CloseButton from '../components/CloseButton'
 import { useEncounterCommand } from '../hooks/useEncounterCommand'
 import { sessionError, movementError } from '../hooks/sessionError'
 import type { SessionSnapshot } from '../socket'
@@ -138,7 +139,7 @@ export default function SessionMap({ game, selected, select, openNpc }: Props) {
           })}>Pick up {underfoot.name}</button>}
         {active?.npc && active.hp > 0 && game.viewer.role === 'dm' && openNpc &&
           <button onClick={() => openNpc(active.id)}>NPC sheet</button>}
-        {(active || move.error || hint) && <button aria-label="Clear selection" onClick={() => { select(''); setHint(''); move.reset() }}><FiX /></button>}
+        {(active || move.error || hint) && <CloseButton label="Clear selection" onClick={() => { select(''); setHint(''); move.reset() }} />}
       </div>
       <div className="zoom-tools">
         {zoom > 1 && <><button aria-label="Zoom out" onClick={() => setZoom(zoom - .5)}><FiMinus /></button>

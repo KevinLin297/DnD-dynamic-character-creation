@@ -4,7 +4,53 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { from, storage } = vi.hoisted(() => ({ from: vi.fn(), storage: { from: vi.fn() } }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => ({ from, storage })) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
-import { get_profile, get_profile_picture, put_profile_picture } from '../controllers/profile.js';
+import { get_profile, get_profile_picture, put_profile_picture, set_username } from '../controllers/profile.js';
+import { contracts } from '../validation/schemas.js';
+
+describe('username setup', () => {
+  async function save(current, result = { data: { username: 'Mage' } }) {
+    const query = {
+      select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(),
+      update: vi.fn().mockReturnThis(), insert: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValueOnce(current).mockResolvedValueOnce(result),
+    };
+    from.mockReturnValue(query);
+    const res = { set: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn() };
+    const body = contracts.username.body.parse({ username: ' Mage ' });
+    await set_username({ user: { id: 'owner' }, validated: { body } }, res);
+    return { query, res };
+  }
+
+  it('rejects invalid names and client-supplied IDs', () => {
+    for (const body of [{ username: '  ' }, { username: 'x'.repeat(33) }, { username: 'a\nb' }, { username: 'Mage', id: 'other' }]) {
+      expect(contracts.username.body.safeParse(body).success).toBe(false);
+    }
+  });
+
+  it('fills only the signed-in user’s empty field', async () => {
+    const { query, res } = await save({ data: { username: null } });
+    expect(query.update).toHaveBeenCalledWith({ username: 'Mage' });
+    expect(query.eq).toHaveBeenNthCalledWith(2, 'id', 'owner');
+    expect(query.is).toHaveBeenCalledWith('username', null);
+    expect(res.json).toHaveBeenCalledWith({ username: 'Mage' });
+  });
+
+  it('creates missing rows and handles a concurrent insert', async () => {
+    const { query, res } = await save({ data: null }, { error: { code: '23505' } });
+    expect(query.insert).toHaveBeenCalledWith({ id: 'owner', username: 'Mage' });
+    expect(res.status).toHaveBeenCalledWith(409);
+  });
+
+  it('never overwrites an existing name or inserts after a failed lookup', async () => {
+    for (const result of [{ data: { username: 'Rogue' } }, { error: { message: 'private' } }]) {
+      const { query, res } = await save(result);
+      expect(query.update).not.toHaveBeenCalled();
+      expect(query.insert).not.toHaveBeenCalled();
+      if (result.error) expect(res.status).toHaveBeenCalledWith(500);
+      else expect(res.json).toHaveBeenCalledWith(result.data);
+    }
+  });
+});
 
 it('saves replacement portraits to the signed-in user’s path and reads them back', async () => {
   const bucket = {
