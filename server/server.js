@@ -4,8 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { allowed, corsOptions, safeError } from './security.js';
 import express from 'express';
 import { createServer } from 'node:http';
-import { Server } from 'socket.io';
-import { authenticateSocket } from './auth/socketAuth.js';
+import { createSessionServer } from './sessionServer.js';
 import { attachSessionUpdates } from './services/sessionSockets.js';
 import cors from 'cors';
 import router from './routes.js';
@@ -40,8 +39,7 @@ app.use(safeError);
 const PORT = process.env.PORT || 3001;
 
 const httpServer = createServer(app);
-const io = new Server(httpServer, { cors: corsOptions, maxHttpBufferSize: 16384, allowRequest: (req, done) => done(null, allowed(req.headers.origin)), transports: ['websocket'] });
-io.use(authenticateSocket);
+const io = createSessionServer(httpServer);
 
 function onListenError(error) {
     if (error.code !== 'EADDRINUSE') throw error;

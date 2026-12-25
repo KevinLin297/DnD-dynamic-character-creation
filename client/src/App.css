@@ -86,7 +86,7 @@ body {
   box-sizing: border-box;
 }
 
-.sidebar:hover, .sidebar:focus-within {
+.sidebar:hover, .sidebar:has(a:focus-visible) {
   width: 260px;
 }
 
@@ -107,7 +107,7 @@ body {
   transition: opacity 0.25s ease;
 }
 
-.sidebar:hover .linktext, .sidebar:focus-within .linktext {
+.sidebar:hover .linktext, .sidebar:has(a:focus-visible) .linktext {
   opacity: 1;
 }
 

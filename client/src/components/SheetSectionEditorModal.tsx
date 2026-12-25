@@ -1,7 +1,7 @@
 import { abilities } from './player_info';
 import { useState } from 'react';
 import axios from 'axios';
-import { BiX } from 'react-icons/bi';
+import CloseButton from './CloseButton';
 import { itemTypeOptions, type EditableInfo, type InfoLocation, type InventoryItem, type PlayEntityKind } from './player_info';
 import { itemError, locationError, normalizeItem, normalizeLocation, VALIDATION_LIMITS } from '../validation/character';
 import { useSaveCharacter } from '../hooks/useSaveCharacter';
@@ -112,7 +112,7 @@ export default function SheetSectionEditorModal({ info, kind, section, onClose }
   return (
     <div className="popup-overlay" role="presentation" onClick={() => { if (!pending) onClose(); }}>
       <section className="popup-modal sheet-editor-modal" role="dialog" aria-modal="true" aria-labelledby="sheet-editor-title" onClick={(event) => event.stopPropagation()}>
-        <button className="popup-modal__close" disabled={pending} type="button" aria-label={`Close ${sectionTitle[section]}`} onClick={onClose}><BiX /></button>
+        <CloseButton className="popup-modal__close" disabled={pending} label={`Close ${sectionTitle[section]}`} onClick={onClose} />
         <div className="sheet-editor-heading"><p className="play-eyebrow">In-place editing</p><h3 id="sheet-editor-title">{sectionTitle[section]}</h3></div>
         {error && <p className="play-action-error" role="alert">{error}</p>}
 

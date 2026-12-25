@@ -3,7 +3,8 @@ import type { PlaySection } from '../components/playSections'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { FiCopy, FiSettings, FiChevronRight, FiUsers, FiX, FiBookOpen, FiShield } from 'react-icons/fi'
+import { FiCopy, FiSettings, FiChevronRight, FiUsers, FiBookOpen, FiShield } from 'react-icons/fi'
+import CloseButton from '../components/CloseButton'
 import EncounterNpcSheet from '../session/EncounterNpcSheet'
 import PartyPanel from '../session/PartyPanel'
 import TokenIcon from '../session/TokenIcon'
@@ -147,12 +148,14 @@ export default function SessionGame() {
           if (round) dismiss('waiting')
           setSaveNotice(`Rolled ${roll} · ${revived ? 'Third success! Recovered 1 HP.' : roll >= 10 ? 'Save succeeded.' : 'Save failed.'}`)
         }} />}
-    {saveNotice && <button aria-live="polite" onClick={() => setSaveNotice('')}>{saveNotice} ×</button>}
+    {saveNotice && <div className="save-notice" role="status">{saveNotice}
+      <CloseButton label="Dismiss saving throw result" onClick={() => setSaveNotice('')} />
+    </div>}
     {turnAction.error && <p role="alert">{sessionError(turnAction.error, 'Could not update turn.')}</p>}
     <div className="table-body">
       <SessionMap key={game.sessionId + ':' + game.encounter.terrain?.area} game={game} selected={selected} select={select} openNpc={openNpc} />
       <aside id="table-panel" ref={drawer} className="table-drawer" hidden={!panel} data-panel={panel} aria-label={panel || 'Table tools'}>
-        <header><h2>{panel}</h2><button aria-label="Close panel" onClick={() => setPanel('')}><FiX /></button></header>
+        <header><h2>{panel}</h2><CloseButton label="Close panel" onClick={() => setPanel('')} /></header>
         {panel === 'Party' && <PartyPanel game={game} openNpc={openNpc} inspect={id => { select(id); setPanel('') }} />}
         {panel === 'Session' && <div className="table-section">
           {isDm && joinCode && <>

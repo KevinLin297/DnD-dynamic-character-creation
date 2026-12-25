@@ -1,5 +1,5 @@
 import React from "react";
-import { BiX } from "react-icons/bi";
+import CloseButton from './CloseButton';
 import "./popup_modal.css";
 
 interface PopupModalProps {
@@ -29,14 +29,7 @@ const PopupModal: React.FC<PopupModalProps> = ({ isOpen, isSuccess, message, onC
 				aria-labelledby="popup-modal-title"
 				onClick={(e) => e.stopPropagation()}
 			>
-				<button
-					type="button"
-					aria-label="Close popup"
-					onClick={onClose}
-					className="popup-modal__close"
-				>
-					<BiX />
-				</button>
+				<CloseButton label="Close popup" onClick={onClose} className="popup-modal__close" />
 
 				<h3 id="popup-modal-title" className="popup-modal__title">
 					{title || (isSuccess ? "Success" : "Failure")}

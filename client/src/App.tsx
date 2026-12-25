@@ -12,6 +12,7 @@ import Session from './pages/Session'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import AuthCallback from './pages/AuthCallback'
+import UsernameGate from './components/UsernameGate'
 import { readPreferences } from './preferences'
 import type { User } from '@supabase/supabase-js'
 import SessionGame from './pages/SessionGame'
@@ -24,6 +25,7 @@ import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom
 import { useEffect, useState } from 'react'
 import { signOutAndClearDrafts, supabase } from './supabaseClient.ts'
 import { socket } from './socket'
+import { useSessionStore } from './stores/sessionStore'
 import { useQueryClient } from '@tanstack/react-query'
 function App() {
   const queryClient = useQueryClient();
@@ -52,7 +54,8 @@ function App() {
         previousToken = session?.access_token;
         socket.auth = previousToken ? { token: previousToken } : {};
       }
-      if (previousToken && !socket.active) socket.connect();
+      const watching = useSessionStore.getState().sessionId;
+      if (previousToken && watching && !socket.active) socket.connect();
     });
     return () => {
       subscription.unsubscribe();
@@ -77,7 +80,9 @@ function App() {
     navigate('/');
   }
   if (!hidesidebar && !user) return <p role="status">Checking session…</p>;
-  return (
+  const googleAccount = user?.app_metadata.provider === 'google' ||
+    user?.identities?.some(identity => identity.provider === 'google')
+  const content = (
     <div className={gamePage ? 'game-layout' : hidesidebar ? 'auth-layout' : 'layout'}>
       {!hidesidebar && !gamePage && (
         <aside className="sidebar">
@@ -151,7 +156,10 @@ function App() {
     </div>
 
 
-	)
+  )
+  return !hidesidebar && user && googleAccount
+    ? <UsernameGate key={user.id} userId={user.id} onLogout={handleLogout}>{content}</UsernameGate>
+    : content
 }
 
 export default App

@@ -1,0 +1,23 @@
+button.close-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--close-size, 38px);
+  height: var(--close-size, 38px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  line-height: 1;
+}
+
+button.close-button > svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+button.close-button:is(:enabled:hover, :focus-visible) {
+  background: var(--accent-bg-strong);
+}

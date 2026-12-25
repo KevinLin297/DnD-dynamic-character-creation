@@ -20,11 +20,19 @@ vi.mock('../controllers/generation.js', () => handlers([
   'generate_player_background', 'generate_npc_background', 'generate_player_stats', 'generate_npc_stats',
 ]));
 vi.mock('../controllers/profile.js', () => handlers([
-  'get_profile', 'get_profile_picture', 'put_profile_picture', 'submit_image', 'refresh_image',
+  'get_profile', 'set_username', 'get_profile_picture', 'put_profile_picture', 'submit_image', 'refresh_image',
 ]));
 vi.mock('../supabaseAdmin.ts', () => ({
   supabase: { auth: { getUser: async token => ({ data: { user: token === 'valid' ? { id: 'owner' } : null } }) } },
 }));
+
+it('authenticates and validates username setup', async () => {
+  const body = { username: 'Mage' };
+  expect((await request('PUT', '/profile/username', body, null)).status).toBe(401);
+  expect((await request('PUT', '/profile/username', { ...body, id: 'other' })).status).toBe(400);
+  const response = await request('PUT', '/profile/username', body);
+  expect(await response.json()).toMatchObject({ name: 'set_username', user: 'owner' });
+});
 
 let server;
 let base;

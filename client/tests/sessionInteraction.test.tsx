@@ -12,7 +12,7 @@ import SessionGame from '../src/pages/SessionGame';
 import api from '../src/api';
 
 vi.mock('../src/socket', async () => ({
-  socket: Object.assign(new (await import('node:events')).EventEmitter(), { connected: true }),
+  socket: Object.assign(new (await import('node:events')).EventEmitter(), { connected: true, disconnect: vi.fn() }),
 }));
 vi.mock('../src/api', () => ({ default: { post: vi.fn(), delete: vi.fn() } }));
 // The sheet and the saved NPC library load independently of the live table.

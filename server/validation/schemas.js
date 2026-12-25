@@ -186,6 +186,9 @@ export const contracts = {
     z.object({ type: z.literal('damage'), token: z.uuid(), targetKind: z.enum(['players','npcs']), targetId: z.uuid(), actorId: z.uuid().optional(), ...attackFields }).strict().superRefine(validateAttack),
   ]) },
   none: { params: noInput, body: noInput },
+  username: { params: noInput, body: z.strictObject({
+    username: z.string().trim().min(1).max(32).regex(/^[^\p{Cc}]+$/u),
+  }) },
   infoId: { params: infoParams, body: noInput },
   itemCopy: { params: itemCopyParams, body: noInput },
   locationCopy: { params: locationCopyParams, body: noInput },
