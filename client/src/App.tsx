@@ -9,14 +9,18 @@ import PlayCharacter from './pages/PlayCharacter.tsx'
 import PlayNpc from './pages/PlayNpc.tsx'
 import Session from './pages/Session'
 import Profile from './pages/Profile'
+import Settings from './pages/Settings'
+import AuthCallback from './pages/AuthCallback'
+import { readPreferences } from './preferences'
+import type { User } from '@supabase/supabase-js'
 import SessionGame from './pages/SessionGame'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
 import { GiCharacter, GiDiceTwentyFacesTwenty } from 'react-icons/gi'
 import { FaUsers } from 'react-icons/fa6'
-import { FiLogOut, FiUser } from 'react-icons/fi'
+import { FiLogOut, FiSettings, FiUser } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient.ts'
 import { socket } from './socket'
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,13 +30,16 @@ function App() {
   const navigate = useNavigate();
 
   const gamePage = /^\/session\/[^/]+\/?$/i.test(location.pathname);
-  const hidesidebar = location.pathname === "/" || location.pathname === "/sign_in";
+  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const hidesidebar = ['/', '/sign_in', '/auth/callback'].includes(location.pathname);
 
   useEffect(() => {
     let previousUserId: string | null | undefined;
     let previousToken: string | undefined;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       const userId = session?.user.id ?? null;
+      setUser(session?.user ?? null);
+      document.documentElement.classList.toggle('reduce-motion', userId ? readPreferences(userId).reduceMotion : false);
       if (event === 'SIGNED_OUT' || (previousUserId !== undefined && previousUserId !== userId)) {
         queryClient.clear();
       }
@@ -59,18 +66,8 @@ function App() {
   }, [navigate]);
 
   useEffect(() => {
-    let mounted = true;
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (mounted && !session && !hidesidebar) {
-        navigate('/');
-      }
-    });
-
-    return () => {
-      mounted = false;
-    };
-  }, [hidesidebar, navigate]);
+    if (user === null && !hidesidebar) navigate('/', { replace: true });
+  }, [user, hidesidebar, navigate]);
 
   async function handleLogout() {
     await supabase.auth.signOut();
@@ -80,6 +77,7 @@ function App() {
     localStorage.removeItem('npcDraft');
     navigate('/');
   }
+  if (!hidesidebar && !user) return <p role="status">Checking session…</p>;
   return (
     <div className={gamePage ? 'game-layout' : hidesidebar ? 'auth-layout' : 'layout'}>
       {!hidesidebar && !gamePage && (
@@ -116,7 +114,11 @@ function App() {
             <span> <FaUsers className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>NPC List </span>
           </NavLink>
-          <NavLink to="/" className='tabdisplay' onClick={() => 
+          <NavLink to="/settings" className="tabdisplay" title="Settings">
+            <span><FiSettings className="icon" aria-hidden="true" /></span>
+            <span className="linktext">Settings</span>
+          </NavLink>
+          <NavLink to="/" className='tabdisplay' onClick={() =>
             handleLogout()
           }>
             <span> <FiLogOut className='icon' aria-hidden="true" focusable="false"/> </span>
@@ -128,6 +130,8 @@ function App() {
         <Routes>
           <Route path="/session" element={<Session />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={user && <Settings key={user.id} user={user} />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/session/:sessionId" element={<SessionGame />} />
           <Route path="/home" element={<Home />} />
           <Route path="/sign_in" element={<Sign_In />} />

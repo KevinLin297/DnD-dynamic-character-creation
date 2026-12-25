@@ -1,4 +1,6 @@
 import './Login.css'
+import GoogleLogin from '../components/GoogleLogin'
+import { readPreferences } from '../preferences'
 import { useState } from 'react';
 import {supabase} from '../supabaseClient'
 import LoadingModal from '../components/loading_modal.tsx';
@@ -22,8 +24,7 @@ export default function Login () {
       return;
     }
     setLoading(false);
-    localStorage.setItem('user', JSON.stringify(data.user));
-    location.href = '/home';
+    location.href = readPreferences(data.user.id).startPage;
   }
 
 	function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -35,7 +36,9 @@ export default function Login () {
     <div className="login-container">
         <h1> DnD Character Creator </h1>
         <h2> Login </h2>
-        {errors && <p className="error-message">{errors}</p>}
+        {errors && <p role="alert" className="error-message">{errors}</p>}
+        <GoogleLogin disabled={loading} setLoading={setLoading} setErrors={setErrors} />
+        <span className="auth-divider">or use email</span>
         <input disabled={loading} type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
         <input disabled={loading} type="password" name="password" onChange={handleInputChange} placeholder="Password" />
         <p className="auth-switch-prompt">Don't have an account? <a href='/sign_in'>Sign Up</a></p>

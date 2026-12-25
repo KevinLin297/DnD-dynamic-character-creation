@@ -13,11 +13,26 @@
 }
 
 .login-container h1 {
+  line-height: 1.12;
   text-align: center;
   margin: 0;
 	justify-content: center;
 	font-size: 35px;
   margin-bottom: 8px;
+}
+
+.google-login, .auth-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.auth-divider { font-size: .85rem; color: var(--text-muted); }
+.auth-divider::before, .auth-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
 }
 
 .login-container h2 {
