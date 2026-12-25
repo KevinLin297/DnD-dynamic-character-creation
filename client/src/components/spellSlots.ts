@@ -1,4 +1,6 @@
-import { spellLevels, type EditableInfo, type SpellSlots } from './player_info';
+// Keep both Docker build contexts in sync. See GAME_RULES.md and rules.test.js.
+const spellLevels = ['1','2','3','4','5','6','7','8','9'] as const;
+type SpellSlots = Record<typeof spellLevels[number], number>;
 
 const fullCasterSlots: readonly (readonly number[])[] = [
   [],
@@ -39,8 +41,8 @@ function pactMagicSlots(level: number): SpellSlots {
 }
 
 /** Uses D&D 5e full-caster, half-caster, multiclass, and Pact Magic progressions. */
-export function recommendedSpellSlots(info: Pick<EditableInfo, 'classes' | 'level'>): SpellSlots {
-  const classes = info.classes.map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+export function recommendedSpellSlots(info: { classes: string[], level: number }): SpellSlots {
+  const classes = [...new Set(info.classes.map((entry) => entry.trim().toLowerCase()).filter(Boolean))];
   const level = Math.max(0, Math.min(20, info.level));
   if (classes.length === 0 || level === 0) return emptySpellSlots();
 

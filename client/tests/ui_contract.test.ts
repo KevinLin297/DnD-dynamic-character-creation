@@ -32,7 +32,7 @@ describe('page UI contracts', () => {
     const palette = readClientFile('App.css');
     for (const side of ['friendly', 'enemy', 'neutral']) {
       expect(palette).toContain('--token-' + side + ': #');
-      expect(readPageFile('Session.css')).toContain('var(--token-' + side + ')');
+      expect(readClientFile('components/CombatOptions.css')).toContain('var(--token-' + side + ')');
     }
     const monochrome = palette.replace(/--token-(friendly|neutral|enemy): #[a-f0-9]{6};/gi, '');
     for (const match of monochrome.matchAll(/#(\w\w)(\w\w)(\w\w)\b|rgb\((\d+) (\d+) (\d+)/g)) {
@@ -60,7 +60,7 @@ describe('page UI contracts', () => {
 
     expect(styles).toContain('--content-width: min(1440px, 100%)');
     expect(styles).toContain('.appearance-file-actions');
-    expect(styles).toMatch(/\.create-appearance\s*\{[^}]*grid-template-rows:\s*auto minmax\(420px, 1fr\)/s);
+    expect(styles).toContain('grid-template-rows: auto minmax(clamp(14rem, 32vh, 24rem), 1fr)');
     expect(styles).toMatch(/\.appearance-display\s*\{[^}]*width:\s*100%[^}]*height:\s*100%/s);
     expect(styles).toMatch(/\.appearance-file-actions\s*\{[^}]*width:\s*100%/s);
     expect(create).toContain('className="appearance-file-actions"');
@@ -233,11 +233,11 @@ describe('page UI contracts', () => {
     expect(create).toContain("dispatch({ type: 'REPLACE', info: copiedInfo }");
     expect(create).toContain("setLookupId('')");
     expect(create).not.toContain('setLookupId(savedInfo.id)');
-    expect(create).toContain("Copy by {isNpc ? 'NPC' : 'player'} ID");
+    expect(create).toContain("Copy a saved {isNpc ? 'NPC' : 'player'} by ID");
     expect(create).toContain('<LoadingModal isOpen={lookupLoading}');
     expect(create).toContain('Saving will create a new record.');
     expect(create).toContain("? `No ${isNpc ? 'NPC' : 'player'} was found for that ID.`");
-    expect(createStyles).toMatch(/\.create-id-lookup\s*\{[^}]*grid-template-columns:/s);
+    expect(createStyles).toMatch(/\.create-id-lookup-controls\s*\{[^}]*grid-template-columns:/s);
   });
 
   it('copies owned item and location IDs into new add-form drafts', () => {
@@ -341,7 +341,7 @@ describe('page UI contracts', () => {
     expect(create).toMatch(/const cancelItemEdit[\s\S]*?setEffectivenessText\('0'\)/);
   });
 
-  it('renders three-column inventory cards with two-column modifiers in the read-only play view', () => {
+  it('renders adaptive inventory cards with two-column modifiers in the read-only play view', () => {
     const play = readClientFile('components/PlayInfo.tsx');
     const styles = readPageFile('Play.css');
 
@@ -353,7 +353,7 @@ describe('page UI contracts', () => {
     expect(play).toContain('abilities.map(');
     expect(readClientFile('components/player_info.ts')).toContain("export const abilities = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;");
     expect(styles).toMatch(/\.play-inventory-icon\s*\{[^}]*width:\s*38px;[^}]*height:\s*38px/s);
-    expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*grid-template-columns:\s*repeat\(3/s);
+    expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/s);
     expect(styles).toMatch(/\.play-inventory-list\s*\{[^}]*width:\s*100%[^}]*padding:\s*0/s);
     expect(styles).not.toMatch(/\.play-inventory-list\s*\{[^}]*scrollbar-gutter/s);
     expect(styles).toMatch(/\.play-item-modifiers\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2/s);
@@ -363,10 +363,10 @@ describe('page UI contracts', () => {
     expect(styles).toMatch(/\.play-inventory-identity\s*\{[^}]*grid-template-rows:\s*auto auto auto minmax\(0, 1fr\) auto/s);
     expect(styles).toMatch(/\.play-inventory-details\s*\{[^}]*grid-template-rows:\s*minmax\(0, 1fr\) auto auto/s);
     expect(styles).toMatch(/\.play-equip-actions\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
-    expect(styles).toMatch(/\.play-equipment-group\s*\{[^}]*min-height:\s*424px;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\)/s);
+    expect(styles).toMatch(/\.play-equipment-group\s*\{[^}]*min-height:\s*0;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\)/s);
     expect(styles).toMatch(/\.play-armor-figure\s*\{[^}]*grid-template-rows:\s*repeat\(3, minmax\(0, 1fr\)\)[^}]*grid-template-areas:\s*"head chestplate" "gauntlets leggings" "feet feet"/s);
     expect(styles).toMatch(/\.play-items-group > div\s*\{[^}]*grid-template-rows:\s*repeat\(3, minmax\(0, 1fr\)/s);
-    expect(styles).toMatch(/\.equipment-slot\s*\{[^}]*min-height:\s*112px;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\) 34px/s);
+    expect(styles).toMatch(/\.equipment-slot\s*\{[^}]*min-height:\s*84px;[^}]*grid-template-rows:\s*auto minmax\(0, 1fr\) auto/s);
     expect(styles).toMatch(/@media \(max-width: 760px\)[\s\S]*?\.play-item-modifiers\s*\{[^}]*grid-template-columns:\s*repeat\(2/s);
     expect(styles).toMatch(/\.play-header img, \.play-no-image\s*\{[^}]*height:\s*100%/s);
   });
@@ -413,7 +413,7 @@ describe('page UI contracts', () => {
     expect(play).toContain('grid-template-rows: auto auto 1fr');
     expect(play).toMatch(/\.play-effect-card\s*\{[^}]*border-color: var\(--border-strong\)/);
     expect(session).not.toMatch(/\.player-play-display :is\([^)]*\.play-tool-card/);
-    expect(session).toMatch(/\.player-play-display \.play-header\s*\{[^}]*align-items: stretch/);
+    expect(session).toContain('.session-sheet .sheet-navigation button');
     expect(session).toContain('grid-template-columns: 44px minmax(0, 1fr) 44px');
     expect(session).toContain('.session-lobby h1, .session-status h1 { text-align: center; }');
   });
@@ -505,7 +505,7 @@ describe('page UI contracts', () => {
     const actions = readClientFile('components/PlayActions.tsx');
     const hooks = readClientFile('hooks/usePlayActions.ts');
 
-    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'Roll damage', 'Statuses', 'Passives', 'Spell Slot Controls', 'Ability Checks', 'Dice Tray', 'Session Log']) {
+    for (const label of ['Take damage', 'Heal', 'Deal Damage', 'and deal damage', 'Statuses', 'Passives', 'Spell Slot Controls', 'Ability Checks', 'Session Log']) {
       expect(actions).toContain(label);
     }
     expect(actions).not.toContain('Roll initiative');
@@ -515,17 +515,15 @@ describe('page UI contracts', () => {
     expect(hooks).toContain('api.post(`/api/${kind}/${infoId}/actions`, action)');
   });
 
-  it('shows every roll in a modal and animated dice tray with restorable session history', () => {
+  it('keeps ability checks separate from server-rolled attacks and preserves session history', () => {
     const actions = readClientFile('components/PlayActions.tsx');
     const styles = readPageFile('Play.css');
 
     expect(actions).toContain('variant="roll"');
-    expect(actions).toContain('className="play-die-stage"');
-    expect(actions).toContain('id="dice-ability"');
-    expect(actions).toContain('<option value="none">No modifier</option>');
-    expect(actions).toContain('diceModifier');
-    expect(actions).toContain('abilityContribution(info, ability).total');
-    expect(actions).toContain("rollResult?.sides === sides ? 'is-rolling' : ''");
+    expect(actions).not.toContain('Dice Tray');
+    expect(actions).not.toContain('target-damage');
+    expect(actions).toContain('const contribution = abilityContribution(info, ability)');
+    expect(actions).toContain('20, contribution.total');
     expect(actions).toContain('setRollModalOpen(true)');
     expect(actions).toContain('disabled={controlsDisabled}');
     expect(actions).toContain('onClick={() => reroll(false)}>Reroll</button>');
@@ -544,7 +542,7 @@ describe('page UI contracts', () => {
     const styles = readPageFile('Create.css');
 
     expect(create).toContain('className="create-overview"');
-    expect(create).toContain('href="#create-inventory"');
+    expect(create).toContain("hidden={section !== 'Inventory'}");
     expect(create).toContain("aria-pressed={abilitiesRolled}");
     expect(create).toContain("abilitiesRolled ? ' is-rolled' : ''");
     expect(create).toContain('rollCharacterHitPoints(charInfo.classes, charInfo.level, rolledAbilities.con)');
@@ -556,7 +554,7 @@ describe('page UI contracts', () => {
     expect(styles).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.location-editor, \.location-card-list\s*\{[^}]*grid-template-columns:\s*1fr/s);
   });
 
-  it('uses explicit core labels, type-sorted inventory, a fixed save action, and compact play cards', () => {
+  it('uses explicit core labels, type-sorted inventory, an inline save action, and compact play cards', () => {
     const create = readPageFile('Create.tsx');
     const entryEditor = readClientFile('components/EntryListEditor.tsx');
     const play = readClientFile('components/PlayInfo.tsx');
@@ -594,7 +592,7 @@ describe('page UI contracts', () => {
     expect(play).not.toContain('Equipment and its effects on core abilities.');
     expect(actions).not.toContain('Temporary effects');
     expect(actions).not.toContain('Always active');
-    expect(styles).toMatch(/\.play-save-actions\s*\{[^}]*position:\s*fixed;[^}]*top:\s*18px;[^}]*right:\s*24px/s);
+    expect(styles).toContain('.play-save-actions { margin-left: auto; }');
     expect(styles).toMatch(/\.play-check-grid button\s*\{[^}]*min-height:\s*116px/s);
     expect(styles).toMatch(/\.play-status-list, \.play-skill-actions\s*\{[^}]*grid-template-columns:/s);
   });

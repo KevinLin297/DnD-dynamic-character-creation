@@ -11,6 +11,13 @@ function run(middleware, request) {
 }
 
 describe('central request contracts', () => {
+  it('enforces class and level capacity on both kinds of saved sheet', async () => {
+    const body = { ...player, level: 1, classes: ['Wizard'], spell_slots: { ...player.spell_slots, '1': 2 } };
+    expect((await run(validate(contracts.playerCreate), { params: {}, body })).status).toBe(200);
+    expect((await run(validate(contracts.playerCreate), { params: {}, body: { ...body, classes: ['Fighter'] } })).status).toBe(400);
+    expect((await run(validate(contracts.npcCreate), { params: {}, body: { ...body, type: 'Non-Player Enemy', classes: ['Warlock'] } })).status).toBe(400);
+  });
+
   it('declares a contract for every route category', () => {
     expect(Object.keys(contracts)).toEqual(expect.arrayContaining(['none', 'infoId', 'itemCopy', 'locationCopy', 'playAction', 'playerCreate', 'playerUpdate', 'npcCreate', 'npcUpdate', 'playerBackground', 'npcBackground', 'stats', 'image']));
     expect(contracts).not.toHaveProperty('playerAppearance');
@@ -82,11 +89,13 @@ describe('central request contracts', () => {
   });
 
   it('accepts strict bounded play actions and rejects spoofed fields', async () => {
-    const valid = await run(validate(contracts.playAction), { params: { infoId: ' player-1 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' npc-1 ', amount: 12 } });
+    const valid = await run(validate(contracts.playAction), { params: { infoId: ' player-1 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' npc-1 ', attack: 'ember', slot: '1' } });
     expect(valid.status).toBe(200);
-    expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', amount: 12 });
+    expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', attack: 'ember', slot: '1' });
     expect((await run(validate(contracts.playAction), { params: { infoId: 'player-1' }, body: { type: 'equip_item', slot: 'main_hand', itemId: '42' } })).status).toBe(200);
     for (const body of [
+      { type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', amount: 1, attack: 'bow' },
+      { type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', attack: 'ember' },
       { type: 'damage', amount: 0 },
       { type: 'heal', amount: 501 },
       { type: 'add_status', status: ' ' },

@@ -1,8 +1,10 @@
+import SheetNavigation from './SheetNavigation';
 import { abilities } from './player_info';
 import { useEffect, useRef, useState } from 'react';
 import { equipmentSlotLabels, itemTypeSlots, type EditableInfo, type EquipmentSlot, type InventoryItem } from './player_info';
 import '../pages/Play.css';
 import PlayActions from './PlayActions';
+import { playSections, type PlaySection } from './playSections';
 import type { SessionSnapshot } from '../socket';
 import { healthState as getHealthState, sortInventoryByType } from './playTools';
 import ItemTypeIcon from './ItemTypeIcon';
@@ -22,7 +24,18 @@ function Values({ label, values }: { label: string; values: string[] }) {
   );
 }
 
-export default function PlayInfo({ info, label, game }: { info: EditableInfo; label: 'Player' | 'NPC'; game?: SessionSnapshot }) {
+type Props = {
+  info: EditableInfo;
+  label: 'Player' | 'NPC';
+  game?: SessionSnapshot;
+  navigation?: { section: PlaySection; select: (section: PlaySection) => void };
+};
+
+export default function PlayInfo({ info, label, game, navigation }: Props) {
+  const [localSection, setLocalSection] = useState<PlaySection>('Actions');
+  const section = navigation?.section ?? localSection;
+  const setSection = navigation?.select ?? setLocalSection;
+  const waiting = Boolean(game?.encounter.round && game.encounter.turn !== game.viewer.characterId);
   const kind = label === 'Player' ? 'players' : 'npcs';
   const equipmentMutation = usePlayActionMutation(kind, info.id);
   const saveMutation = useSaveCharacter(kind);
@@ -83,7 +96,7 @@ export default function PlayInfo({ info, label, game }: { info: EditableInfo; la
   };
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (currentHp < previousHp.current) {
+    if (label === 'NPC' && currentHp < previousHp.current) {
       setTakingDamage(true);
       timer = setTimeout(() => setTakingDamage(false), 900);
     } else {
@@ -91,34 +104,24 @@ export default function PlayInfo({ info, label, game }: { info: EditableInfo; la
     }
     previousHp.current = currentHp;
     return () => { if (timer) clearTimeout(timer); };
-  }, [currentHp]);
+  }, [currentHp, label]);
 
   return (
     <article className="play-sheet">
-      <div className="play-save-actions"><button className="button" type="button" disabled={savePending || equipmentMutation.isPending} onClick={saveSheet}>{savePending ? `Saving ${label}…` : `Save ${label}`}</button></div>
-      <header className="play-header">
-        <div className="play-portrait-column">
-          {info.image_url ? <img src={info.image_url} alt={`${info.name || label} portrait`} /> : <div className="play-no-image">No portrait</div>}
-        </div>
+      <header className="play-header" hidden={Boolean(game) && section !== 'Story'}>
+        {info.image_url && <div className="play-portrait-column">
+          <img src={info.image_url} alt={`${info.name || label} portrait`} />
+        </div>}
         <div className="play-summary">
           <section className="play-identity-panel">
-            <p className="play-eyebrow">{label}</p>
             <div className="play-name-row"><h2>{info.name || `Unnamed ${label}`}</h2><p className="play-level">Level {info.level}</p></div>
           </section>
-          <section className="play-metadata" aria-label={`${label} details`}>
-            {'type' in info && <p><strong>Type:</strong> {info.type || 'Not provided'}</p>}
-            <p><strong>Gender:</strong> {info.gender || 'Not provided'}</p>
-            <p><strong>Alignment:</strong> {info.alignment || 'Not provided'}</p>
-          </section>
-          <section className="play-portrait-description">
-            <h3>Physical Description</h3>
-            <p>{info.physical_description || 'No physical description provided.'}</p>
-          </section>
         </div>
+        {!game && <div className="play-save-actions"><button className="button" type="button" disabled={savePending || equipmentMutation.isPending} onClick={saveSheet}>{savePending ? `Saving ${label}…` : `Save ${label}`}</button></div>}
       </header>
 
       <div className="play-core-row">
-        <section className={`play-panel play-hp-panel health-${healthState}${takingDamage ? ' is-taking-damage' : ''}`}>
+        {label === 'NPC' && <section className={`play-panel play-hp-panel health-${healthState}${takingDamage ? ' is-taking-damage' : ''}`}>
           <div className="play-compact-heading">
             <div><h3>Hit Points</h3></div>
             {healthState !== 'healthy' && <span className="health-indicator" role="status"><i aria-hidden="true" />{healthLabel}</span>}
@@ -130,21 +133,31 @@ export default function PlayInfo({ info, label, game }: { info: EditableInfo; la
           {takingDamage && <p className="damage-indicator" role="status">Damage taken</p>}
           {healthState === 'dead' && <p className="health-warning">At 0 HP — begin death saving throws.</p>}
           {healthState === 'critical' && <p className="health-warning">Low health — healing is strongly recommended.</p>}
-        </section>
+        </section>}
 
-        <section className="play-panel play-ability-panel">
-          <div className="play-compact-heading"><div><p className="play-eyebrow">Core stats</p><h3>Ability Scores</h3></div></div>
+        <section className="play-panel play-ability-panel" aria-label="Ability Scores">
           <dl className="play-abilities">{abilities.map((ability) => <div key={ability}><dt>{ability.toUpperCase()}</dt><dd>{info[ability]}</dd></div>)}</dl>
         </section>
       </div>
 
-      <PlayActions info={info} kind={kind} game={game} />
+      <SheetNavigation label="Sheet sections" sections={playSections} active={section} select={setSection} />
+      <fieldset className="sheet-content" disabled={waiting} aria-label={section}>
+      <PlayActions info={info} kind={kind} game={game} section={section} />
 
-      <section className="play-details" aria-labelledby="play-details-heading">
-        <div className="play-section-heading"><div><p className="play-eyebrow">Reference</p><h2 id="play-details-heading">Character Details</h2></div></div>
+      <section className="play-details" hidden={section !== 'Story'} aria-label="Character details">
+        <section className="play-metadata" aria-label={`${label} details`}>
+          {'type' in info && <p><strong>Type:</strong> {info.type}</p>}
+          <p><strong>Gender:</strong> {info.gender || 'Not provided'}</p>
+          <p><strong>Alignment:</strong> {info.alignment || 'Not provided'}</p>
+        </section>
+        {info.physical_description && <section className="play-portrait-description">
+          <h3>Physical Description</h3><p>{info.physical_description}</p>
+        </section>}
         <div className="play-detail-grid">
           <Values label="Classes" values={info.classes} /><Values label="Races" values={info.races} /><Values label="Titles" values={info.titles} />
         </div>
+      </section>
+      <section hidden={section !== 'Gear'} aria-label="Gear">
         <section className="play-panel play-equipment-panel">
           <div className="play-panel-heading"><h3>Equipped</h3></div>
           <div className="play-equipment-layout">
@@ -159,12 +172,15 @@ export default function PlayInfo({ info, label, game }: { info: EditableInfo; la
             <div className="play-inventory-details"><dl className="play-item-modifiers">{abilities.map((ability) => { const modifier = item[`${ability}_modifier`]; return <div className={modifier === 0 ? 'is-neutral' : ''} key={ability}><dt>{ability.toUpperCase()}</dt><dd className={modifier > 0 ? 'is-positive' : modifier < 0 ? 'is-negative' : 'is-neutral'}>{modifier >= 0 ? '+' : ''}{modifier}</dd></div>; })}</dl><span className="play-effectiveness"><small>Effectiveness</small><strong>{item.effectiveness}</strong></span><button className="play-delete-item" disabled={equipmentMutation.isPending || savePending} type="button" aria-label={`Delete ${item.name || 'inventory item'}`} onClick={() => setItemToDelete(item)}>Delete</button></div>
           </article>)}</div> : <p>No inventory items.</p>}
         </section>
+      </section>
+      <section hidden={section !== 'Story'} aria-label="Story and locations">
         <section className="play-panel play-background-panel"><div className="play-panel-heading"><h3>Background</h3><button className="play-section-edit" type="button" aria-label="Edit background" onClick={() => setEditorSection('background')}><FiEdit3 aria-hidden="true" /></button></div><p>{info.background || 'No background provided.'}</p></section>
         <section className="play-panel play-locations-panel">
           <div className="play-panel-heading"><h3>Locations</h3><button className="play-section-edit" type="button" aria-label="Add or edit locations" onClick={() => setEditorSection('locations')}><FiPlus aria-hidden="true" /></button></div>
           {info.locations.length ? <div className="play-card-grid play-location-list">{info.locations.map((location) => <article key={location.clientId}><div className="play-location-heading"><h4>{location.name || 'Unnamed location'}</h4><span>{location.relation || 'No relation'}</span></div><p>{location.background || 'No location background provided.'}</p></article>)}</div> : <p>No locations.</p>}
         </section>
       </section>
+      </fieldset>
       <PopupModal isOpen={equipmentPopupOpen} isSuccess={false} title="Unable to equip item" message={equipmentMessage} onClose={() => setEquipmentPopupOpen(false)} />
       <PopupModal isOpen={savePopup.open} isSuccess={savePopup.success} title={savePopup.success ? 'Saved' : 'Save failed'} message={savePopup.message} onClose={() => setSavePopup((current) => ({ ...current, open: false }))} />
       <PopupModal

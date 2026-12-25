@@ -1,0 +1,32 @@
+.spell-book { margin-block: 1rem; color: var(--text); }
+.spell-book > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .7rem; }
+.spell-book article { display: flex; flex-direction: column; gap: .4rem; border: 1px solid var(--border); border-radius: var(--radius); padding: .85rem; background: var(--field-bg); overflow-wrap: anywhere; }
+.spell-book h4 { display: flex; align-items: center; gap: .45rem; margin: 0; }
+.spell-book p { color: var(--text-muted); margin: .25rem 0 .55rem; font-size: .88rem; }
+.spell-book button { margin-top: auto; padding: .45rem; }
+.spell-book button[aria-pressed="true"] { outline: 2px solid currentColor; }
+.attack-profile label, .attack-profile output { display: grid; gap: .3rem; }
+.attack-profile output { margin-block: .5rem; font-weight: 600; }
+.attack-profile select { width: 100%; }
+
+[data-disposition="friendly"] { --ring: var(--token-friendly); }
+[data-disposition="neutral"] { --ring: var(--token-neutral); }
+[data-disposition="enemy"] { --ring: var(--token-enemy); }
+[data-disposition="corpse"] { --ring: var(--text-muted); }
+select.damage-target[data-disposition], .target-summary { border-inline-start: 4px solid var(--ring); padding-inline-start: .65rem; }
+.target-summary { margin: .55rem 0; overflow-wrap: anywhere; }
+.death-saves { margin: auto; width: min(94vw, 34rem); max-height: 92dvh; overflow-wrap: anywhere; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: clamp(1rem, 4vw, 2rem); background: var(--bg); color: var(--text); text-align: center; }
+.death-saves::backdrop { background: color-mix(in srgb, var(--bg) 78%, transparent); }
+.death-saves ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; padding: 0; list-style: none; }
+.death-saves li { padding: .55rem 0; border: 1px dashed var(--border-strong); border-radius: var(--radius); }
+.death-saves li[data-success="true"] { border: 2px solid var(--token-friendly); }
+.death-saves li[data-success="false"] { border: 2px solid var(--token-enemy); }
+.death-saves button { display: block; width: 100%; margin-top: .8rem; min-height: 46px; }
+
+.death-saves h2 { margin-block: .5rem; }
+.death-saves li { font-weight: 700; border-radius: var(--radius); }
+.death-saves li[data-success=true] { color: var(--token-friendly); }
+.death-saves li[data-success=false] { color: var(--token-enemy); }
+@media (max-width: 420px) {
+  .death-saves ol { grid-template-columns: repeat(3, 1fr); }
+}

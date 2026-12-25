@@ -1,6 +1,6 @@
 import { abilities } from './player_info';
 import { abilityModifier, rollDie } from './playTools';
-import type { AbilityName } from './player_info';
+import type { AbilityName, EditableInfo } from './player_info';
 
 export function rollAbilityScore(random: () => number = Math.random): number {
   const rolls = Array.from({ length: 4 }, () => rollDie(6, random)).sort((a, b) => a - b);
@@ -42,4 +42,11 @@ export function rollAbilities(random: () => number = Math.random): Record<Abilit
   return Object.fromEntries(
     abilities.map((ability) => [ability, rollAbilityScore(random)]),
   ) as Record<AbilityName, number>;
+}
+
+// Manual entry can skip both generation and "Roll all abilities".
+export function preparePlayerForSave(info: EditableInfo): EditableInfo {
+  if (info.max_hp > 0 || (info.id && info.id !== '0')) return info;
+  const { maxHp } = rollCharacterHitPoints(info.classes, info.level, info.con);
+  return { ...info, current_hp: maxHp, max_hp: maxHp };
 }

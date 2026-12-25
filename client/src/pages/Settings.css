@@ -1,0 +1,30 @@
+.settings-page {
+  width: min(100%, 680px);
+  margin-inline: auto;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.settings-page section {
+  display: grid;
+  gap: 12px;
+  padding: clamp(16px, 4vw, 32px);
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.settings-page label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.settings-page select { margin-left: auto; padding: 8px; border-radius: 6px; }
+.settings-page input { width: 20px; height: 20px; margin: 0; }
+.settings-page a { color: var(--accent); }
+.settings-page [role=status] { color: var(--success); }
+.settings-page [role=alert] { color: var(--danger); }

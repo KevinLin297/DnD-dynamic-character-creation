@@ -1,4 +1,6 @@
-import './Sign_In.css'
+import './Login.css'
+import GoogleLogin from '../components/GoogleLogin'
+import { readPreferences } from '../preferences'
 import { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import  LoadingModal  from '../components/loading_modal.tsx';
@@ -9,6 +11,7 @@ export default function Sign_In () {
 	const [credentials, setCredentials] = useState({ username: '', email: '', password: '' , confirmPassword: '' });
   const [errors, setErrors] = useState("");
   const [loading, setLoading] = useState(false);
+  const [confirmation, setConfirmation] = useState(false);
 
 	async function handleSignUp() {
 		if (credentials.password !== credentials.confirmPassword) {
@@ -21,11 +24,13 @@ export default function Sign_In () {
     const { data, error } = await supabase.auth.signUp({
 			email: credentials.email,
 			password: credentials.password,
-      options: { data: { username: credentials.username } }
+      options: {
+        data: { username: credentials.username },
+        emailRedirectTo: window.location.origin + '/auth/callback',
+      }
 		});
 
     if (error) {
-			console.error('Sign up error:', error);
       if (error.message === "Anonymous sign-ins are disabled") {
         setErrors('All fields must be filled');
       } 
@@ -38,8 +43,12 @@ export default function Sign_In () {
       setLoading(false);
       return;
     }
-    localStorage.setItem('user', JSON.stringify(data.user));
-		 navigate('/home');
+    if (!data.session) {
+      setLoading(false);
+      setConfirmation(true);
+      return;
+    }
+    navigate(readPreferences(data.session.user.id).startPage);
 	}
 
 	function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -50,8 +59,11 @@ export default function Sign_In () {
   return(
     <div className="login-container">
         <h1> DnD Character Creator </h1>
-        <h2> Sign In </h2>
-        {errors && <p className="error-message">{errors}</p>}
+        <h2> Sign Up </h2>
+        {confirmation && <p role="status">Check your email and open the confirmation link in this browser.</p>}
+        {errors && <p role="alert" className="error-message">{errors}</p>}
+        <GoogleLogin disabled={loading} setLoading={setLoading} setErrors={setErrors} />
+        <span className="auth-divider">or use email</span>
         <input type="text" name="username" onChange={handleInputChange} placeholder=" Username" />
         <input disabled={loading} type="text" name="email" onChange={handleInputChange} placeholder="Email Address" />
         <input disabled={loading} type="password" name="password" onChange={handleInputChange} placeholder="Password" />

@@ -11,6 +11,10 @@ export async function authenticateSocket(socket, next) {
         if (error || !data?.user?.id) {
             return next(new Error('Unauthorized'));
         }
+        // Decode only after Supabase has authenticated this exact token.
+        const { exp } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+        if (!Number.isSafeInteger(exp) || exp * 1000 <= Date.now()) return next(new Error('Unauthorized'));
+        socket.data.expiresAt = exp * 1000;
         socket.data.userId = data.user.id;
     } catch {
         return next(new Error('Unauthorized'));

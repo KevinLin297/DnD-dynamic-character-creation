@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Account } from '../src/drafts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -28,8 +29,8 @@ afterEach(() => {
 describe.each(['player', 'npc'] as const)('%s roster', kind => {
   const npc = kind === 'npc';
   const plural = kind + 's';
-  const draftKey = kind + 'Draft';
-  const otherKey = npc ? 'playerDraft' : 'npcDraft';
+  const draftKey = 'owner:' + kind + 'Draft';
+  const otherKey = npc ? 'owner:playerDraft' : 'owner:npcDraft';
   const info = { ...(npc ? createEmptyNpc() : createEmptyPlayer()), id: '42', name: 'Rook' };
   const path = '/api/' + plural;
 
@@ -38,12 +39,12 @@ describe.each(['player', 'npc'] as const)('%s roster', kind => {
     vi.mocked(api.get).mockResolvedValueOnce({ data: { [plural]: [info] } });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter>
+        <Account.Provider value="owner"><MemoryRouter>
           <Routes>
             <Route path="/" element={npc ? <Npcs /> : <Characters />} />
             <Route path={npc ? '/create-npc' : '/create'} element={<h1>Editor</h1>} />
           </Routes>
-        </MemoryRouter>
+        </MemoryRouter></Account.Provider>
       </QueryClientProvider>,
     );
     await screen.findByRole('heading', { name: 'Rook' });

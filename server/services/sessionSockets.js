@@ -20,7 +20,16 @@ export function attachSessionUpdates(io) {
 
     io.on('connection', socket => {
         let stopWatching;
+        const expiry = setTimeout(() => socket.disconnect(true), socket.data.expiresAt - Date.now());
+        expiry.unref();
+        let watches = 0;
+        let windowStart = Date.now();
         socket.on('session:watch', sessionId => {
+            if (Date.now() - windowStart >= 60000) {
+                watches = 0;
+                windowStart = Date.now();
+            }
+            if (++watches > 30 || Date.now() >= socket.data.expiresAt) return socket.disconnect(true);
             stopWatching?.();
             if (!z.uuid().safeParse(sessionId).success) {
                 socket.emit('session:error', sessionId, 'Invalid session ID');
@@ -38,6 +47,7 @@ export function attachSessionUpdates(io) {
                     dirty = false;
                     try {
                         const snapshot = await sessionServiceInstance.getSnapshot(sessionId, socket.data.userId);
+                        if (Date.now() >= socket.data.expiresAt) return socket.disconnect(true);
                         if (active) socket.emit('session:snapshot', snapshot);
                     } catch (error) {
                         if (active) {
@@ -73,6 +83,6 @@ export function attachSessionUpdates(io) {
             void refresh();
         });
         socket.on('session:unwatch', () => stopWatching?.());
-        socket.on('disconnect', () => stopWatching?.());
+        socket.on('disconnect', () => { clearTimeout(expiry); stopWatching?.(); });
     });
 }

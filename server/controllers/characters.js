@@ -1,3 +1,6 @@
+import { ownsImage, withImages } from '../services/images.js';
+import { InputError } from '../validation/inputError.js';
+import { rollSave, rollDamage } from '../services/combatRolls.js';
 import { supabase } from '../supabaseAdmin.ts';
 import { checkInfoAccess } from '../services/infoAccess.js';
 import { prepareInfoInsert, publicInfo } from '../services/infoData.js';
@@ -30,12 +33,12 @@ function clearMissingEquipment(infoRow, inventory) {
 function validateEquipmentAssignments(equippedItems, inventory) {
   const assignments = Object.entries(equippedItems || {}).filter(([, itemId]) => itemId !== null);
   const itemIds = assignments.map(([, itemId]) => String(itemId));
-  if (new Set(itemIds).size !== itemIds.length) throw new TypeError('An inventory item can be equipped in only one slot.');
+  if (new Set(itemIds).size !== itemIds.length) throw new InputError('An inventory item can be equipped in only one slot.');
   if (itemIds.length === 0) return;
   const byId = new Map(inventory.filter((item) => item.id).map((item) => [String(item.id), item]));
   for (const [slot, itemId] of assignments) {
     const item = byId.get(String(itemId));
-    if (!item || !itemFitsSlot(item.item_type, slot)) throw new TypeError('One or more equipped items do not fit their assigned slots.');
+    if (!item || !itemFitsSlot(item.item_type, slot)) throw new InputError('One or more equipped items do not fit their assigned slots.');
   }
 }
 
@@ -47,6 +50,11 @@ async function saveInfo(req, res, kind) {
   let createdInfoId = null;
   try {
     const { infoRow, locations, inventory, skills } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
+    if (infoRow.image_path && !ownsImage(userId, infoRow.image_path)) {
+      return res.status(400).json({ error: 'Invalid image path' });
+    }
+    // Persist only the object path. Never trust or store a submitted URL.
+    infoRow.image_url = '';
     clearMissingEquipment(infoRow, inventory);
     if (infoId && infoId !== '0' && infoId !== 0) {
       if (!await checkInfoAccess(supabase, config.table, infoId, userId)) {
@@ -67,7 +75,7 @@ async function saveInfo(req, res, kind) {
       return res.json({
         message: `${config.singular} updated successfully`,
         [`${config.singular}_id`]: infoId,
-        [config.singular]: { ...publicInfo(savedInfo, kind), ...await loadChildren(config, infoId, skillsAvailable) },
+        [config.singular]: { ...(await withImages([publicInfo(savedInfo, kind)], req.user.id))[0], ...await loadChildren(config, infoId, skillsAvailable) },
       });
     }
 
@@ -81,21 +89,21 @@ async function saveInfo(req, res, kind) {
     return res.status(201).json({
       message: `${config.singular} created successfully`,
       [`${config.singular}_id`]: inserted.id,
-      [config.singular]: { ...publicInfo(inserted, kind), ...await loadChildren(config, inserted.id, skillsAvailable) },
+      [config.singular]: { ...(await withImages([publicInfo(inserted, kind)], req.user.id))[0], ...await loadChildren(config, inserted.id, skillsAvailable) },
     });
   } catch (error) {
     if (createdInfoId) {
       try {
         const { error: cleanupError } = await supabase.from(config.table).delete().eq('id', createdInfoId).eq('user_id', userId);
-        if (cleanupError) console.error(`Failed to roll back incomplete ${config.singular} creation:`, cleanupError);
+        if (cleanupError) console.error(`Failed to roll back incomplete ${config.singular} creation:`);
       } catch (cleanupError) {
-        console.error(`Failed to roll back incomplete ${config.singular} creation:`, cleanupError);
+        console.error(`Failed to roll back incomplete ${config.singular} creation:`);
       }
     }
-    if (error instanceof TypeError) return res.status(400).json({ error: error.message });
+    if (error instanceof InputError) return res.status(400).json({ error: error.message });
     if (error.code === 'PT409') return res.status(409).json({ error: error.message });
     if (isMissingSkillsSchemaError(error)) return res.status(503).json({ error: 'Skills storage is not ready. Apply the pending database migration and try again.' });
-    console.error(`Error saving ${config.singular}:`, error);
+    console.error(`Error saving ${config.singular}:`);
     return res.status(500).json({ error: `Failed to save ${config.singular}` });
   }
 }
@@ -105,9 +113,9 @@ async function listInfo(req, res, kind) {
   try {
     const { data, error } = await supabase.from(config.table).select().eq('user_id', req.user.id);
     if (error) throw error;
-    return res.json({ [config.table]: (data || []).map((info) => publicInfo(info, kind)) });
+    return res.json({ [config.table]: await withImages((data || []).map(info => publicInfo(info, kind)), req.user.id) });
   } catch (error) {
-    console.error(`Error listing ${config.table}:`, error);
+    console.error(`Error listing ${config.table}:`);
     return res.status(500).json({ error: `Failed to fetch ${config.table}` });
   }
 }
@@ -122,9 +130,9 @@ async function getInfo(req, res, kind) {
     const { data, error } = await supabase.from(config.table).select()
       .eq('id', infoId).eq('user_id', req.user.id).single();
     if (error) throw error;
-    return res.json({ [config.singular]: { ...publicInfo(data, kind), ...await loadChildren(config, infoId) } });
+    return res.json({ [config.singular]: { ...(await withImages([publicInfo(data, kind)], req.user.id))[0], ...await loadChildren(config, infoId) } });
   } catch (error) {
-    console.error(`Error fetching ${config.singular}:`, error);
+    console.error(`Error fetching ${config.singular}:`);
     return res.status(500).json({ error: `Failed to fetch ${config.singular}` });
   }
 }
@@ -140,7 +148,7 @@ async function getLocations(req, res, kind) {
     if (error) throw error;
     return res.json({ locations: data });
   } catch (error) {
-    console.error(`Error fetching ${config.singular} locations:`, error);
+    console.error(`Error fetching ${config.singular} locations:`);
     return res.status(500).json({ error: `Failed to fetch ${config.singular} locations` });
   }
 }
@@ -162,7 +170,7 @@ async function deleteInfo(req, res, kind) {
     if (error) throw error;
     return res.json({ message: `${config.singular} deleted successfully` });
   } catch (error) {
-    console.error(`Error deleting ${config.singular}:`, error);
+    console.error(`Error deleting ${config.singular}:`);
     return res.status(500).json({ error: `Failed to delete ${config.singular}` });
   }
 }
@@ -181,7 +189,7 @@ export async function get_copy_item(req, res) {
     }
     return res.json({ item: publicChild(item) });
   } catch (error) {
-    console.error('Error fetching item copy source:', error);
+    console.error('Error fetching item copy source:');
     return res.status(500).json({ error: 'Failed to fetch item' });
   }
 }
@@ -199,13 +207,13 @@ export async function get_copy_location(req, res) {
     }
     return res.json({ location: publicChild(location) });
   } catch (error) {
-    console.error('Error fetching location copy source:', error);
+    console.error('Error fetching location copy source:');
     return res.status(500).json({ error: 'Failed to fetch location' });
   }
 }
 
 async function fetchOwnedPlayRow(config, infoId, userId) {
-  return supabase.from(config.table).select('id,current_hp,max_hp,statuses,spell_slots,equipped_items')
+  return supabase.from(config.table).select('id,classes,level,current_hp,max_hp,statuses,spell_slots,equipped_items')
     .eq('id', infoId).eq('user_id', userId).maybeSingle();
 }
 
@@ -224,6 +232,16 @@ async function playAction(req, res, kind) {
     if (actorError) throw actorError;
     if (!actor) return res.status(404).json({ error: `${config.singular} not found` });
 
+    if (action.type === 'death_save') {
+      if (kind !== 'players') throw new PlayActionError('Only players roll death saves.', 400);
+      const roll = rollSave();
+      const { data, error } = await supabase.rpc('player_death_save', {
+        p_user: userId, p_player: actorId, p_token: action.token ?? null, p_roll: roll,
+      });
+      if (error) throw error;
+      return res.json({ actor: { kind, ...publicPlayState(data) }, roll });
+    }
+    if (actor.current_hp <= 0 && actor.max_hp > 0) throw new PlayActionError('Downed characters cannot act.');
     if (action.type === 'deal_damage') {
       if (action.targetKind === kind && String(action.targetId) === String(actorId)) {
         return res.status(400).json({ error: 'Choose another character as the damage target.' });
@@ -232,14 +250,19 @@ async function playAction(req, res, kind) {
       const { data: target, error: targetError } = await fetchOwnedPlayRow(targetConfig, action.targetId, userId);
       if (targetError) throw targetError;
       if (!target) return res.status(404).json({ error: 'Damage target not found' });
-      const { data: updatedTarget, error: updateError } = await supabase.rpc('damage_owned_target', {
+      if (target.current_hp <= 0) throw new PlayActionError('Choose a living target.');
+      const roll = rollDamage(action.attack);
+      if (action.slot) applyPlayAction(actor, { type: 'use_spell_slot', level: action.slot });
+      const { data: result, error: updateError } = await supabase.rpc('attack_owned_target', {
+        p_slot: action.slot ?? null,
         p_user: userId, p_actor: actorId, p_kind: kind, p_target: action.targetId,
-        p_target_kind: action.targetKind, p_amount: action.amount,
+        p_target_kind: action.targetKind, p_amount: roll,
       });
       if (updateError) throw updateError;
       return res.json({
-        actor: { kind, ...publicPlayState(actor) },
-        target: { kind: action.targetKind, ...publicPlayState(updatedTarget) },
+        roll,
+        actor: { kind, ...publicPlayState(result.actor) },
+        target: { kind: action.targetKind, ...publicPlayState(result.target) },
       });
     }
 
@@ -262,7 +285,7 @@ async function playAction(req, res, kind) {
   } catch (error) {
     if (error instanceof PlayActionError) return res.status(error.status).json({ error: error.message });
     if (['PT409','PT404'].includes(error.code)) return res.status(Number(error.code.slice(2))).json({ error: error.message });
-    console.error(`Error applying ${config.singular} play action:`, error);
+    console.error(`Error applying ${config.singular} play action:`);
     return res.status(500).json({ error: `Failed to update ${config.singular}` });
   }
 }

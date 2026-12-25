@@ -15,7 +15,7 @@ it('refreshes matching viewers on remote changes and drops a viewer who loses ac
     io.sockets = { sockets: new Map() };
     attachSessionUpdates(io);
     const socket = new EventEmitter();
-    socket.data = { userId: 'viewer' };
+    socket.data = { userId: 'viewer', expiresAt: Date.now() + 60000 };
     io.emit('connection', socket);
     const sessionId = crypto.randomUUID();
     const read = vi.spyOn(sessionServiceInstance, 'getSnapshot')
@@ -42,7 +42,7 @@ it('detects a deletion even when the subscribed feed misses the change', async (
         io.sockets = { sockets: new Map() };
         attachSessionUpdates(io);
         const socket = new EventEmitter();
-        socket.data = { userId: 'viewer' };
+        socket.data = { userId: 'viewer', expiresAt: Date.now() + 60000 };
         io.emit('connection', socket);
         const sessionId = crypto.randomUUID();
         const read = vi.spyOn(sessionServiceInstance, 'getSnapshot').mockClear()
@@ -54,6 +54,8 @@ it('detects a deletion even when the subscribed feed misses the change', async (
         await vi.advanceTimersByTimeAsync(30000);
         expect(denied).toHaveBeenCalledWith(sessionId, 'Session not found', 404);
         expect(read).toHaveBeenCalledTimes(2);
+        expect(vi.getTimerCount()).toBe(1); // Token expiry remains until disconnect.
+        socket.emit('disconnect');
         expect(vi.getTimerCount()).toBe(0);
     } finally {
         vi.useRealTimers();
@@ -69,7 +71,7 @@ it('uses one polling schedule per viewer and stops it on unwatch', async () => {
         io.sockets = { sockets: new Map() };
         attachSessionUpdates(io);
         const socket = new EventEmitter();
-        socket.data = { userId: 'viewer' };
+        socket.data = { userId: 'viewer', expiresAt: Date.now() + 60000 };
         io.emit('connection', socket);
         const sessionId = crypto.randomUUID();
         const read = vi.spyOn(sessionServiceInstance, 'getSnapshot').mockClear()
@@ -83,6 +85,8 @@ it('uses one polling schedule per viewer and stops it on unwatch', async () => {
         await vi.advanceTimersByTimeAsync(5000);
         expect(read).toHaveBeenCalledTimes(4);
         socket.emit('session:unwatch');
+        expect(vi.getTimerCount()).toBe(1); // Token expiry remains until disconnect.
+        socket.emit('disconnect');
         expect(vi.getTimerCount()).toBe(0);
     } finally {
         vi.useRealTimers();
@@ -96,7 +100,7 @@ it.each(['snapshot', 'error'])('ignores a delayed %s after switching sessions', 
     io.sockets = { sockets: new Map() };
     attachSessionUpdates(io);
     const socket = new EventEmitter();
-    socket.data = { userId: 'viewer' };
+    socket.data = { userId: 'viewer', expiresAt: Date.now() + 60000 };
     io.emit('connection', socket);
     const previous = crypto.randomUUID();
     const current = crypto.randomUUID();
@@ -125,5 +129,24 @@ it.each(['snapshot', 'error'])('ignores a delayed %s after switching sessions', 
         expect(received).toHaveBeenCalledTimes(2);
     } finally {
         socket.emit('disconnect');
+    }
+});
+
+it('disconnects an idle viewer when the authenticated token expires', async () => {
+    vi.useFakeTimers();
+    try {
+        supabase.channel.mockReturnValue({ on: vi.fn().mockReturnThis(), subscribe: vi.fn() });
+        const io = new EventEmitter();
+        attachSessionUpdates(io);
+        const socket = new EventEmitter();
+        socket.data = { userId: 'viewer', expiresAt: Date.now() + 1000 };
+        socket.disconnect = vi.fn(() => socket.emit('disconnect'));
+        io.emit('connection', socket);
+        await vi.advanceTimersByTimeAsync(999);
+        expect(socket.disconnect).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(socket.disconnect).toHaveBeenCalledWith(true);
+    } finally {
+        vi.useRealTimers();
     }
 });

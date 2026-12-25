@@ -1,3 +1,4 @@
+import { recommendedSpellSlots } from '../components/spellSlots';
 import {
   abilities,
   abilityBonusPoints,
@@ -127,6 +128,7 @@ function normalizeShared<T extends EditableInfo>(info: Partial<T> | null | undef
   const next = {
     ...empty,
     id: source.id ? String(source.id) : '0',
+    ...(Array.isArray(source.death_saves) && { death_saves: source.death_saves }),
     name: text(source.name), gender: text(source.gender), alignment: text(source.alignment),
     physical_description: text(source.physical_description, VALIDATION_LIMITS.text),
     background: text(source.background, VALIDATION_LIMITS.text),
@@ -148,10 +150,11 @@ function normalizeShared<T extends EditableInfo>(info: Partial<T> | null | undef
   next.max_hp = hitPoints(source.max_hp ?? legacy.hp);
   next.current_hp = Math.min(next.max_hp, hitPoints(source.current_hp ?? legacy.hp ?? source.max_hp));
   next.level = score(source.level);
+  const capacity = recommendedSpellSlots(next);
   const slots = source.spell_slots && typeof source.spell_slots === 'object' ? source.spell_slots : {};
   next.spell_slots = Object.fromEntries(spellLevels.map((level) => {
     const parsed = Number((slots as Record<string, unknown>)[level]);
-    return [level, Number.isInteger(parsed) ? Math.max(0, Math.min(VALIDATION_LIMITS.spellSlots, parsed)) : 0];
+    return [level, Number.isInteger(parsed) ? Math.max(0, Math.min(capacity[level], parsed)) : 0];
   })) as T['spell_slots'];
   return next;
 }
@@ -202,6 +205,7 @@ function savePayload<T extends EditableInfo>(info: T, kind: 'players' | 'npcs') 
     statuses: normalized.statuses.map(serializableStatus),
   };
   delete (payload as { id?: unknown }).id;
+  delete payload.death_saves;
   if (kind === 'players') delete (payload as { type?: unknown }).type;
   return payload;
 }
@@ -230,7 +234,7 @@ export function statsGenerationPayload(info: EditableInfo) {
 
 export function draftForStorage<T extends EditableInfo>(info: T, kind: 'players' | 'npcs'): T {
   const normalized = (kind === 'players' ? normalizePlayerDraft(info as PlayerInfo) : normalizeNpcDraft(info as NpcInfo)) as T;
-  return normalized.image_url.startsWith('blob:') ? { ...normalized, image_url: '', image_path: '' } : normalized;
+  return normalized.image_url.startsWith('blob:') ? { ...normalized, image_url: '', image_path: '' } : { ...normalized, image_url: '' };
 }
 
 export function copyInfoDraft<T extends EditableInfo>(info: T, kind: 'players' | 'npcs'): T {
@@ -409,6 +413,7 @@ function playState(value: unknown, label: string): PlayState {
     kind: data.kind,
     id: String(data.id),
     current_hp: Number(data.current_hp),
+    ...(Array.isArray(data.death_saves) && { death_saves: data.death_saves }),
     max_hp: Number(data.max_hp),
     statuses: (data.statuses as StatusEffect[]).map(normalizeStatus),
     spell_slots: { ...(data.spell_slots as PlayState['spell_slots']) },
@@ -416,12 +421,13 @@ function playState(value: unknown, label: string): PlayState {
   };
 }
 
-export function playActionResponse(value: unknown): { actor: PlayState; target?: PlayState } {
+export function playActionResponse(value: unknown): { actor: PlayState; target?: PlayState; roll?: number } {
   const data = record(value, 'play action');
-  if (!('actor' in data) || Object.keys(data).some((key) => key !== 'actor' && key !== 'target')) {
+  if (!('actor' in data) || Object.keys(data).some((key) => key !== 'actor' && key !== 'target' && key !== 'roll')) {
     throw new Error('The server returned an invalid play action response.');
   }
   return {
+    ...(typeof data.roll === 'number' && { roll: data.roll }),
     actor: playState(data.actor, 'play action actor'),
     ...('target' in data ? { target: playState(data.target, 'play action target') } : {}),
   };

@@ -2,6 +2,8 @@
 
 A web app for building player characters and NPCs, managing their sheets and sharing character information during game sessions.
 
+Use [Game rules](GAME_RULES.md) as the implementation reference for character generation, stats, movement, attacks and spells.
+
 ## What you can do
 
 - Create, edit and delete characters in separate player and NPC lists. Add portraits, backgrounds, classes, ability scores, skills, locations and inventory.
@@ -33,6 +35,15 @@ npm run dev
 ```
 
 Check [API health](http://localhost:3001/health), then open [the client](http://localhost:5173). The server allows this specific development origin. The health check only confirms that Express responds.
+
+## Google sign-in
+
+1. Create a Google web OAuth client. Register the Supabase callback URL shown in the [Google provider settings](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) as the authorized redirect URI in Google Cloud.
+2. Enable Google in Supabase Auth and enter the Google client ID and secret there. Keep the secret out of Vite and the repository.
+3. In Supabase Auth URL Configuration, allow the exact app callback URL for each environment, such as `http://localhost:5173/auth/callback` for Vite. Use HTTPS for deployed origins. Email confirmation also uses this route. Open confirmation links in the browser that started signup so it can complete [PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
+4. Check that any existing profile creation trigger accepts Google accounts without a `username` metadata field. Test first login, cancellation and repeat login.
+
+Settings saves the landing page and reduced-motion preference per account in the current browser.
 
 ## Code and checks
 

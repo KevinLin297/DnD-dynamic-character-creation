@@ -1,3 +1,4 @@
+import { useDraftStorage } from '../drafts';
 import CharacterCard from '../components/CharacterCard';
 import LoadingModal from "../components/loading_modal.tsx";
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import {
 import "./Char_list.css";
 
 export default function Char_list() {
+  const drafts = useDraftStorage();
     const navigate = useNavigate();
     const [copiedCharacterId, setCopiedCharacterId] = useState("");
     const [copyStatus, setCopyStatus] = useState("");
@@ -23,7 +25,7 @@ export default function Char_list() {
     const handleEditCharacter = (character: (typeof charlist)[number]) => {
         editMutation.mutate(character, {
             onSuccess: (updatedCharacter) => {
-                localStorage.setItem("playerDraft", JSON.stringify(sanitizePlayerForStorage(updatedCharacter)));
+                drafts.setItem("playerDraft", JSON.stringify(sanitizePlayerForStorage(updatedCharacter)));
                 navigate("/create");
             },
         });

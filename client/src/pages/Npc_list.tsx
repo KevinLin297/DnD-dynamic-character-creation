@@ -1,3 +1,4 @@
+import { useDraftStorage } from '../drafts';
 import CharacterCard from '../components/CharacterCard';
 import LoadingModal from "../components/loading_modal.tsx";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +11,7 @@ import {
 import "./Char_list.css";
 
 export default function Npc_list() {
+  const drafts = useDraftStorage();
     const navigate = useNavigate();
     const { data: npcs = [], isLoading, isRefetching } = useNpcsQuery();
     const editMutation = useEditNpcMutation();
@@ -18,7 +20,7 @@ export default function Npc_list() {
     const handleEditNpc = (npc: (typeof npcs)[number]) => {
         editMutation.mutate(npc, {
             onSuccess: (updatedNpc) => {
-                localStorage.setItem("npcDraft", JSON.stringify(sanitizeNpcForStorage(updatedNpc)));
+                drafts.setItem("npcDraft", JSON.stringify(sanitizeNpcForStorage(updatedNpc)));
                 navigate("/create-npc");
             },
         });

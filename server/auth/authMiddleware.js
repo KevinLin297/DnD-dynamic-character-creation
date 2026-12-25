@@ -7,7 +7,7 @@ export async function authMiddleware(req, res, next) {
             return res.status(401).json({ error: "Unauthorized: No authorization header provided" });
         }
 
-        const token = header.split(' ')[1];
+        const token = /^Bearer ([^\s]+)$/i.exec(header)?.[1];
         if (!token) {
             return res.status(401).json({ error: "Unauthorized: Invalid token" });
         }
@@ -18,8 +18,7 @@ export async function authMiddleware(req, res, next) {
         }
         req.user = user;
         next();
-    } catch (error) {
-        console.error("Error in authMiddleware:", error);
+    } catch {
         res.status(500).json({ error: "An unexpected error occurred" });
     }
 }

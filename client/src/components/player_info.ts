@@ -102,6 +102,7 @@ type SharedInfo = Record<AbilityName, number> & {
   races: string[];
   statuses: StatusEffect[];
   spell_slots: SpellSlots;
+  death_saves?: number[];
   equipped_items: EquippedItems;
   locations: InfoLocation[];
   inventory: InventoryItem[];
@@ -130,9 +131,10 @@ export type PlayAction =
   | { type: 'unequip_item'; slot: EquipmentSlot }
   | { type: 'use_spell_slot'; level: SpellLevel }
   | { type: 'restore_spell_slot'; level: SpellLevel }
-  | { type: 'deal_damage'; targetKind: PlayEntityKind; targetId: string; amount: number };
+  | { type: 'deal_damage'; attack: string; slot?: SpellLevel; targetKind: PlayEntityKind; targetId: string }
+  | { type: 'death_save'; token?: string };
 
-export type PlayState = Pick<EditableInfo, 'id' | 'current_hp' | 'max_hp' | 'statuses' | 'spell_slots' | 'equipped_items'> & {
+export type PlayState = Pick<EditableInfo, 'id' | 'death_saves' | 'current_hp' | 'max_hp' | 'statuses' | 'spell_slots' | 'equipped_items'> & {
   kind: PlayEntityKind;
 };
 
