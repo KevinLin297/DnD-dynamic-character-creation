@@ -5,8 +5,7 @@
   gap: 12px;
 }
 
-.create-intro-copy,
-.create-instructions {
+.create-intro-copy {
   width: min(100%, 1000px);
   line-height: 1.55;
 }
@@ -14,7 +13,7 @@
 .create-form {
   width: 100%;
   min-width: 0;
-  margin-top: 32px;
+  margin-top: 16px;
 }
 
 .background-display {
@@ -31,100 +30,25 @@
   align-items: center;
 }
 
-.create-instructions {
-  margin: 0 auto 12px;
-}
-
-.create-overview {
-  box-sizing: border-box;
+.create-overview, .creation-powers {
   width: min(1440px, 100%);
-  display: grid;
-  grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr);
-  align-items: center;
-  gap: 24px;
-  margin: 24px auto 0;
-  padding: clamp(18px, 2.5vw, 28px);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent-bg), var(--surface));
-}
-
-.create-overview h3,
-.create-overview p {
-  margin: 0;
-}
-
-.create-overview h3 {
-  margin: 4px 0 8px;
-}
-
-.create-overview > div > p:last-child,
-.create-eyebrow,
-.spell-slots-section > p,
-.background-group > p {
-  color: var(--text-muted);
-}
-
-.create-eyebrow {
-  font-size: .78rem;
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-
-.create-section-nav {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 9px;
-}
-
-.create-section-nav a {
-  min-height: 42px;
-  display: grid;
-  place-items: center;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--field-bg);
-  color: var(--text);
-  text-align: center;
-  text-decoration: none;
-}
-
-.create-section-nav a:hover,
-.create-section-nav a:focus-visible {
-  border-color: var(--accent);
-  background: var(--accent-bg-strong);
+  margin-inline: auto;
 }
 
 .create-id-lookup {
-  box-sizing: border-box;
   width: 100%;
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(360px, 1.2fr);
-  align-items: end;
-  gap: 24px;
-  margin-top: 24px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  margin-top: 14px;
+  text-align: left;
 }
 
-.create-id-lookup h3,
-.create-id-lookup p {
-  margin: 0;
-}
-
-.create-id-lookup h3 {
-  margin: 4px 0 6px;
-}
-
-.create-id-lookup > div > p:last-child {
+.create-id-lookup summary {
+  cursor: pointer;
   color: var(--text-muted);
+  font-weight: 600;
 }
 
 .create-id-lookup-controls {
+  margin-top: 10px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
@@ -146,7 +70,7 @@
   display: grid;
   grid-template-columns: minmax(420px, 1.05fr) minmax(340px, .95fr);
   align-items: stretch;
-  gap: 32px;
+  gap: clamp(14px, 2vw, 28px);
 }
 
 .character-form-grid,
@@ -154,7 +78,7 @@
   box-sizing: border-box;
   min-width: 0;
   margin-top: 24px;
-  padding: 28px;
+  padding: clamp(14px, 2vw, 28px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -170,7 +94,7 @@
 .character-form-grid label {
   align-self: center;
   text-align: right;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .character-form-grid .core-field {
@@ -180,8 +104,8 @@
   align-content: start;
   gap: 6px;
   color: var(--text-muted);
-  font-size: .78rem;
-  font-weight: 800;
+  font-size: .9rem;
+  font-weight: 600;
   text-align: left;
   white-space: normal;
 }
@@ -308,7 +232,7 @@
 
 .create-appearance {
   display: grid;
-  grid-template-rows: auto minmax(420px, 1fr) auto auto;
+  grid-template-rows: auto minmax(clamp(14rem, 32vh, 24rem), 1fr) auto auto;
   align-items: stretch;
   gap: 12px;
 }
@@ -321,7 +245,7 @@
 
 .appearance-display {
   width: 100%;
-  min-height: 420px;
+  min-height: 0;
   height: 100%;
   display: flex;
   align-items: center;
@@ -1476,23 +1400,13 @@
     grid-template-columns: 1fr;
   }
 
-  .create-overview {
-    grid-template-columns: 1fr;
-  }
-
-  .create-id-lookup {
-    grid-template-columns: 1fr;
-  }
-
   .character-form-grid,
   .create-appearance {
     width: 100%;
     min-height: auto;
   }
 
-  .appearance-display {
-    min-height: 420px;
-  }
+  .create-appearance { grid-template-rows: auto clamp(14rem, 44vh, 24rem) auto auto; }
 
   .list-attr-group {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1540,8 +1454,6 @@
   .location-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .locations-section .location-row-action { width: 100%; min-width: 0; }
 
-  .create-overview,
-  .create-id-lookup,
   .character-form-grid,
   .create-appearance,
   .spell-slots-section,
@@ -1550,9 +1462,6 @@
     padding: 16px;
   }
 
-  .create-section-nav {
-    grid-template-columns: 1fr;
-  }
 
   .create-id-lookup-controls {
     grid-template-columns: 1fr;
@@ -1589,9 +1498,7 @@
     gap: 8px;
   }
 
-  .create-appearance {
-    grid-template-rows: auto minmax(300px, 1fr) auto auto;
-  }
+
 
   .character-form-heading {
     grid-template-columns: 1fr;
@@ -1609,9 +1516,7 @@
     text-align: left;
   }
 
-  .appearance-display {
-    min-height: 320px;
-  }
+
 
   .appearance-file-actions {
     align-items: stretch;
@@ -1619,8 +1524,7 @@
   }
 
   .appearance-file,
-  .form .appearance-remove-button,
-  .create-form-actions .button {
+  .form .appearance-remove-button {
     width: 100%;
   }
 
@@ -1680,4 +1584,22 @@
   .inventory-list {
     grid-template-columns: 1fr;
   }
+}
+
+.character-form-grid:has(#type) .core-field[for="name"] { grid-column: 1 / -1; }
+.create-form .core-field input, .create-form .core-field select {
+  min-height: 44px;
+  font-size: 1rem;
+  font-weight: 500;
+  scroll-margin-block: 1rem 6rem;
+}
+.create-form .create-form-actions { gap: 8px; padding: 10px; }
+.create-form .create-form-actions .button { flex: 1 1 0; min-width: 0; padding-inline: 4px; min-height: 44px; }
+.create-form .create-form-actions .button:first-child { color: var(--bg); background: var(--accent); }
+@media (max-width: 640px) {
+  .create-form .character-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .create-form .character-form-grid .core-field:not(.ability-core-field) { grid-column: 1 / -1; }
+  .create-form .ability-input-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+  .create-form .ability-input-row output { min-width: 2rem; }
+  .create-form .create-form-actions { bottom: 4px; }
 }

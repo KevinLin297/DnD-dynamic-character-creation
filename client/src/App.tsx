@@ -1,3 +1,4 @@
+import { Account } from './drafts'
 import Create from './pages/Create.tsx'
 import CreateNpc from './pages/CreateNpc.tsx'
 import Char_list from './pages/Char_list.tsx'
@@ -16,11 +17,12 @@ import { GiCharacter, GiDiceTwentyFacesTwenty } from 'react-icons/gi'
 import { FaUsers } from 'react-icons/fa6'
 import { FiLogOut, FiUser } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { signOutAndClearDrafts, supabase } from './supabaseClient.ts'
 import { socket } from './socket'
 import { useQueryClient } from '@tanstack/react-query'
 function App() {
+  const [account, setAccount] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -29,6 +31,7 @@ function App() {
   const hidesidebar = location.pathname === "/" || location.pathname === "/sign_in";
 
   useEffect(() => {
+    localStorage.removeItem('user');
     let previousUserId: string | null | undefined;
     let previousToken: string | undefined;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -36,6 +39,7 @@ function App() {
       if (event === 'SIGNED_OUT' || (previousUserId !== undefined && previousUserId !== userId)) {
         queryClient.clear();
       }
+      setAccount(userId);
       previousUserId = userId;
       if (previousToken !== session?.access_token) {
         socket.disconnect();
@@ -121,7 +125,8 @@ function App() {
 				</aside>
       )}
       <main className={gamePage ? 'game-page' : hidesidebar ? 'auth' : 'page-content'}>
-        <Routes>
+        <Account.Provider value={account} key={account}>
+        {(account || hidesidebar) && <Routes>
           <Route path="/session" element={<Session />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/session/:sessionId" element={<SessionGame />} />
@@ -136,7 +141,8 @@ function App() {
           <Route path="/play-character/:infoId" element={<PlayCharacter />} />
           <Route path="/play-npc" element={<PlayNpc />} />
           <Route path="/play-npc/:infoId" element={<PlayNpc />} />
-        </Routes>
+        </Routes>}
+        </Account.Provider>
       </main>
     </div>
 

@@ -6,6 +6,8 @@ import { useSessionStore } from '../stores/sessionStore'
 type Command =
   | { type: 'start' | 'next' | 'finish' | 'action' }
   | { type: 'icon'; targetId: string | null; icon: TokenSymbol }
+  | { type: 'traverse' }
+  | { type: 'pickup'; cell: number }
   | { type: 'move'; targetId: string; cell: number }
   | { type: 'spawn'; name: string; hp: number; disposition?: Disposition }
   | { type: 'disposition'; targetId: string; disposition: Disposition }
@@ -22,6 +24,9 @@ export function useEncounterCommand(game?: SessionSnapshot) {
       return response?.data?.amount
     },
     onSuccess: (_, command) => {
+      if (command.type === 'pickup' && game?.viewer.characterId) {
+        void client.invalidateQueries({ queryKey: ['players', game.viewer.characterId] })
+      }
       if (command.type === 'damage' && command.slot && game?.viewer.role === 'player') {
         void client.invalidateQueries({ queryKey: ['players', command.actorId] })
       }

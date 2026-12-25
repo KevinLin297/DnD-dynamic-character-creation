@@ -82,7 +82,6 @@ export async function runGenerationWorkflow({
     onSuccess(result.info, result.usedFallback);
     return true;
   } catch (error) {
-    console.error("Error generating character:", error);
     onFailure(generationFailureMessage(error, "Failed to generate character. Please try again."));
     return false;
   }

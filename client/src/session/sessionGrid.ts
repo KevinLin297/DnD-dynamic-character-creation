@@ -44,3 +44,32 @@ export function mapTokens({ encounter, viewer }: SessionSnapshot) {
         : turn === viewer.characterId && token.id === turn)),
   }))
 }
+
+export function canTarget(game: SessionSnapshot, actor: string, token: ReturnType<typeof mapTokens>[number]) {
+  if (token.id === actor) return false
+  if (token.hp > 0) return true
+  return game.viewer.role === 'dm' && game.encounter.round > 0 &&
+    game.encounter.npcTurn === actor && !token.npc &&
+    'saveAttempts' in token && (token.saveAttempts ?? 6) < 6
+}
+
+// Eight-way movement costs one square. Both side squares must be clear
+// for a diagonal, so walls cannot be bypassed by clipping their corners.
+export function movementSteps(origin: number | null, blocked: Set<number>) {
+  const steps = Array<number>(192).fill(Infinity)
+  if (origin == null) return steps.map((_, cell) => blocked.has(cell) ? Infinity : 0)
+  const queue = [origin]
+  steps[origin] = 0
+  for (const cell of queue) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const next = cell + dx + dy * 16
+        if (cell % 16 + dx < 0 || cell % 16 + dx >= 16 || next < 0 || next >= 192) continue
+        if (steps[next] !== Infinity || blocked.has(next) || blocked.has(cell + dx) || blocked.has(cell + dy * 16)) continue
+        steps[next] = steps[cell] + 1
+        queue.push(next)
+      }
+    }
+  }
+  return steps
+}

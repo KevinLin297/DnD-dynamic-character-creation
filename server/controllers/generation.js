@@ -104,7 +104,7 @@ async function generateBackground(req, res, kind) {
     const result = validateGeneratedBackground(parseGeminiJson(response.text), kind, body);
     return res.json(result);
   } catch (error) {
-    console.error('Error generating background:', error);
+    console.error('Error generating background:');
     if (error instanceof InvalidGenerationResponseError) return res.status(502).json({ error: error.message });
     const response = generationErrorResponse(error, true);
     return res.status(response.status).json({ error: response.error });
@@ -124,7 +124,7 @@ async function generateStats(req, res) {
     });
     return res.json(validateGeneratedStats(parseGeminiJson(response.text), { ASbonuses, stats }));
   } catch (error) {
-    console.error('Error generating stats:', error);
+    console.error('Error generating stats:');
     if (error instanceof InvalidGenerationResponseError) return res.status(502).json({ error: error.message });
     const response = generationErrorResponse(error, true);
     return res.status(response.status).json({ error: response.error });

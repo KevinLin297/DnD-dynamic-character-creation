@@ -33,6 +33,9 @@ beforeAll(async () => {
     create table public.npcs(id uuid primary key, user_id uuid, name text, current_hp integer, max_hp integer, type text default 'Non-Player Ally', spell_slots jsonb default '{"1":1}');
     grant select, update on public.npcs to service_role;
     grant select, update on public.players to service_role;
+    create table public.items(id bigint generated always as identity, player_id uuid references public.players(id),
+      name text not null, item_type text not null, description text not null, quantity integer default 1);
+    grant select,insert,delete on public.items to service_role;
     create schema realtime;
     create table public.broadcasts(payload jsonb, event text, topic text, private boolean);
     grant select on public.broadcasts to service_role;
@@ -49,6 +52,8 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../../supabase/migrations/202612180004_encounter_npc_sheets.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202612190001_combat_rules.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202612190002_individual_turns.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/202612240002_death_save_turns.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/202612240003_session_terrain.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users values ($1), ($2)', Object.values(users));
   await db.query('insert into public.players values ($1, $2)', [characterId, users.player]);
   await db.exec('set role service_role');
@@ -83,6 +88,8 @@ it('scopes encounter targets, serializes turns and preserves imported NPCs', asy
   await db.query("insert into public.npcs values ($1,$2,'Scout',8,10)", [npc,users.dm]);
   await db.exec('set role service_role');
   const { rows: [{ s }] } = await db.query('select public.create_game_session($1) s', [users.dm]);
+  // Fixed open board for the original six-square range and initiative assertions.
+  await db.query("update game_sessions.sessions set terrain='{\"blocked\":[],\"items\":[]}' where id=$1",[s.sessionId]);
   await db.query('select public.join_game_session($1,$2,$3)', [users.player,s.joinCode,characterId]);
   await db.query('select public.join_game_session($1,$2,$3)', [otherUser,s.joinCode,otherCharacter]);
   const snapshot = async () => (await db.query('select public.read_game_session($1,$2,null) s', [s.sessionId,users.dm])).rows[0].s.encounter;
@@ -237,8 +244,8 @@ it('creates, joins, snapshots, leaves and ends through the session routes', asyn
     expect((await request('POST', encounterPath, 'player', { type: 'start', token: playerView.encounter.token })).status).toBe(403);
     const move = { type: 'move', targetId: characterId, token: playerView.encounter.token };
     expect((await request('POST', encounterPath, 'player', {...move, cell:192})).status).toBe(400);
-    expect((await request('POST', encounterPath, 'player', {...move, cell:42})).status).toBe(204);
-    expect((await (await request('GET', path, 'dm')).json()).encounter.players[0].cell).toBe(42);
+    expect((await request('POST', encounterPath, 'player', {...move, cell:48})).status).toBe(204);
+    expect((await (await request('GET', path, 'dm')).json()).encounter.players[0].cell).toBe(48);
     expect((await request('POST', encounterPath, 'dm', { type: 'spawn', token: move.token, name: 'Wolf', hp: 11 })).status).toBe(204);
     const enemy = (await (await request('GET', path, 'dm')).json()).encounter.enemies[0];
     const attack = { type:'damage',actorId:characterId,attack:'bow',targetId:enemy.id,targetKind:'npcs',token:move.token };
@@ -333,19 +340,20 @@ it('locks corpses, skips their turns and persists one death save per turn', asyn
     await expect(send(users.player,{type:'next'})).rejects.toMatchObject({status:409});
     await expect(db.query('update public.players set current_hp=1 where id=$1',[characterId])).rejects.toMatchObject({code:'PT409'});
     for (const roll of [10,9,15,1,2]) {
+      const previous = await view();
       await save(roll);
-      await expect(save(20)).rejects.toMatchObject({code:'PT409'});
-      await send(users.player,{type:'next'});
+      expect((await view()).round).toBe(previous.round+1);
+      await expect(db.query('select public.player_death_save($1,$2,$3,20)',
+        [users.player,characterId,previous.token])).rejects.toMatchObject({code:'PT409'});
       expect((await view()).turn).toBe(characterId);
     }
+    const recoveryRound = (await view()).round;
     expect((await save(10)).rows[0].p).toMatchObject({current_hp:1,death_saves:[]});
-    expect((await view()).actionUsed).toBe(true);
-    await send(users.player,{type:'next'});
+    expect(await view()).toMatchObject({round:recoveryRound+1,actionUsed:false});
     await db.query('update public.players set current_hp=0 where id=$1',[characterId]);
     await send(users.dm, {type:'spawn',name:'Wolf',hp:7});
     for (let i=1; i<=6; i++) {
       expect((await save(9)).rows[0].p.death_saves).toHaveLength(i);
-      if (i<6) await send(users.player,{type:'next'});
       expect((await view()).npcTurn).toBe((await view()).enemies.find(e=>e.name==='Wolf').id);
       await send(users.dm,{type:'next'});
     }
@@ -356,4 +364,120 @@ it('locks corpses, skips their turns and persists one death save per turn', asyn
   } finally {
     await sessions.endSession(sessionId,users.dm);
   }
+});
+
+it('charges one failure per active NPC hit at zero HP, observing reach, turn and the six-attempt cap', async () => {
+  await db.exec('set role service_role');
+  await db.query("update public.players set current_hp=1 where id=$1",[characterId]);
+  const { sessionId, joinCode } = await sessions.createSession(users.dm);
+  await sessions.joinSession(users.player, joinCode, characterId);
+  const view = async () => (await sessions.getSnapshot(sessionId, users.dm)).encounter;
+  const send = async (user, command) => sessions.encounter(sessionId, user, {token:(await view()).token, ...command});
+  const save = async () => db.query('select public.player_death_save($1,$2,$3,9)',[users.player,characterId,(await view()).token]);
+  try {
+    await send(users.dm, {type:'spawn', name:'Wolf', hp:8});
+    const actorId = (await view()).enemies[0].id;
+    const hit = { type:'damage', attack:'bow', amount:8, targetKind:'players', targetId:characterId, actorId };
+    await send(users.player, {type:'move', targetId:characterId, cell:0});
+    await send(users.dm, {type:'move', targetId:actorId, cell:3});
+    await send(users.dm, {type:'start'});
+    await send(users.player, {type:'next'});
+    await send(users.dm, hit);
+    expect((await view()).players[0]).toMatchObject({hp:0,saveAttempts:0});
+    await send(users.dm, {type:'next'});
+    for (const attempts of [2,4,6]) {
+      await expect(send(users.dm,hit)).rejects.toMatchObject({status:409});
+      await save();
+      expect((await view()).npcTurn).toBe(actorId);
+      await expect(send(users.dm,{...hit, attack:'blade'})).rejects.toMatchObject({status:409});
+      await send(users.dm,hit);
+      await expect(send(users.dm,hit)).rejects.toMatchObject({status:409});
+      expect((await view()).players[0]).toMatchObject({hp:0,saveAttempts:attempts});
+      await send(users.dm, {type:'next'});
+    }
+    expect((await view()).npcTurn).toBe(actorId);
+    await expect(send(users.dm,hit)).rejects.toMatchObject({status:409});
+    expect((await view()).actionUsed).toBe(false);
+    const state = await db.query('select death_saves from public.players where id=$1',[characterId]);
+    expect(state.rows[0].death_saves).toEqual([9,0,9,0,9,0]);
+    await send(users.dm,{type:'finish'});
+  } finally {
+    await sessions.endSession(sessionId,users.dm);
+  }
+});
+
+it('generates a shared map, collects once and traverses without refreshing the turn', async () => {
+  await db.query('update public.players set current_hp=10 where id=$1',[characterId]);
+  const {sessionId,joinCode} = await sessions.createSession(users.dm);
+  const view = async (id=users.dm) => (await sessions.getSnapshot(sessionId,id)).encounter;
+  const send = async (user, command) => sessions.encounter(sessionId,user,{token:(await view()).token,...command});
+  try {
+    await sessions.joinSession(users.player,joinCode,characterId);
+    await send(users.dm,{type:'spawn',name:'Guard',hp:10});
+    const {terrain,players,enemies,token} = await view();
+    expect((await view(users.player)).terrain).toEqual(terrain);
+    expect(terrain.blocked).toHaveLength(30);
+    expect(terrain.items).toHaveLength(5);
+    expect(new Set([...terrain.blocked,...terrain.items.map(i=>i.cell),players[0].cell,enemies[0].cell]).size).toBe(37);
+    await expect(send(users.player,{type:'traverse'})).rejects.toMatchObject({status:403});
+    const item = terrain.items[0];
+    const pickup = {type:'pickup',cell:item.cell};
+    await expect(send(users.player,pickup)).rejects.toMatchObject({status:409});
+    await expect(send(users.dm,pickup)).rejects.toMatchObject({status:403});
+    await send(users.player,{type:'move',targetId:characterId,cell:item.cell});
+    const attempts = await Promise.allSettled([send(users.player,pickup),send(users.player,pickup)]);
+    expect(attempts.filter(a=>a.status==='fulfilled')).toHaveLength(1);
+    expect((await view()).terrain.items).toHaveLength(4);
+    await send(users.dm,{type:'start'});
+    await send(users.player,{type:'action'});
+    const before = await view();
+    await send(users.dm,{type:'traverse'});
+    const after = await view(users.player);
+    expect(after).toMatchObject({actionUsed:true,round:1,turn:characterId,terrain:{area:2}});
+    expect(after.terrain.biome).not.toBe(terrain.biome);
+    expect(after.terrain.blocked).not.toEqual(terrain.blocked);
+    expect(after.players[0].cell).toBe(item.cell);
+    expect(after.enemies[0].cell).toBe(enemies[0].cell);
+    expect(after.terrain.blocked).not.toContain(item.cell);
+    expect(after.terrain.blocked).not.toContain(enemies[0].cell);
+    expect(after.token).not.toBe(before.token);
+    await expect(send(users.dm,{type:'traverse',token:before.token})).rejects.toMatchObject({status:409});
+    await expect(send(users.player,{...pickup,token})).rejects.toMatchObject({status:409});
+    expect((await db.query('select name,item_type,quantity from public.items where player_id=$1',[characterId])).rows)
+      .toEqual([{name:item.name,item_type:item.type,quantity:1}]);
+  } finally {
+    await sessions.endSession(sessionId,users.dm);
+  }
+});
+
+it('blocks disconnected destinations and over-budget detours for players and enemies', async () => {
+  const {sessionId,joinCode} = await sessions.createSession(users.dm);
+  const view = async () => (await sessions.getSnapshot(sessionId,users.dm)).encounter;
+  const send = async (user,command) => sessions.encounter(sessionId,user,{token:(await view()).token,...command});
+  const walls = async blocked => db.query('update game_sessions.sessions set terrain=$1 where id=$2',
+    [{area:1,biome:'Ruins',blocked,items:[]},sessionId]);
+  try {
+    await walls([]);
+    await sessions.joinSession(users.player,joinCode,characterId);
+    await send(users.dm,{type:'spawn',name:'Guard',hp:10});
+    const npc = (await view()).enemies[0].id;
+    const move = (cell,enemy=false) => send(enemy ? users.dm : users.player,{type:'move',targetId:enemy?npc:characterId,cell});
+    await move(0);
+    await move(2,true);
+    await walls([1,16]);
+    await expect(move(17)).rejects.toMatchObject({status:409});
+    await expect(move(1)).rejects.toMatchObject({status:409});
+    await walls([1,17,33]);
+    await send(users.dm,{type:'start'});
+    await expect(move(3)).rejects.toMatchObject({status:409});
+    expect((await view()).moveUsed).toBe(false);
+    await move(16);
+    await send(users.player,{type:'next'});
+    await expect(move(0,true)).rejects.toMatchObject({status:409});
+    await expect(move(1,true)).rejects.toMatchObject({status:409});
+    expect((await view()).moveUsed).toBe(false);
+    await move(18,true);
+    await send(users.dm,{type:'traverse'});
+    expect((await view()).moveUsed).toBe(true);
+  } finally { await sessions.endSession(sessionId,users.dm); }
 });

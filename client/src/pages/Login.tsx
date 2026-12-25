@@ -10,19 +10,17 @@ export default function Login () {
 
   async function handleLogin() {
     setLoading(true);
-		const { data, error } = await supabase.auth.signInWithPassword({
+		const { error } = await supabase.auth.signInWithPassword({
 			email: credentials.email,
 			password: credentials.password,
 		});
 
 		if (error) {
-			console.error('Login error:', error);
       setErrors(error.message);
       setLoading(false);
       return;
     }
     setLoading(false);
-    localStorage.setItem('user', JSON.stringify(data.user));
     location.href = '/home';
   }
 

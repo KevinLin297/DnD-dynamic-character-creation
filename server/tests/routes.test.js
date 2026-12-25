@@ -20,7 +20,7 @@ vi.mock('../controllers/generation.js', () => handlers([
   'generate_player_background', 'generate_npc_background', 'generate_player_stats', 'generate_npc_stats',
 ]));
 vi.mock('../controllers/profile.js', () => handlers([
-  'get_profile', 'get_profile_picture', 'put_profile_picture', 'submit_image',
+  'get_profile', 'get_profile_picture', 'put_profile_picture', 'submit_image', 'refresh_image',
 ]));
 vi.mock('../supabaseAdmin.ts', () => ({
   supabase: { auth: { getUser: async token => ({ data: { user: token === 'valid' ? { id: 'owner' } : null } }) } },
@@ -90,4 +90,10 @@ it.each([
 ])('routes %s with its validated identifiers', async (path, name, params) => {
   const response = await request('GET', path);
   expect(await response.json()).toEqual({ name, params, user: 'owner' });
+});
+
+it('limits repeated attempts to join sessions independently of profile reads', async () => {
+  for (let i = 0; i < 10; i++) expect((await request('POST', '/sessions/join', {})).status).toBe(400);
+  expect((await request('POST', '/sessions/join', {})).status).toBe(429);
+  expect((await request('GET', '/profile')).status).toBe(200);
 });

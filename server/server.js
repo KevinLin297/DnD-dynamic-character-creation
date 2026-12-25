@@ -1,24 +1,28 @@
+import 'dotenv/config';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import { allowed, corsOptions, safeError } from './security.js';
 import express from 'express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { authenticateSocket } from './auth/socketAuth.js';
 import { attachSessionUpdates } from './services/sessionSockets.js';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import router from './routes.js';
 import { validate } from './validation/middleware.js';
 import { contracts } from './validation/schemas.js';
-dotenv.config();
 
 const app = express();
 
-const corsOptions = {
-    origin: 'http://localhost:5173',
-    optionsSuccessStatus: 200
-}
-
+app.use(helmet({ strictTransportSecurity: process.env.NODE_ENV === 'production' }));
+app.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (!allowed(req.headers.origin)) return res.status(403).json({ error: 'Origin denied' });
+    next();
+});
 app.use(cors(corsOptions));
 
+app.use('/api', rateLimit({ windowMs: 60_000, limit: 600, legacyHeaders: false, standardHeaders: 'draft-7' }));
 app.use(express.json());
 
 app.get('/health', validate(contracts.none), (_req, res) => {
@@ -31,10 +35,12 @@ app.get('/api/data', validate(contracts.none), (_req, res) => {
     res.json({ message: 'Hello from the server!' });
 });
 
+app.use(safeError);
+
 const PORT = process.env.PORT || 3001;
 
 const httpServer = createServer(app);
-const io = new Server(httpServer, { cors: corsOptions, transports: ['websocket'] });
+const io = new Server(httpServer, { cors: corsOptions, maxHttpBufferSize: 16384, allowRequest: (req, done) => done(null, allowed(req.headers.origin)), transports: ['websocket'] });
 io.use(authenticateSocket);
 
 function onListenError(error) {

@@ -1,3 +1,4 @@
+import { accountLimit } from './security.js';
 import express from 'express';
 import multer from 'multer';
 import { SessionError } from './services/sessions.js';
@@ -12,7 +13,7 @@ import {
   get_profile,
   get_profile_picture,
   put_profile_picture,
-  submit_image,
+  submit_image, refresh_image,
 } from './controllers/profile.js';
 import {
   list_sessions,
@@ -44,14 +45,18 @@ import { validate, validateImage, validationErrorHandler } from './validation/mi
 import { contracts, LIMITS } from './validation/schemas.js';
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITS.imageBytes } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { files: 1, fields: 0, parts: 2, fileSize: LIMITS.imageBytes } });
 
 router.get('/', validate(contracts.none), (_req, res) => res.send('hi'));
 router.use(authMiddleware);
+router.use(accountLimit(240));
+const uploads = accountLimit(12);
+const generation = accountLimit(10);
 router.get('/profile', validate(contracts.none), get_profile);
 router.get('/profile/picture', validate(contracts.none), get_profile_picture);
-router.put('/profile/picture', upload.single('image'), validate(contracts.image), validateImage, put_profile_picture);
+router.put('/profile/picture', uploads, upload.single('image'), validate(contracts.image), validateImage, put_profile_picture);
 
+router.post('/images/refresh', accountLimit(30), validate(contracts.refreshImage), refresh_image);
 router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item);
 router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location);
 
@@ -59,7 +64,7 @@ router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.location
 router.get('/sessions', validate(contracts.none), list_sessions);
 router.post('/sessions', validate(contracts.none), create_session);
 router.post('/sessions/:sessionId/resume', validate(contracts.sessionId), resume_session);
-router.post('/sessions/join', validate(contracts.sessionJoin), join_session);
+router.post('/sessions/join', accountLimit(10), validate(contracts.sessionJoin), join_session);
 router.get('/sessions/:sessionId', validate(contracts.sessionId), get_session_snapshot);
 router.delete('/sessions/:sessionId/members/me', validate(contracts.sessionId), leave_session);
 router.delete('/sessions/:sessionId', validate(contracts.sessionId), delete_session);
@@ -76,9 +81,9 @@ function registerInfoRoutes(path, handlers) {
   router.delete(`${path}/:infoId`, validate(contracts.infoId), handlers.remove);
   router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations);
   router.post(`${path}/:infoId/actions`, validate(contracts.playAction), handlers.action);
-  router.post(`${path}/generation/background`, validate(background), handlers.background);
-  router.post(`${path}/generation/stats`, validate(contracts.stats), handlers.stats);
-  router.post(`${path}/images`, upload.single('image'), validate(contracts.image), validateImage, submit_image);
+  router.post(`${path}/generation/background`, generation, validate(background), handlers.background);
+  router.post(`${path}/generation/stats`, generation, validate(contracts.stats), handlers.stats);
+  router.post(`${path}/images`, uploads, upload.single('image'), validate(contracts.image), validateImage, submit_image);
 }
 
 registerInfoRoutes('/players', {

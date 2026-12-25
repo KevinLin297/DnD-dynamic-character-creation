@@ -22,7 +22,9 @@ import { useEncounterCommand } from '../hooks/useEncounterCommand';
 type LogEntry = { id: number; message: string };
 type RollResult = { id: number; label: string; sides: number; die: number; modifier: number; total: number };
 
-export default function PlayActions({ info, kind, game }: { info: EditableInfo; kind: PlayEntityKind; game?: SessionSnapshot }) {
+import type { PlaySection } from './playSections';
+
+export default function PlayActions({ info, kind, game, section }: { section: PlaySection; info: EditableInfo; kind: PlayEntityKind; game?: SessionSnapshot }) {
   const actionMutation = usePlayActionMutation(kind, info.id);
   const players = usePlayersQuery(!game);
   const npcs = useNpcsQuery(!game);
@@ -68,7 +70,7 @@ export default function PlayActions({ info, kind, game }: { info: EditableInfo; 
       setError('Enter a whole number from 1 to 500.');
       return;
     }
-    run({ type, amount }, type === 'damage' ? `Took ${amount} damage.` : `Recovered up to ${amount} hit points.`);
+    run({ type, amount }, type === 'damage' ? `Took ${amount} damage.` : `Healed for up to ${amount}.`);
   };
 
   const submitTargetDamage = (event: FormEvent) => {
@@ -155,23 +157,14 @@ export default function PlayActions({ info, kind, game }: { info: EditableInfo; 
   const disposition = selectedNpc ? temperament(selectedNpc) : selectedTarget ? 'friendly' : undefined;
 
   return (
-    <section className="play-action-dashboard" data-kind={kind} aria-labelledby="play-actions-heading">
-      <div className="play-action-heading">
-        <h3 id="play-actions-heading">{game ? `${info.name} · ${info.current_hp}/${info.max_hp} HP` : 'Campaign Actions'}</h3>
-      </div>
+    <section className="play-action-dashboard" data-kind={kind} hidden={section === 'Gear' || section === 'Story'} aria-label="Campaign actions">
       <div className="play-action-feedback" aria-live="polite">
         {error && <p className="play-action-error" role="alert">{error}</p>}
         {!error && message && <p className="play-action-success">{message}</p>}
       </div>
 
-      <section className="play-combat-group" aria-label="Combat and resources">
+      <section hidden={section !== 'Actions'} className="play-combat-group" aria-label="Combat and resources">
         <div className="play-action-grid">
-          <section className="play-tool-card">
-            <h4>Hit Points</h4>
-            <form onSubmit={(event) => submitAmount(event, 'damage')}><div className="play-inline-control"><input id="self-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={damage} onChange={(event) => setDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled} type="submit">Take damage</button></div></form>
-            <form onSubmit={(event) => submitAmount(event, 'heal')}><div className="play-inline-control"><input id="self-healing" aria-label="Healing" placeholder="Healing" inputMode="numeric" value={healing} onChange={(event) => setHealing(event.target.value)} /><button className="button" disabled={controlsDisabled || actionUsed} type="submit">Heal</button></div></form>
-          </section>
-
           <section className="play-tool-card">
             <h4>Deal Damage</h4>
             <form onSubmit={submitTargetDamage}>
@@ -189,6 +182,12 @@ export default function PlayActions({ info, kind, game }: { info: EditableInfo; 
             {targetUnavailable && <p className="play-tool-note">Some targets could not be loaded. Self actions are still available.</p>}
           </section>
 
+          <section className="play-tool-card">
+            <h4>Damage &amp; healing</h4>
+            <form onSubmit={(event) => submitAmount(event, 'damage')}><div className="play-inline-control"><input id="self-damage" aria-label="Damage" placeholder="Damage" inputMode="numeric" value={damage} onChange={(event) => setDamage(event.target.value)} /><button className="button play-danger-button" disabled={controlsDisabled} type="submit">Take damage</button></div></form>
+            <form onSubmit={(event) => submitAmount(event, 'heal')}><div className="play-inline-control"><input id="self-healing" aria-label="Healing" placeholder="Healing" inputMode="numeric" value={healing} onChange={(event) => setHealing(event.target.value)} /><button className="button" disabled={controlsDisabled || actionUsed} type="submit">Heal</button></div></form>
+          </section>
+
         </div>
 
         {slotLevels.length > 0 && <>
@@ -201,7 +200,7 @@ export default function PlayActions({ info, kind, game }: { info: EditableInfo; 
         </>}
       </section>
 
-      <section className="play-effects-layout" aria-label="Character effects">
+      <section hidden={section !== 'Effects'} className="play-effects-layout" aria-label="Character effects">
         <section className="play-tool-card play-effect-card" aria-label="Statuses">
           <div className="play-effect-heading">
             <h4>Statuses</h4><span>{info.statuses.length}</span>
@@ -222,7 +221,7 @@ export default function PlayActions({ info, kind, game }: { info: EditableInfo; 
         </section>
       </section>
 
-      <section className="play-roll-layout" aria-label="Checks and roll history">
+      <section hidden={section !== 'Checks & log'} className="play-roll-layout" aria-label="Checks and roll history">
         <section className="play-tool-card"><h4>Ability Checks</h4><div className="play-check-grid">{abilities.map((ability) => { const contribution = abilityContribution(info, ability); return <button disabled={controlsDisabled} key={ability} type="button" onClick={() => makeRoll(`${ability.toUpperCase()} check`, 20, contribution.total)}><strong>{ability.toUpperCase()}</strong><ModifierBreakdown contribution={contribution} /></button>; })}</div></section>
         <section className="play-tool-card play-log-card">
           <div className="play-log-heading">

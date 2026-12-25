@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import attacks from '../components/attacks.json'
 import { spellLevels } from '../components/player_info'
-import { distanceFeet, mapTokens } from '../session/sessionGrid'
+import { canTarget, distanceFeet, mapTokens } from '../session/sessionGrid'
 import type { SessionSnapshot } from '../socket'
 
 export function useAttack(game: SessionSnapshot | undefined, actor: string, target: string, slots?: Record<string, number>) {
@@ -13,7 +13,7 @@ export function useAttack(game: SessionSnapshot | undefined, actor: string, targ
   const victim = tokens?.find(t => t.id === target)
   const source = tokens?.find(t => t.id === actor)
   const distance = victim && distanceFeet(source?.cell, victim.cell)
-  const unavailable = (casting && !slot) || (game && (!source?.hp || !victim?.hp || actor === target ||
+  const unavailable = (casting && !slot) || (game && (!source?.hp || !victim || !canTarget(game, actor, victim) ||
     distance === undefined || distance > profile.reach || (game.encounter.round > 0 && !source.turn)))
   return {
     picker: { attack, choose, distance, slot },

@@ -15,8 +15,16 @@ export type EncounterNpc = {
   sourceNpcId?: string | null
 }
 
+export type Terrain = {
+  area: number
+  biome: 'Woodland' | 'Highlands' | 'Ruins'
+  blocked: number[]
+  items: { cell: number; name: string; type: string }[]
+}
+
 export type SessionSnapshot = {
   encounter: {
+    terrain?: Terrain
     dmIcon: TokenSymbol
     moveUsed: boolean
     actionUsed: boolean
@@ -24,7 +32,7 @@ export type SessionSnapshot = {
     turn: string | null
     npcTurn?: string | null
     token: string
-    players: { id: string; name: string; icon: TokenSymbol; cell: number | null; hp: number }[]
+    players: { id: string; name: string; icon: TokenSymbol; cell: number | null; hp: number; saveAttempts?: number }[]
     enemies: EncounterNpc[]
   }
   sessionId: string

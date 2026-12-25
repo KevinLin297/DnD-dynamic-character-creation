@@ -172,11 +172,12 @@ const disposition = z.enum(['friendly','neutral','enemy']);
 
 export const contracts = {
   encounter: { params: z.object({ sessionId: z.uuid() }).strict(), body: z.discriminatedUnion('type', [
-    ...['start', 'next', 'finish', 'action'].map(type => z.object({ type: z.literal(type), token: z.uuid() }).strict()),
+    ...['start', 'next', 'finish', 'action', 'traverse'].map(type => z.object({ type: z.literal(type), token: z.uuid() }).strict()),
     z.object({
       type: z.literal('icon'), token: z.uuid(), targetId: z.uuid().nullable(),
       icon: z.enum(['default','shield','moon','star','zap','feather','eye','sun','heart']),
     }).strict(),
+    z.object({ type: z.literal('pickup'), token: z.uuid(), cell: z.number().int().min(0).max(191) }).strict(),
     z.object({ type: z.literal('move'), token: z.uuid(), targetId: z.uuid(), cell: z.number().int().min(0).max(191) }).strict(),
     z.object({ type: z.literal('spawn'), token: z.uuid(), name: string().min(1), hp: actionAmount, disposition: disposition.optional() }).strict(),
     z.object({ type: z.literal('disposition'), token: z.uuid(), targetId: z.uuid(), disposition }).strict(),
@@ -196,6 +197,7 @@ export const contracts = {
   playerBackground: { params: noInput, body: generationInfo },
   npcBackground: { params: noInput, body: generationInfo.extend({ type: z.enum(NPC_TYPES).optional() }).strict() },
   stats: { params: noInput, body: statsBody },
+  refreshImage: { params: noInput, body: z.strictObject({ path: z.string().min(1).max(512) }) },
   image: { params: noInput, body: noInput },
   sessionJoin: { params: noInput, body: z.object({ joinCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6}$/), characterId: z.uuid() }).strict()},
   sessionId: { params: z.object({ sessionId: z.uuid() }).strict(), body: noInput },

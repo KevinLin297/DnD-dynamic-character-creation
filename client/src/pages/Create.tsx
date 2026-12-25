@@ -1,3 +1,7 @@
+import SheetNavigation from '../components/SheetNavigation';
+import api from '../api';
+import { useQuery } from '@tanstack/react-query';
+import { useDraftStorage } from '../drafts';
 import { SpellBook } from '../components/CombatOptions';
 import { recommendedSpellSlots } from '../components/spellSlots';
 import { useSaveCharacter } from '../hooks/useSaveCharacter';
@@ -29,7 +33,7 @@ import { copyInfoDraft, imageFileError, itemError as validateItem, locationError
 import { abilityModifier, signed, sortInventoryByType } from '../components/playTools.ts';
 import ItemTypeIcon from '../components/ItemTypeIcon.tsx';
 import { fetchItemCopy, fetchLocationCopy } from '../hooks/useCopyResources.ts';
-import { rollAbilities, rollCharacterHitPoints } from '../components/characterRolls.ts';
+import { preparePlayerForSave, rollAbilities, rollCharacterHitPoints } from '../components/characterRolls.ts';
 
 // dnd character creation
 // generate str, dex, con, int, wis, cha 4d6 drop lowest more depending on level and class
@@ -43,6 +47,7 @@ import { rollAbilities, rollCharacterHitPoints } from '../components/characterRo
 // skills = ability mod +  prof bonus if proficient // for now just based off ability mod
 
 
+const creationSections = ['Basics', 'Story & traits', 'Skills & spells', 'Locations', 'Inventory'] as const;
 type CreatePageProps = { kind: InfoKind };
 const abilityFields: { key: AbilityName; label: string }[] = [
   { key: 'str', label: 'Strength' },
@@ -54,6 +59,8 @@ const abilityFields: { key: AbilityName; label: string }[] = [
 ];
 
 export function CreatePage({ kind }: CreatePageProps) {
+  const drafts = useDraftStorage();
+  const [section, setSection] = useState<typeof creationSections[number]>('Basics');
   const isNpc = kind === 'npcs';
   const storageKey = isNpc ? 'npcDraft' : 'playerDraft';
   const editableInfoFields: (PlayerField | NpcField)[] = [
@@ -97,20 +104,28 @@ export function CreatePage({ kind }: CreatePageProps) {
     isNpc ? sanitizeNpcForStorage(normalizeNpc(value)) : sanitizePlayerForStorage(normalizePlayer(value))
   );
   const [charInfo, dispatch] = useReducer(reduceInfo, undefined, (): EditableInfo => {
-    const storedInfo = localStorage.getItem(storageKey);
+    const storedInfo = drafts.getItem(storageKey);
     if (storedInfo) {
       try {
         const parsedInfo = JSON.parse(storedInfo) as EditableInfo;
         if (parsedInfo && typeof parsedInfo === 'object') {
           return normalizeInfo(parsedInfo);
         }
-      } catch (error) {
-        console.error('Error parsing stored draft:', error);
+      } catch {
+        // Ignore invalid local drafts.
       }
     }
     return normalizeInfo(undefined);
   });
 
+  const portrait = useQuery({
+    queryKey: ['portrait', charInfo.image_path],
+    enabled: Boolean(charInfo.image_path),
+    queryFn: async ({ signal }) => (await api.post<{ imageUrl: string }>('/api/images/refresh', { path: charInfo.image_path }, { signal })).data.imageUrl,
+    staleTime: 20 * 60_000,
+    refetchInterval: 20 * 60_000,
+    retry: false,
+  });
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   const [locationId, setLocationId] = useState('');
@@ -137,8 +152,10 @@ export function CreatePage({ kind }: CreatePageProps) {
     abilityFields.forEach((ability) => dispatch({ type: 'SET_ABILITY', ability: ability.key, value: rolledAbilities[ability.key] }));
     const hitPoints = rollCharacterHitPoints(charInfo.classes, charInfo.level, rolledAbilities.con);
     if (charInfo.level === 0) dispatch({ type: 'SET_FIELD', field: 'level', value: hitPoints.level });
-    dispatch({ type: 'SET_FIELD', field: 'max_hp', value: hitPoints.maxHp });
-    dispatch({ type: 'SET_FIELD', field: 'current_hp', value: hitPoints.maxHp });
+    if (isNpc || charInfo.id === '0') {
+      dispatch({ type: 'SET_FIELD', field: 'max_hp', value: hitPoints.maxHp });
+      dispatch({ type: 'SET_FIELD', field: 'current_hp', value: hitPoints.maxHp });
+    }
 
     if (rollFeedbackTimeout.current !== null) window.clearTimeout(rollFeedbackTimeout.current);
     setAbilitiesRolled(true);
@@ -161,8 +178,8 @@ export function CreatePage({ kind }: CreatePageProps) {
     const storedInfo = isNpc
       ? sanitizeNpcForStorage(normalizeNpc(charInfo))
       : sanitizePlayerForStorage(normalizePlayer(charInfo));
-    localStorage.setItem(storageKey, JSON.stringify(storedInfo));
-  }, [charInfo, isNpc, storageKey]);
+    drafts.setItem(storageKey, JSON.stringify(storedInfo));
+  }, [charInfo, isNpc, storageKey, drafts]);
 
   useEffect(() => {
     return () => {
@@ -408,8 +425,9 @@ export function CreatePage({ kind }: CreatePageProps) {
   }
 
   const reset = () => {
+    setSection('Basics');
     console.log("character info before reset:", charInfo);
-    localStorage.removeItem(storageKey);
+    drafts.removeItem(storageKey);
     setLookupId('');
     setLocationCopyReference('');
     setItemCopyId('');
@@ -447,7 +465,7 @@ export function CreatePage({ kind }: CreatePageProps) {
       const loadedInfo = isNpc ? await fetchNpc(requestedId) : await fetchPlayer(requestedId);
       const copiedInfo = copyInfoDraft(loadedInfo, kind);
       dispatch({ type: 'REPLACE', info: copiedInfo } as PlayerAction | NpcAction);
-      localStorage.setItem(storageKey, JSON.stringify(sanitizeInfo(copiedInfo)));
+      drafts.setItem(storageKey, JSON.stringify(sanitizeInfo(copiedInfo)));
       setLookupId('');
       setImageFile(null);
       if (previewImageUrl) {
@@ -527,9 +545,7 @@ export function CreatePage({ kind }: CreatePageProps) {
   async function handlegenerate() {
     setLoading(true);
 
-    // generate characte based on filled out fields, any empty fields will be generated as befitting of the filled out fields, any invalidations will issue a warning and ask for confirmation prior to generation
-    // validate if ability score and hp values are valid for character level
-    const validationResult = validChar(charInfo, charInfo.max_hp, charInfo.level, charInfo.classes);
+    const validationResult = validChar(charInfo, isNpc ? charInfo.max_hp : null, charInfo.level, charInfo.classes);
     if (validationResult != "valid") {
       failPop(`Character generation failed: ${validationResult}. Please fix the errors and try again.`);
       setLoading(false); 
@@ -551,13 +567,13 @@ export function CreatePage({ kind }: CreatePageProps) {
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    localStorage.setItem(storageKey, JSON.stringify(sanitizeInfo(charInfo)));
+    drafts.setItem(storageKey, JSON.stringify(sanitizeInfo(charInfo)));
   }
 
   async function save(){
     // save has to return the characters char id to update in the future
-    const validationResult = validChar(charInfo, charInfo.max_hp, charInfo.level, charInfo.classes);
-    if (charInfo.current_hp > charInfo.max_hp) {
+    const validationResult = validChar(charInfo, isNpc ? charInfo.max_hp : null, charInfo.level, charInfo.classes);
+    if (isNpc && charInfo.current_hp > charInfo.max_hp) {
       failPop('Failed to save character: Current HP cannot exceed Max HP.');
       return;
     }
@@ -567,7 +583,8 @@ export function CreatePage({ kind }: CreatePageProps) {
     }
 
     try {
-      const savedInfo = await saveMutation.mutateAsync({ info: charInfo, imageFile });
+      const info = isNpc ? charInfo : preparePlayerForSave(charInfo);
+      const savedInfo = await saveMutation.mutateAsync({ info, imageFile });
 
       dispatch({ type: 'REPLACE', info: savedInfo } as PlayerAction | NpcAction);
       setImageFile(null);
@@ -576,7 +593,7 @@ export function CreatePage({ kind }: CreatePageProps) {
         setPreviewImageUrl(null);
       }
 
-      localStorage.setItem(storageKey, JSON.stringify(sanitizeInfo(savedInfo)));
+      drafts.setItem(storageKey, JSON.stringify(sanitizeInfo(savedInfo)));
 
       setLocationError('');
       successPop('Character saved successfully!');
@@ -586,7 +603,6 @@ export function CreatePage({ kind }: CreatePageProps) {
         ? error.response.data.error
         : 'Please try again.';
       failPop(`Failed to save character: ${serverMessage}`);
-      console.error('Error saving character to database:', error);
     }
     return;
   }
@@ -597,43 +613,17 @@ export function CreatePage({ kind }: CreatePageProps) {
     <>
       <section className="create-header">
         <h2>{isNpc ? 'NPC Creation' : 'Player Creation'}</h2>
-        <p className="create-intro-copy">
-          Build the identity, abilities, story, powers, connections, and equipment needed for a play-ready {isNpc ? 'NPC' : 'character'}. Your draft is saved in this browser while you work.
-        </p>
+        <p className="create-intro-copy">Drafts save in this browser. Generate fills in missing details.</p>
       </section>
-      
       <section className="create-form">
         <div className="background-display">
-          <h3>{isNpc ? 'NPC Info' : 'Player Info'}</h3>
-          <p className="create-instructions">
-            Fill out the form below to create your character. Generate can fill missing background details and stats; portraits are uploaded manually.
-          </p>
-          <p className="create-instructions">
-            Any invalidations in character level in relation to hp or ability modifiers will issue a warning prior to generation.
-            Character's level will not be modified or generated, but stat rolls and hp will be affected by level.
-          </p>
-
-          <aside className="create-overview" aria-label="Creation sections">
-            <div>
-              <p className="create-eyebrow">Creation guide</p>
-              <h3>Build a complete sheet</h3>
-              <p>Move through each section in any order. Required identity fields, rich story details, and play tools all save together.</p>
-            </div>
-            <nav className="create-section-nav" aria-label="Jump to a creation section">
-              <a href="#create-identity">Identity &amp; abilities</a>
-              <a href="#create-story">Story &amp; traits</a>
-              <a href="#create-powers">Skills &amp; spells</a>
-              <a href="#create-locations">Locations</a>
-              <a href="#create-inventory">Inventory</a>
-            </nav>
-          </aside>
+          <div className="create-overview">
+            <SheetNavigation label="Creation sections" sections={creationSections} active={section} select={setSection} />
+          </div>
 
           <form onSubmit={handleSubmit} className="form">
-            <section className="create-id-lookup" aria-labelledby="create-id-lookup-title">
-              <div>
-                <p className="create-eyebrow">Start from a saved sheet</p>
-                <h3 id="create-id-lookup-title">Copy by {isNpc ? 'NPC' : 'player'} ID</h3>
-              </div>
+            <details className="create-id-lookup" hidden={section !== 'Basics'}>
+              <summary>Copy a saved {isNpc ? 'NPC' : 'player'} by ID</summary>
               <div className="create-id-lookup-controls">
                 <input
                   className="form-input"
@@ -656,11 +646,10 @@ export function CreatePage({ kind }: CreatePageProps) {
                   {lookupLoading ? 'Copying…' : 'Copy sheet'}
                 </button>
               </div>
-            </section>
-            <div className="top-form-row" id="create-identity">
+            </details>
+            <div hidden={section !== 'Basics'} className="top-form-row" id="create-identity">
               <div className='character-form-grid'>
                 <div className="character-form-heading">
-                  <p className="create-eyebrow">Core sheet</p>
                   <h3>Identity &amp; abilities</h3>
                   <button className={`ability-roll-button${abilitiesRolled ? ' is-rolled' : ''}`} aria-pressed={abilitiesRolled} disabled={saveloading || loading} type="button" onClick={rollAllAbilities}>Roll all abilities</button>
                 </div>
@@ -671,13 +660,13 @@ export function CreatePage({ kind }: CreatePageProps) {
                     </select></label>
                 )}
                 <label className="core-field" htmlFor="gender"><span>Gender</span><select className='form-input' name="gender" id="gender" value={charInfo.gender} onChange={selectChangeHandler}>
-                  <option value="" defaultChecked>Character gender — Randomize</option>
+                  <option value="" defaultChecked>Randomize</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
                   <option value="non-binary">Non-Binary</option>
                 </select></label>
                 <label className="core-field" htmlFor="alignment"><span>Alignment</span><select className='form-input' name="alignment" id="alignment" value={charInfo.alignment} onChange={selectChangeHandler}>
-                  <option value="" defaultChecked>Character alignment — Randomize</option>
+                  <option value="" defaultChecked>Randomize</option>
                   <option value="lawful good">Lawful Good</option>
                   <option value="neutral good">Neutral Good</option>
                   <option value="chaotic good">Chaotic Good</option>
@@ -689,8 +678,10 @@ export function CreatePage({ kind }: CreatePageProps) {
                   <option value="chaotic evil">Chaotic Evil</option>
                 </select></label>
                 <label className="core-field" htmlFor="level"><span>Level</span><input className='form-input' type="number" min="0" max="20" step="1" id="level" name="level" value={charInfo.level} onChange={changeHandler}/></label>
+                {isNpc && <>
                 <label className="core-field" htmlFor="current_hp"><span>Current hit points</span><input className='form-input' type="number" min="0" max={charInfo.max_hp} step="1" id="current_hp" name="current_hp" value={charInfo.current_hp} onChange={changeHandler}/></label>
                 <label className="core-field" htmlFor="max_hp"><span>Maximum hit points</span><input className='form-input' type="number" min="0" max={VALIDATION_LIMITS.hp} step="1" id="max_hp" name="max_hp" value={charInfo.max_hp} onChange={changeHandler}/></label>
+                </>}
                 {abilityFields.map(({ key, label }) => (
                     <label className="core-field ability-core-field" htmlFor={key} key={key}>
                       <span>{label}</span>
@@ -705,8 +696,8 @@ export function CreatePage({ kind }: CreatePageProps) {
                 <div className='create-appearance'>
                   <h3>Appearance</h3>
                   <div className="appearance-display">
-                    {(previewImageUrl || charInfo.image_url) !== '' ? (
-                      <img src={previewImageUrl || charInfo.image_url} alt="Character" className="create-character-image" />
+                    {(previewImageUrl || portrait.data || charInfo.image_url) !== '' ? (
+                      <img src={previewImageUrl || portrait.data || charInfo.image_url} alt="Character" className="create-character-image" />
                     ) : (
                       <div className="placeholder-image">Upload a portrait for this character.</div>
                     )
@@ -743,7 +734,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                 </div>
             </div>
 
-            <div className="background-group" id="create-story">
+            <div hidden={section !== 'Story & traits'} className="background-group" id="create-story">
               <h3>Background</h3>
               <textarea                
                 className='background-input'
@@ -756,7 +747,7 @@ export function CreatePage({ kind }: CreatePageProps) {
                 placeholder="Describe your character's background, character limit 500"
               />
             </div>
-            <div className="list-attr-group" aria-label="Character traits">
+            <div hidden={section !== 'Story & traits'} className="list-attr-group" aria-label="Character traits">
               <ListAttr
                 label="Class"
                 inputType="select"
@@ -786,6 +777,7 @@ export function CreatePage({ kind }: CreatePageProps) {
 
             </div>
 
+            <div className="creation-powers" hidden={section !== 'Skills & spells'}>
             <div className="name-description-sections" id="create-powers">
               <EntryListEditor
                 key={`statuses-${entryEditorReset}`}
@@ -814,7 +806,7 @@ export function CreatePage({ kind }: CreatePageProps) {
 
             <section className="spell-slots-section">
               <div className="spell-slot-heading">
-                <div><p className="create-eyebrow">Casting capacity</p><h3>Spell Slots</h3></div>
+                <h3>Spell Slots</h3>
                 <p>Class and level set capacity. Adjust remaining slots below.</p>
               </div>
               <div className="spell-slot-grid">
@@ -840,7 +832,8 @@ export function CreatePage({ kind }: CreatePageProps) {
               </div>
             </section>
 
-            <section className="locations-section" id="create-locations">
+            </div>
+            <section hidden={section !== 'Locations'} className="locations-section" id="create-locations">
               <div className="section-copy-heading">
                 <h3>Locations</h3>
                 <div className="record-copy-lookup">
@@ -883,7 +876,7 @@ export function CreatePage({ kind }: CreatePageProps) {
               )}
             </section>
 
-          <section className="inventory-section" id="create-inventory">
+          <section hidden={section !== 'Inventory'} className="inventory-section" id="create-inventory">
             <div className="inventory-heading">
               <div>
                 <h3>Inventory</h3>

@@ -1,3 +1,4 @@
+import { InputError } from '../validation/inputError.js';
 import { supabase } from '../supabaseAdmin.ts';
 
 export async function fetchLocations(config, infoId) {
@@ -43,7 +44,7 @@ export async function assertOwnedChildren(table, ownerKey, infoId, entries, labe
       .eq(ownerKey, infoId).in('id', submittedIds);
     if (ownedError) throw ownedError;
     const ownedIds = new Set((owned || []).map((entry) => String(entry.id)));
-    if (submittedIds.some((id) => !ownedIds.has(id))) throw new TypeError(`One or more submitted ${label} do not belong to this character.`);
+    if (submittedIds.some((id) => !ownedIds.has(id))) throw new InputError(`One or more submitted ${label} do not belong to this character.`);
   }
 }
 

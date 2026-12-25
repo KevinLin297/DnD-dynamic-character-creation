@@ -18,14 +18,13 @@ export default function Sign_In () {
 
     setLoading(true);
 
-    const { data, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
 			email: credentials.email,
 			password: credentials.password,
       options: { data: { username: credentials.username } }
 		});
 
     if (error) {
-			console.error('Sign up error:', error);
       if (error.message === "Anonymous sign-ins are disabled") {
         setErrors('All fields must be filled');
       } 
@@ -38,7 +37,6 @@ export default function Sign_In () {
       setLoading(false);
       return;
     }
-    localStorage.setItem('user', JSON.stringify(data.user));
 		 navigate('/home');
 	}
 

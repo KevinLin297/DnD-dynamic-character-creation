@@ -5,7 +5,7 @@ import { createEmptyNpc } from '../src/components/player_info'
 import PartyPanel from '../src/session/PartyPanel'
 import SessionMap from '../src/session/SessionMap'
 import { expect, it, vi } from 'vitest'
-import { adjacentCell, coordinate, mapTokens } from '../src/session/sessionGrid'
+import { movementSteps, adjacentCell, coordinate, mapTokens } from '../src/session/sessionGrid'
 import { movementError } from '../src/hooks/sessionError'
 import type { SessionSnapshot } from '../src/socket'
 
@@ -150,4 +150,13 @@ it('marks corpses and removes their DM controls even outside combat', () => {
   expect(map).not.toContain('NPC sheet')
   const sheet = renderToStaticMarkup(createElement(EncounterNpcSheet, {game:table,npc}))
   expect(sheet).not.toContain('<button')
+})
+
+it('counts detours, rejects sealed cells and never wraps at the map edge', () => {
+  const steps = movementSteps(0, new Set([1]))
+  expect(steps[1]).toBe(Infinity)
+  expect(steps[2]).toBe(4)
+  expect(movementSteps(0, new Set([1, 16]))[17]).toBe(Infinity)
+  expect(movementSteps(15, new Set())[16]).toBe(15)
+  expect(movementSteps(null, new Set([5]))[5]).toBe(Infinity)
 })

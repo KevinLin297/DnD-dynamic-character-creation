@@ -1,3 +1,4 @@
+import { useDraftStorage } from '../drafts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 import type { EditableInfo } from '../components/player_info';
@@ -45,8 +46,8 @@ export function createCharacterResource<T extends EditableInfo>(config: Characte
       if (String(JSON.parse(draft).id) === String(id)) {
         storage.setItem(config.draftKey, JSON.stringify(config.empty()));
       }
-    } catch (error) {
-      console.error('Failed to clear ' + config.draftKey, error);
+    } catch {
+      // Ignore malformed drafts.
     }
   }
 
@@ -80,13 +81,14 @@ export function createCharacterResource<T extends EditableInfo>(config: Characte
   }
 
   function useDelete() {
+    const drafts = useDraftStorage();
     const client = useQueryClient();
     return useMutation({
       mutationFn: (info: T) => deleteOne(info.id),
       onSuccess: (_, { id }) => {
         client.removeQueries({ queryKey: detailKey(id), exact: true });
         client.setQueryData<T[]>(listKey, existing => removeFromList(existing, id));
-        clearMatchingDraft(localStorage, id);
+        clearMatchingDraft(drafts, id);
       },
     });
   }

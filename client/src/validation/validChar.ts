@@ -4,7 +4,7 @@ import { abilityModifier } from '../components/playTools';
 
 export default function validChar(
   abilityScores: Record<AbilityName, number>,
-  maxHp: number,
+  maxHp: number | null,
   level: number,
   classes: string[],
 ) {
@@ -57,7 +57,7 @@ export default function validChar(
 
   // Sheets without a known class can use the largest hit die.
   const maxHP = level * Math.max(1, hitDieForClasses(classes, 12) + abilityModifier(abilityScores.con));
-  if (maxHp > maxHP && maxHP > 0) {
+  if (maxHp !== null && maxHp > maxHP && maxHP > 0) {
     return `HP exceeds the maximum allowed for the character's class and level. Please adjust your HP, level, or constitution score.`;
   }
 

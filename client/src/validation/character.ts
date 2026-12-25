@@ -234,7 +234,7 @@ export function statsGenerationPayload(info: EditableInfo) {
 
 export function draftForStorage<T extends EditableInfo>(info: T, kind: 'players' | 'npcs'): T {
   const normalized = (kind === 'players' ? normalizePlayerDraft(info as PlayerInfo) : normalizeNpcDraft(info as NpcInfo)) as T;
-  return normalized.image_url.startsWith('blob:') ? { ...normalized, image_url: '', image_path: '' } : normalized;
+  return normalized.image_url.startsWith('blob:') ? { ...normalized, image_url: '', image_path: '' } : { ...normalized, image_url: '' };
 }
 
 export function copyInfoDraft<T extends EditableInfo>(info: T, kind: 'players' | 'npcs'): T {
