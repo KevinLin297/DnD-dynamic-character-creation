@@ -254,7 +254,7 @@ async function playAction(req, res, kind) {
       const roll = rollDamage(action.attack);
       if (action.slot) applyPlayAction(actor, { type: 'use_spell_slot', level: action.slot });
       const { data: result, error: updateError } = await supabase.rpc('attack_owned_target', {
-        p_slot: action.slot ?? null,
+        p_attack: action.attack, p_slot: action.slot ?? null,
         p_user: userId, p_actor: actorId, p_kind: kind, p_target: action.targetId,
         p_target_kind: action.targetKind, p_amount: roll,
       });

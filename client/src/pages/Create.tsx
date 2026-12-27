@@ -802,7 +802,7 @@ export function CreatePage({ kind }: CreatePageProps) {
               />
             </div>
 
-            <SpellBook available={Object.values(capacity).some(Boolean)} />
+            <SpellBook classes={charInfo.classes} available={Object.values(capacity).some(Boolean)} />
 
             <section className="spell-slots-section">
               <div className="spell-slot-heading">

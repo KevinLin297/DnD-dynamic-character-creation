@@ -29,8 +29,8 @@ beforeAll(async () => {
   await db.exec(`
     create role authenticated; create role anon; create role service_role;
     create schema auth; create table auth.users(id uuid primary key);
-    create table public.players(id uuid primary key, user_id uuid references auth.users, name text default 'Player', current_hp integer default 10, max_hp integer default 10, spell_slots jsonb default '{"1":2}');
-    create table public.npcs(id uuid primary key, user_id uuid, name text, current_hp integer, max_hp integer, type text default 'Non-Player Ally', spell_slots jsonb default '{"1":1}');
+    create table public.players(id uuid primary key, user_id uuid references auth.users, name text default 'Player', current_hp integer default 10, max_hp integer default 10, classes text[] default '{Wizard}', spell_slots jsonb default '{"1":2}');
+    create table public.npcs(id uuid primary key, user_id uuid, name text, current_hp integer, max_hp integer, type text default 'Non-Player Ally', classes text[] default '{Wizard}', spell_slots jsonb default '{"1":1}');
     grant select, update on public.npcs to service_role;
     grant select, update on public.players to service_role;
     create table public.items(id bigint generated always as identity, player_id uuid references public.players(id),
@@ -54,6 +54,7 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../../supabase/migrations/202612190002_individual_turns.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202612240002_death_save_turns.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202612240003_session_terrain.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/202612270001_biomes_and_spells.sql', import.meta.url), 'utf8'));
   await db.query('insert into auth.users values ($1), ($2)', Object.values(users));
   await db.query('insert into public.players values ($1, $2)', [characterId, users.player]);
   await db.exec('set role service_role');
@@ -169,6 +170,9 @@ it('scopes encounter targets, serializes turns and preserves imported NPCs', asy
   expect(view).toMatchObject({npcTurn:enemy.id,moveUsed:false,actionUsed:false});
   await send(users.dm,view.token,{...move, targetId:enemy.id, cell:159});
   await expect(send(users.dm,view.token,{...move, targetId:goblin.id, cell:1})).rejects.toMatchObject({code:'PT409'});
+  expect(view.enemies.find(e => e.id === enemy.id).classes).toEqual(['Wizard']);
+  expect((await playerView()).enemies.find(e => e.id === enemy.id)).not.toHaveProperty('classes');
+  await expect(send(users.dm,view.token,{...damage,actorId:enemy.id,attack:'echo',slot:'1',targetKind:'players',targetId:characterId})).rejects.toMatchObject({code:'PT409'});
   await send(users.dm,view.token,{...damage,actorId:enemy.id,attack:'storm',slot:'1',targetKind:'players',targetId:characterId});
   expect((await snapshot()).players[0].hp).toBe(7);
   await expect(send(users.dm,view.token,{type:'action'})).rejects.toMatchObject({code:'PT409'});
@@ -187,6 +191,7 @@ it('scopes encounter targets, serializes turns and preserves imported NPCs', asy
   await expect(send(users.dm,view.token,{type:'action'})).rejects.toMatchObject({code:'PT409'});
   expect((await db.query('select current_hp from public.npcs where id=$1',[npc])).rows[0].current_hp).toBe(8);
   await send(users.dm,view.token,{type:'next'});
+  await expect(send(users.player, (await snapshot()).token, {...damage,attack:'echo',slot:'1'})).rejects.toMatchObject({code:'PT409'});
   await send(users.player, (await snapshot()).token, {...damage,attack:'storm',slot:'1'});
   expect((await db.query('select spell_slots from public.players where id=$1',[characterId])).rows[0].spell_slots).toEqual({'1':1});
   await expect(db.query('update public.players set spell_slots=$1 where id=$2',[{'1':2},characterId])).rejects.toMatchObject({code:'PT409'});
@@ -200,7 +205,8 @@ it('scopes encounter targets, serializes turns and preserves imported NPCs', asy
   await send(users.player,view.token,{...move,cell:2});
   await db.query('select public.end_game_session($1,$2)',[s.sessionId,users.dm]);
   await db.query('update public.npcs set user_id=$1 where id=$2',[users.player,npc]);
-  const cast = () => db.query("select public.attack_owned_target($1,$2,'players',$3,'npcs',4,'1') result", [users.player,characterId,npc]);
+  const cast = (attack='rift') => db.query("select public.attack_owned_target($1,$2,'players',$3,'npcs',4,'1',$4) result", [users.player,characterId,npc,attack]);
+  await expect(cast('echo')).rejects.toMatchObject({code:'PT409'});
   expect((await cast()).rows[0].result).toMatchObject({actor:{spell_slots:{'1':0}},target:{current_hp:4}});
   await expect(cast()).rejects.toMatchObject({code:'PT409'});
   expect((await db.query('select current_hp from public.npcs where id=$1',[npc])).rows[0].current_hp).toBe(4);

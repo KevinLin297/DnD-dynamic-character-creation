@@ -9,8 +9,9 @@ it('keeps the two independent Docker build contexts and encounter profiles align
   for (const file of ['spellSlots.ts', 'attacks.json']) {
     expect(read('../services/' + file)).toBe(read('../../client/src/components/' + file));
   }
-  const sql = read('../../supabase/migrations/202612190001_combat_rules.sql');
-  for (const [name, { reach, die }] of Object.entries(attacks)) {
+  const sql = read('../../supabase/migrations/202612270001_biomes_and_spells.sql');
+  for (const [name, { reach, die, classes }] of Object.entries(attacks)) {
+    if (classes) expect(sql).toContain("('" + [name,...classes].join("','").toLowerCase() + "')");
     expect(sql).toContain(`('${name}',${reach},${die})`);
   }
 });
