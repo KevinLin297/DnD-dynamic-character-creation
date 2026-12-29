@@ -30,7 +30,7 @@ export default function validChar(
   };
 
   type ClassName = keyof typeof classRequirements;
-  const charClasses = classes.map(name => name.toLowerCase()) as ClassName[];
+  const charClasses = classes.map(name => name.trim().toLowerCase()) as ClassName[];
 
   if (classes.length > 1) {
     if (classes.length > level) {

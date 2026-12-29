@@ -48,7 +48,7 @@ Use this file when implementing player and enemy creation, sheets, generation an
 
 - The map has 16 columns and 12 rows. Each square is 5 ft. Attack distance is `5 × max(abs(column difference), abs(row difference))`. Diagonals cost the same as straight steps. A1 to G7 is 30 ft. P1 to A2 is 75 ft.
 - Setup allows unlimited movement along open paths. During rounds each turn allows one move up to 30 ft (six squares) and one action in either order. A first placement for an unplaced token spends the move. Tokens can pass over occupied cells but cannot end on them. Players and NPCs take the shortest open route. A diagonal requires both adjacent side squares to be open. Obstacles block movement but do not affect attacks or provide cover.
-- Each session starts on a random Woodland, Highlands or Ruins map. Trees, mountains and walls are impassable. Gold chests are walkable. A conscious player standing on one can pick up the item during setup or on their turn without spending an action. The item goes into their inventory and disappears for everyone.
+- Each session starts on a random Woodland, Highlands, Ruins, Desert, Glacier, Marsh or Volcanic map. Trees, mountains, walls, cacti, ice spires, reed beds and lava vents are impassable. Gold chests are walkable. A conscious player standing on one can pick up the item during setup or on their turn without spending an action. The item goes into their inventory and disappears for everyone.
 - The DM can confirm Traverse to generate a different area. Uncollected items are left behind. Token positions, combat order and spent moves and actions carry over.
 - Players act in join order. The DM then takes a separate turn for each living NPC in spawn or import order, regardless of disposition. Only the active NPC can move, attack, cast or heal during its turn. Each new NPC turn resets both allowances. Switching sheets never refreshes either allowance.
 - Attacking, casting, spending a slot, healing or marking an action used consumes the action in combat. A cast spends one action total. A rejected command spends nothing. Ending a turn forfeits remaining allowances. Ending the encounter removes the encounter copies.
@@ -65,8 +65,12 @@ Choose one other living creature. In a session both tokens must be placed on the
 | Ember Lance | Fire | 30 ft | 1d12, 1–12 HP | Action + 1 slot |
 | Frost Needle | Cold | 60 ft | 1d10, 1–10 HP | Action + 1 slot |
 | Storm Arc | Lightning | 90 ft | 1d8, 1–8 HP | Action + 1 slot |
+| Dawn Hammer | Radiant | 20 ft | 1d12, 1–12 HP | Action + 1 slot · Cleric or Paladin |
+| Briar Snare | Piercing | 70 ft | 1d10, 1–10 HP | Action + 1 slot · Druid or Ranger |
+| Dread Echo | Psychic | 90 ft | 1d8, 1–8 HP | Action + 1 slot · Bard or Warlock |
+| Rift Bolt | Force | 45 ft | 1d12, 1–12 HP | Action + 1 slot · Sorcerer or Wizard |
 
-Select an attack and a target, then press the attack button once. The API rolls the indicated die and applies that amount in the same action. Client-supplied attack amounts are rejected. The result displays the actual roll and damage type. An omitted attack defaults to Bow. These are universal basic actions with no equipment prerequisite. There is no separate hit roll, critical, resistance, splash damage or ability bonus to damage. Damage type identifies the profile. One cast hits one target once.
+Select an attack and a target, then press the attack button once. The API rolls the indicated die and applies that amount in the same action. Client-supplied attack amounts are rejected. The result displays the actual roll and damage type. An omitted attack defaults to Bow. No equipment is required. There is no separate hit roll, critical, resistance, splash damage or ability bonus to damage. Damage type identifies the profile. One cast hits one target once.
 
 **Example.** From A1, an enemy on H1 is 35 ft away. Ember Lance is out of range. Move to B1 and cast for up to 12 fire damage, or stay put and use Frost Needle for up to 10 cold damage.
 
@@ -74,7 +78,7 @@ Select an attack and a target, then press the attack button once. The API rolls 
 
 Changing class or level in creation and completing generation fill the new allocation. Editing unrelated fields preserves spent slots. Each saved count represents remaining uses, from zero through its capacity. The API checks saves and restores. During rounds players cannot restore slots. Outside combat Restore adds one up to the cap. Use spends one for a manually resolved spell. A basic spell automatically spends a slot, so do not also press Use.
 
-Each caster knows all three basic spells. The UI spends the lowest available slot. A higher slot does not add damage. All slots are tracked by spell level 1–9. Read each row left to right starting at spell level 1. Unlisted levels have zero capacity.
+All casters know Ember Lance, Frost Needle and Storm Arc. Each additional spell requires either listed class. Multiclass characters combine access across their classes. Imported NPCs keep their classes and slots from the time of import. The UI spends the lowest available slot. A higher slot does not add damage. All slots are tracked by spell level 1–9. Read each row left to right starting at spell level 1. Unlisted levels have zero capacity.
 
 | Character level | Full | Half | Pact |
 | ---: | --- | --- | --- |
@@ -105,7 +109,8 @@ For multiclass sheets, trim and deduplicate names ignoring case. Divide total le
 
 - [Creation checks](client/src/validation/validChar.ts), [rolls](client/src/components/characterRolls.ts), [generation](client/src/services/generate.ts) and [sheet reducer](client/src/reducers/infoReducer.ts) implement creation. [API schemas](server/validation/schemas.js) bound writes.
 - [Slot allocation](client/src/components/spellSlots.ts) and [attack profiles](client/src/components/attacks.json) have matching copies under `server/services` for independent Docker builds. [Parity tests](server/tests/rules.test.js) check both and the SQL attack values.
-- Apply [session terrain](supabase/migrations/202612240003_session_terrain.sql) after the death save migration to enable shared maps and pickups.
+- Apply [session terrain](supabase/migrations/202612240003_session_terrain.sql) after the death save migration to enable shared maps and pickups. Then apply [biomes and spells](supabase/migrations/202612270001_biomes_and_spells.sql).
 - Apply [combat rules](supabase/migrations/202612190001_combat_rules.sql) and then [individual turns and saving throws](supabase/migrations/202612190002_individual_turns.sql) after the earlier session migrations before using the new API. The database locks the session for movement and attacks. [Session tests](server/tests/sessionRoutes.test.js) exercise the migration in local PostgreSQL via PGlite.
+- After biomes and spells, apply the [sheet transactions](supabase/migrations/202612280001_sheet_transactions.sql), [session dispatch](supabase/migrations/202612280002_session_dispatch.sql), [portrait lifecycle](supabase/migrations/202612280003_portrait_lifecycle.sql) and [sheet locking](supabase/migrations/202612280004_sheet_lock_order.sql) migrations in order. A player needs positive maximum HP to join. Re-save older 0/0 players to roll starting HP. Players at zero current HP with positive maximum HP retain their death saves.
 - Existing records are not rewritten. Re-save legacy sheets with excessive slots before combat. Encounter copies already present when the migration runs have empty slot pools until reimported.
 - Run `npm run lint`, `npm test` and `npm run build` in `client`, and `npm test` in `server`. Cover both sides of reach and damage limits, the final slot, rejected commands, turn changes, and NPC copy isolation.

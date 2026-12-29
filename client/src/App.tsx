@@ -1,34 +1,35 @@
 import { Account } from './drafts'
-import Create from './pages/Create.tsx'
-import CreateNpc from './pages/CreateNpc.tsx'
-import Char_list from './pages/Char_list.tsx'
-import Npc_list from './pages/Npc_list.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
 import Sign_In from './pages/Sign_In.tsx'
-import PlayCharacter from './pages/PlayCharacter.tsx'
-import PlayNpc from './pages/PlayNpc.tsx'
-import Session from './pages/Session'
-import Profile from './pages/Profile'
-import Settings from './pages/Settings'
 import AuthCallback from './pages/AuthCallback'
 import UsernameGate from './components/UsernameGate'
 import { readPreferences } from './preferences'
 import type { User } from '@supabase/supabase-js'
-import SessionGame from './pages/SessionGame'
 import './App.css'
 import { SiGooglehome } from 'react-icons/si'
 import { GiCharacter, GiDiceTwentyFacesTwenty } from 'react-icons/gi'
 import { FaUsers } from 'react-icons/fa6'
 import { FiLogOut, FiSettings, FiUser } from 'react-icons/fi'
 import {Route, Routes, useLocation, NavLink, useNavigate} from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { signOutAndClearDrafts, supabase } from './supabaseClient.ts'
 import { socket } from './socket'
 import { useSessionStore } from './stores/sessionStore'
-import { useQueryClient } from '@tanstack/react-query'
+import AccountQueries from './components/AccountQueries'
+
+const Create = lazy(() => import('./pages/Create.tsx'))
+const CreateNpc = lazy(() => import('./pages/CreateNpc.tsx'))
+const Char_list = lazy(() => import('./pages/Char_list.tsx'))
+const Npc_list = lazy(() => import('./pages/Npc_list.tsx'))
+const PlayCharacter = lazy(() => import('./pages/PlayCharacter.tsx'))
+const PlayNpc = lazy(() => import('./pages/PlayNpc.tsx'))
+const Session = lazy(() => import('./pages/Session'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Settings = lazy(() => import('./pages/Settings'))
+const SessionGame = lazy(() => import('./pages/SessionGame'))
+
 function App() {
-  const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -39,16 +40,11 @@ function App() {
 
   useEffect(() => {
     localStorage.removeItem('user');
-    let previousUserId: string | null | undefined;
     let previousToken: string | undefined;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       const userId = session?.user.id ?? null;
       setUser(session?.user ?? null);
       document.documentElement.classList.toggle('reduce-motion', userId ? readPreferences(userId).reduceMotion : false);
-      if (event === 'SIGNED_OUT' || (previousUserId !== undefined && previousUserId !== userId)) {
-        queryClient.clear();
-      }
-      previousUserId = userId;
       if (previousToken !== session?.access_token) {
         socket.disconnect();
         previousToken = session?.access_token;
@@ -62,7 +58,7 @@ function App() {
       socket.disconnect();
       socket.auth = {};
     };
-  }, [queryClient]);
+  }, []);
 
   useEffect(() => {
     const handleAuthExpired = () => navigate('/');
@@ -76,8 +72,12 @@ function App() {
   }, [user, hidesidebar, navigate]);
 
   async function handleLogout() {
-    await signOutAndClearDrafts();
-    navigate('/');
+    try {
+      await signOutAndClearDrafts();
+      navigate('/');
+    } catch {
+      window.alert('Sign out failed. Please try again.');
+    }
   }
   if (!hidesidebar && !user) return <p role="status">Checking session…</p>;
   const googleAccount = user?.app_metadata.provider === 'google' ||
@@ -122,12 +122,10 @@ function App() {
             <span><FiSettings className="icon" aria-hidden="true" /></span>
             <span className="linktext">Settings</span>
           </NavLink>
-          <NavLink to="/" className='tabdisplay' onClick={() =>
-            handleLogout()
-          }>
+          <button type="button" className="tabdisplay" onClick={handleLogout}>
             <span> <FiLogOut className='icon' aria-hidden="true" focusable="false"/> </span>
             <span className='linktext'>Logout </span>
-          </NavLink>
+          </button>
 				</aside>
       )}
       <main className={gamePage ? 'game-page' : hidesidebar ? 'auth' : 'page-content'}>
@@ -157,9 +155,13 @@ function App() {
 
 
   )
-  return !hidesidebar && user && googleAccount
-    ? <UsernameGate key={user.id} userId={user.id} onLogout={handleLogout}>{content}</UsernameGate>
-    : content
+  return <AccountQueries key={hidesidebar ? 'auth' : account}>
+    <Suspense fallback={<p role="status">Loading page...</p>}>
+      {!hidesidebar && user && googleAccount
+        ? <UsernameGate userId={user.id} onLogout={handleLogout}>{content}</UsernameGate>
+        : content}
+    </Suspense>
+  </AccountQueries>
 }
 
 export default App

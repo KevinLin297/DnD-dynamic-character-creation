@@ -27,7 +27,7 @@ export default function EncounterNpcSheet({ game, npc, navigation }: Props) {
   const command = useEncounterCommand(game)
   const [amount, setAmount] = useState('1')
   const [target, setTarget] = useState('')
-  const { picker, fields, damageDie, unavailable } = useAttack(game, npc.id, target, npc.slots)
+  const { picker, fields, damageDie, unavailable } = useAttack(game, npc.id, target, npc.classes ?? [], npc.slots)
   const [log, setLog] = useState<string[]>([])
   const record = (message: string) => setLog(previous => boundedLog(previous, message))
   if (game.viewer.role !== 'dm') return null
@@ -100,7 +100,7 @@ export default function EncounterNpcSheet({ game, npc, navigation }: Props) {
         </section>
       </div>
       <div hidden={section !== 'Actions' || !picker.slot}>
-      {picker.slot && <SpellBook available={Boolean(picker.slot)} choose={picker.choose} selected={picker.attack} target={victim?.name} />}
+      {picker.slot && <SpellBook classes={picker.classes} available={Boolean(picker.slot)} choose={picker.choose} selected={picker.attack} target={victim?.name} />}
       {npc.slots && Object.values(npc.slots).some(Boolean) && <section className="play-tool-card play-spell-actions">
         <h4>Remaining spell slots</h4>
         <div>{Object.entries(npc.slots).filter(([, count]) => count > 0).map(([level, count]) =>

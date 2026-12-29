@@ -23,7 +23,8 @@ export function prepareInfoInsert(infoData, userId, kind) {
 }
 
 export function publicInfo(info, kind) {
-  const result = { ...info };
-  if (kind === 'players') delete result.type;
-  return result;
+  const fields = ['id','sheet_revision','name','gender','physical_description','background','image_path','image_url',
+    'str','dex','con','int','wis','cha','current_hp','max_hp','level','alignment','classes','titles','races',
+    'statuses','spell_slots','equipped_items',kind === 'players' ? 'death_saves' : 'type'];
+  return Object.fromEntries(fields.filter(key => key in info).map(key => [key,info[key]]));
 }

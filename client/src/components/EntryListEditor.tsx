@@ -1,3 +1,4 @@
+import './EntryListEditor.css';
 import { abilities, type Skill } from './player_info';
 import { useId, useState } from 'react';
 import { BiX } from 'react-icons/bi';

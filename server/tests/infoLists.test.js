@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { supabaseMock } = vi.hoisted(() => ({ supabaseMock: { from: vi.fn() } }));
+const { supabaseMock } = vi.hoisted(() => ({ supabaseMock: { from: vi.fn(), rpc: vi.fn(async () => ({ data: [] })) } }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => supabaseMock) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
 

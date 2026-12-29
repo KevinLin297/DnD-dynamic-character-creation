@@ -1,3 +1,4 @@
+import { quotaStore } from './services/quotaStore.js';
 import { rateLimit } from 'express-rate-limit';
 
 const origins = new Set((process.env.TRUSTED_ORIGINS || 'https://dnd-creator.me,http://localhost:5173,http://localhost')
@@ -9,9 +10,9 @@ export const corsOptions = {
   optionsSuccessStatus: 200,
 };
 
-export function accountLimit(limit) {
+export function accountLimit(scope, limit) {
   return rateLimit({
-    windowMs: 60_000, limit, standardHeaders: 'draft-7', legacyHeaders: false,
+    store: quotaStore(scope), windowMs: 60_000, limit, standardHeaders: 'draft-7', legacyHeaders: false,
     keyGenerator: req => req.user.id,
     message: { error: 'Too many requests. Please try again later.' },
   });

@@ -35,7 +35,7 @@ export default function PlayActions({ info, kind, game, section }: { section: Pl
   const capacity = recommendedSpellSlots(info);
   const selectedId = target.split(':')[1];
   const available = Object.fromEntries(spellLevels.map(level => [level, Math.min(capacity[level], info.spell_slots[level])]));
-  const { picker, fields, damageDie, unavailable } = useAttack(game, info.id, selectedId, available);
+  const { picker, fields, damageDie, unavailable } = useAttack(game, info.id, selectedId, info.classes, available);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [log, setLog] = useState<LogEntry[]>([]);
@@ -191,7 +191,7 @@ export default function PlayActions({ info, kind, game, section }: { section: Pl
         </div>
 
         {slotLevels.length > 0 && <>
-        <SpellBook available={Boolean(picker.slot)} choose={picker.choose} selected={picker.attack}
+        <SpellBook classes={picker.classes} available={Boolean(picker.slot)} choose={picker.choose} selected={picker.attack}
           target={selectedTarget?.name} />
         <section className="play-tool-card play-spell-actions">
           <h4>Spell Slot Controls</h4>

@@ -10,21 +10,21 @@ beforeEach(() => vi.resetAllMocks());
 it.each(['players', 'npcs'] as const)('creates and updates %s with the correct response shape', async kind => {
   const npc = kind === 'npcs';
   const info = { ...(npc ? createEmptyNpc() : createEmptyPlayer()), name: 'Rook', id: '0' };
-  const response = { data: { [npc ? 'npc' : 'player']: { ...info, id: '123' } } };
+  const response = { data: { [npc ? 'npc' : 'player']: { ...info, sheet_revision: crypto.randomUUID(), id: '00000000-0000-4000-8000-000000000001' } } };
   vi.mocked(api.post).mockResolvedValueOnce(response);
   vi.mocked(api.put).mockResolvedValueOnce(response);
 
   const saved = await saveCharacter(kind, { info });
   expect(api.post).toHaveBeenCalledWith('/api/' + kind, expect.objectContaining({ name: 'Rook' }));
-  expect(saved.id).toBe('123');
+  expect(saved.id).toBe('00000000-0000-4000-8000-000000000001');
   expect('type' in saved).toBe(npc);
   await saveCharacter(kind, { info: saved });
-  expect(api.put).toHaveBeenCalledWith('/api/' + kind + '/123', expect.objectContaining({ name: 'Rook' }));
+  expect(api.put).toHaveBeenCalledWith('/api/' + kind + '/00000000-0000-4000-8000-000000000001', expect.objectContaining({ name: 'Rook' }));
 });
 
 it.each(['players', 'npcs'] as const)('uploads a portrait before updating %s without changing the original draft', async kind => {
   const npc = kind === 'npcs';
-  const info = { ...(npc ? createEmptyNpc() : createEmptyPlayer()), id: '42' };
+  const info = { ...(npc ? createEmptyNpc() : createEmptyPlayer()), sheet_revision: crypto.randomUUID(), id: '00000000-0000-4000-8000-000000000002' };
   const imageFile = new File(['portrait'], 'portrait.png', { type: 'image/png' });
   const uploaded = { imageUrl: 'https://example.com/portrait.png', imagePath: 'owner/portrait.png' };
   vi.mocked(api.post).mockResolvedValueOnce({ data: uploaded });
@@ -33,7 +33,7 @@ it.each(['players', 'npcs'] as const)('uploads a portrait before updating %s wit
   expect(api.post).toHaveBeenCalledExactlyOnceWith('/api/' + kind + '/images', expect.any(FormData));
   const form = vi.mocked(api.post).mock.calls[0][1] as FormData;
   expect(form.get('image')).toBe(imageFile);
-  expect(api.put).toHaveBeenCalledExactlyOnceWith('/api/' + kind + '/42', expect.objectContaining({
+  expect(api.put).toHaveBeenCalledExactlyOnceWith('/api/' + kind + '/00000000-0000-4000-8000-000000000002', expect.objectContaining({
     image_url: uploaded.imageUrl, image_path: uploaded.imagePath,
   }));
   expect(info.image_path).toBe('');

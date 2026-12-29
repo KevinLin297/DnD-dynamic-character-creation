@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useState } from 'react';
 import axios from 'axios';
 import CloseButton from './CloseButton';
@@ -18,6 +19,7 @@ export default function EffectsEditorModal({ info, kind, section, onClose }: Pro
   const [error, setError] = useState('');
   const saveMutation = useSaveCharacter(kind);
   const pending = saveMutation.isPending;
+  const dialog = useDialogFocus<HTMLElement>(true, onClose, pending);
 
   const addStatus = (entry: NameDescriptionEntry) => {
     setDraft((current) => ({ ...current, statuses: [...current.statuses, normalizeStatus(entry)] }));
@@ -30,7 +32,7 @@ export default function EffectsEditorModal({ info, kind, section, onClose }: Pro
   const save = async () => {
     setError('');
     try {
-      await saveMutation.mutateAsync({ info: draft });
+      await saveMutation.mutateAsync({ info: draft, section: section === 'passives' ? 'skills' : 'statuses' });
       onClose();
     } catch (saveError) {
       setError(axios.isAxiosError(saveError) && typeof saveError.response?.data?.error === 'string'
@@ -41,7 +43,7 @@ export default function EffectsEditorModal({ info, kind, section, onClose }: Pro
 
   return (
     <div className="popup-overlay" role="presentation" onClick={() => { if (!pending) onClose(); }}>
-      <section className="popup-modal effects-editor-modal" role="dialog" aria-modal="true" aria-labelledby="effects-editor-title" onClick={(event) => event.stopPropagation()}>
+      <section {...dialog} className="popup-modal effects-editor-modal" role="dialog" aria-modal="true" aria-labelledby="effects-editor-title" onClick={(event) => event.stopPropagation()}>
         <CloseButton className="popup-modal__close" disabled={pending} label={`Close ${section} editor`} onClick={onClose} />
         <div className="effects-editor-heading">
           <p className="play-eyebrow">In-place editing</p>

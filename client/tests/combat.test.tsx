@@ -19,11 +19,28 @@ it('measures diagonals without wrapping rows and reports attack limits', () => {
   expect(distanceFeet(0, 102)).toBe(30)
   expect(distanceFeet(15, 16)).toBe(75)
   expect(distanceFeet(null, 0)).toBe(Infinity)
-  const picker = renderToStaticMarkup(<AttackPicker attack="ember" choose={() => {}} slot="1" distance={35} />)
+  const picker = renderToStaticMarkup(<AttackPicker classes={[]} attack="ember" choose={() => {}} slot="1" distance={35} />)
   expect(picker).toContain('Out of range')
   expect(picker).toContain('1–12 HP')
   expect(picker).toContain('Reach 30 ft')
-  const book = renderToStaticMarkup(<SpellBook available target="Wolf" />)
+  const book = renderToStaticMarkup(<SpellBook classes={[]} available target="Wolf" />)
   expect(book).toContain('Target · Wolf')
-  expect(book.match(/<svg/g)).toHaveLength(3)
+  expect(book.match(/<svg/g)).toHaveLength(7)
+  expect(book).toContain('Locked · Cleric or Paladin')
+})
+
+it('combines class access and hides locked spells from both combat controls', () => {
+  const classes = [' wizard ', 'BARD']
+  const choose = () => {}
+  for (const control of [
+    <AttackPicker classes={classes} attack="bow" choose={choose} slot="1" />,
+    <SpellBook classes={classes} available choose={choose} />,
+  ]) {
+    const html = renderToStaticMarkup(control)
+    expect(html).toContain('Rift Bolt')
+    expect(html).toContain('Dread Echo')
+    expect(html).toContain('Storm Arc')
+    expect(html).not.toContain('Briar Snare')
+    expect(html).not.toContain('Dawn Hammer')
+  }
 })

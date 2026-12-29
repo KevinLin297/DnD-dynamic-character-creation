@@ -104,8 +104,8 @@ describe('client character validation', () => {
   });
 
   it('normalizes valid entity, save, location, and generated API responses', () => {
-    const player = { ...createEmptyPlayer(), id: 'player-1', name: 'Mara', current_hp: 80, max_hp: 120, user_id: 'server-only' };
-    expect(entityListResponse({ players: [player] }, 'players')[0]).toMatchObject({ id: 'player-1', name: 'Mara', max_hp: 120 });
+    const player = { ...createEmptyPlayer(), id: crypto.randomUUID(), sheet_revision: crypto.randomUUID(), name: 'Mara', current_hp: 80, max_hp: 120, user_id: 'server-only' };
+    expect(entityListResponse({ players: [player] }, 'players')[0]).toMatchObject({ id: player.id, name: 'Mara', max_hp: 120 });
     expect(saveResponse({ player }, 'players')).not.toHaveProperty('user_id');
     expect(locationsResponse({ locations: [{ id: 'loc-1', name: 'Home', relation: 'Home', background: 'Village' }] })[0].clientId).toEqual(expect.any(String));
     expect(backgroundResponse({ name: 'Generated', classes: ['Wizard'] }, 'players')).toMatchObject({ name: 'Generated' });

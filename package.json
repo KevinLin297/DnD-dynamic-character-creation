@@ -5,9 +5,8 @@
   "name": "dnd-dynamic-character-creation",
   "version": "1.0.0",
   "description": "DnD Dynamic Character Creation is a full-stack CRUD app for creating, generating, saving, editing, and managing Dungeons & Dragons players and NPCs in separate lists.",
-  "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm --prefix client test && npm --prefix server test"
   },
   "repository": {
     "type": "git",

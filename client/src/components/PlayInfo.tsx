@@ -86,7 +86,7 @@ export default function PlayInfo({ info, label, game, navigation }: Props) {
     };
 
     try {
-      await saveMutation.mutateAsync({ info: updatedInfo });
+      await saveMutation.mutateAsync({ info: updatedInfo, section: 'inventory' });
       setItemToDelete(null);
       setSavePopup({ open: true, success: true, message: `${deletedItemName} was removed from the inventory and deleted.` });
     } catch (error) {

@@ -34,5 +34,53 @@
     "die": 8,
     "spell": true,
     "description": "Strike one creature with a bolt of lightning."
+  },
+  "dawn": {
+    "name": "Dawn Hammer",
+    "damage": "Radiant",
+    "reach": 20,
+    "die": 12,
+    "spell": true,
+    "classes": [
+      "Cleric",
+      "Paladin"
+    ],
+    "description": "Call down a hammer of sunlight on one creature."
+  },
+  "briar": {
+    "name": "Briar Snare",
+    "damage": "Piercing",
+    "reach": 70,
+    "die": 10,
+    "spell": true,
+    "classes": [
+      "Druid",
+      "Ranger"
+    ],
+    "description": "Send thorny roots bursting up beneath one creature."
+  },
+  "echo": {
+    "name": "Dread Echo",
+    "damage": "Psychic",
+    "reach": 90,
+    "die": 8,
+    "spell": true,
+    "classes": [
+      "Bard",
+      "Warlock"
+    ],
+    "description": "Turn a whispered fear into a piercing echo in one mind."
+  },
+  "rift": {
+    "name": "Rift Bolt",
+    "damage": "Force",
+    "reach": 45,
+    "die": 12,
+    "spell": true,
+    "classes": [
+      "Sorcerer",
+      "Wizard"
+    ],
+    "description": "Tear open a rift and fling a bolt of force through it."
   }
 }

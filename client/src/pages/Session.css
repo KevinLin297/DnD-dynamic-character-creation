@@ -395,6 +395,10 @@
 .map-workspace[data-biome] { container-type: inline-size; --terrain: var(--token-friendly); }
 .map-workspace[data-biome="Highlands"] { --terrain: var(--text); }
 .map-workspace[data-biome="Ruins"] { --terrain: var(--token-neutral); }
+.map-workspace[data-biome="Desert"] { --terrain: var(--token-neutral); }
+.map-workspace[data-biome="Glacier"] { --terrain: var(--text); }
+.map-workspace[data-biome="Marsh"] { --terrain: var(--token-friendly); }
+.map-workspace[data-biome="Volcanic"] { --terrain: var(--token-enemy); }
 .terrain-strip, .terrain-strip span, .terrain-strip button {
   display: flex;
   align-items: center;

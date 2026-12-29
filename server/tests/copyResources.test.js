@@ -33,7 +33,7 @@ describe('copy source lookups', () => {
     await get_copy_item({ validated: { params: { itemId: '42' } }, user: { id: 'user-1' } }, res);
 
     expect(supabaseMock.from.mock.calls.map(([table]) => table)).toEqual(['items', 'players']);
-    expect(res.json).toHaveBeenCalledWith({ item: { id: 42, name: 'Sword' } });
+    expect(res.json).toHaveBeenCalledWith({ item: { id: '42', name: 'Sword' } });
   });
 
   it('returns an owned location from the explicitly selected owner table', async () => {
@@ -45,7 +45,7 @@ describe('copy source lookups', () => {
     await get_copy_location({ validated: { params: { ownerKind: 'npcs', locationId: '17' } }, user: { id: 'user-1' } }, res);
 
     expect(supabaseMock.from.mock.calls.map(([table]) => table)).toEqual(['npc_locations', 'npcs']);
-    expect(res.json).toHaveBeenCalledWith({ location: { id: 17, name: 'Keep', relation: 'Home', background: 'Stone' } });
+    expect(res.json).toHaveBeenCalledWith({ location: { id: '17', name: 'Keep', relation: 'Home', background: 'Stone' } });
   });
 
   it('does not reveal an unowned copy source', async () => {

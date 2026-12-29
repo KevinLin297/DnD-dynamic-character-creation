@@ -42,7 +42,7 @@ describe('entity location endpoints', () => {
 
     expect(supabaseMock.from).toHaveBeenNthCalledWith(1, ownerTable);
     expect(supabaseMock.from).toHaveBeenNthCalledWith(2, locationTable);
-    expect(res.json).toHaveBeenCalledWith({ locations });
+    expect(res.json).toHaveBeenCalledWith({ locations: [{ id: 'location-1' }] });
   });
 
   it('does not expose NPC locations to another user', async () => {

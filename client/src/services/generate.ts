@@ -1,4 +1,5 @@
 import { abilities } from '../components/player_info';
+import validChar from '../validation/validChar';
 import api from "../api";
 import type { EditableInfo, NpcInfo, PlayerInfo } from "../components/player_info";
 import { rollCharacterHitPoints } from '../components/characterRolls';
@@ -9,7 +10,6 @@ export type InfoKind = "players" | "npcs";
 
 export type GenerationResult<T extends EditableInfo> = {
   info: T;
-  usedFallback: boolean;
 };
 
 export const GENERATION_UNAVAILABLE_MESSAGE = "AI generation is temporarily unavailable. Please try again later.";
@@ -67,7 +67,7 @@ export function generationFailureMessage(error: unknown, fallback: string): stri
 type GenerationWorkflowOptions = {
   info: EditableInfo;
   kind: InfoKind;
-  onSuccess: (info: EditableInfo, usedFallback: boolean) => void;
+  onSuccess: (info: EditableInfo) => void;
   onFailure: (message: string) => void;
 };
 
@@ -79,7 +79,7 @@ export async function runGenerationWorkflow({
 }: GenerationWorkflowOptions): Promise<boolean> {
   try {
     const result = await complete_character_generation(info, kind);
-    onSuccess(result.info, result.usedFallback);
+    onSuccess(result.info);
     return true;
   } catch (error) {
     onFailure(generationFailureMessage(error, "Failed to generate character. Please try again."));
@@ -102,7 +102,7 @@ export async function generate_stats<T extends EditableInfo>(
   for (const stat of abilities) {
     if (updated[stat] <= 3) updated[stat] = Math.floor(Math.random() * 14) + 4;
   }
-  if (updated.level === 0) updated.level = updated.classes.length > 1 ? 2 : 1;
+  if (updated.level === 0) updated.level = Math.max(1, updated.classes.length);
 
   if (updated.max_hp === 0 && updated.level > 0) {
     const hitPoints = rollCharacterHitPoints(updated.classes, updated.level, updated.con);
@@ -115,18 +115,18 @@ export async function generate_stats<T extends EditableInfo>(
     const response = await api.post(`/api/${kind}/generation/stats`, payload);
     Object.assign(updated, statsResponse(response.data));
   }
-  return { info: updated, usedFallback: false };
+  return { info: updated };
 }
 
 export async function generate_player_background(info: PlayerInfo): Promise<GenerationResult<PlayerInfo>> {
   const { data } = await api.post("/api/players/generation/background", generationPayload(info, 'players'));
   const playerData = backgroundResponse(data, 'players');
-  return { info: { ...info, ...playerData }, usedFallback: false };
+  return { info: { ...info, ...playerData } };
 }
 
 export async function generate_npc_background(info: NpcInfo): Promise<GenerationResult<NpcInfo>> {
   const { data } = await api.post("/api/npcs/generation/background", generationPayload(info, 'npcs'));
-  return { info: { ...info, ...backgroundResponse(data, 'npcs') }, usedFallback: false };
+  return { info: { ...info, ...backgroundResponse(data, 'npcs') } };
 }
 
 export class CharacterGenerationError extends Error {
@@ -146,12 +146,13 @@ export async function complete_character_generation<T extends EditableInfo>(
 
   if (updated.name === '' || updated.locations.length === 0 || updated.inventory.length === 0 || updated.background === '' || updated.titles.length === 0
     || updated.races.length === 0 || updated.gender === '' || updated.alignment === '' || updated.classes.length === 0
-    || updated.statuses.length === 0 || updated.skills.length === 0) {
+    || !updated.physical_description.trim()
+    || (!updated.effectsGenerated && (!updated.statuses.length || !updated.skills.length))) {
     try {
       const result = kind === 'npcs'
         ? await generate_npc_background(updated as NpcInfo)
         : await generate_player_background(updated as PlayerInfo);
-      updated = result.info as T;
+      updated = { ...result.info, effectsGenerated: true } as T;
     } catch (error) {
       throw new CharacterGenerationError('background', { cause: error });
     }
@@ -167,8 +168,9 @@ export async function complete_character_generation<T extends EditableInfo>(
     }
   }
 
+  const validation = validChar(updated, kind === 'npcs' ? updated.max_hp : null, updated.level, updated.classes);
+  if (validation !== 'valid') throw new CharacterGenerationError('stats', { cause: new Error(validation) });
   return {
     info: ensureGeneratedIdentity({ ...updated, spell_slots: recommendedSpellSlots(updated) }),
-    usedFallback: false,
   };
 }

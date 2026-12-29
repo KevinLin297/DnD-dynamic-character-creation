@@ -11,13 +11,14 @@ export type EncounterNpc = {
   hp: number
   maxHp: number
   disposition: Disposition
+  classes?: string[]
   slots?: Record<string, number>
   sourceNpcId?: string | null
 }
 
 export type Terrain = {
   area: number
-  biome: 'Woodland' | 'Highlands' | 'Ruins'
+  biome: 'Woodland' | 'Highlands' | 'Ruins' | 'Desert' | 'Glacier' | 'Marsh' | 'Volcanic'
   blocked: number[]
   items: { cell: number; name: string; type: string }[]
 }
@@ -38,6 +39,7 @@ export type SessionSnapshot = {
   sessionId: string
   viewer: { role: 'dm' | 'player'; characterId: string | null }
   characterIds: string[]
+  sheetRevision?: string
   joinCode?: string
 }
 

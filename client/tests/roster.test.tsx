@@ -31,7 +31,7 @@ describe.each(['player', 'npc'] as const)('%s roster', kind => {
   const plural = kind + 's';
   const draftKey = 'owner:' + kind + 'Draft';
   const otherKey = npc ? 'owner:playerDraft' : 'owner:npcDraft';
-  const info = { ...(npc ? createEmptyNpc() : createEmptyPlayer()), id: '42', name: 'Rook' };
+  const info = { ...(npc ? createEmptyNpc() : createEmptyPlayer()), id: '00000000-0000-4000-8000-000000000001', name: 'Rook', sheet_revision: crypto.randomUUID() };
   const path = '/api/' + plural;
 
   async function openRoster() {
@@ -61,12 +61,12 @@ describe.each(['player', 'npc'] as const)('%s roster', kind => {
     const edit = screen.getByRole('button', { name: 'Edit' });
     fireEvent.click(edit);
     await waitFor(() => expect(edit.hasAttribute('disabled')).toBe(true));
-    expect(api.get).toHaveBeenLastCalledWith(path + '/42');
+    expect(api.get).toHaveBeenLastCalledWith(path + '/00000000-0000-4000-8000-000000000001');
     expect(localStorage.getItem(draftKey)).toBeNull();
     expect(screen.queryByText('Editor')).toBeNull();
     pending.resolve({ data: { [kind]: { ...info, background: 'From detail request' } } });
     await screen.findByText('Editor');
-    expect(JSON.parse(localStorage.getItem(draftKey)!)).toMatchObject({ id: '42', background: 'From detail request' });
+    expect(JSON.parse(localStorage.getItem(draftKey)!)).toMatchObject({ id: '00000000-0000-4000-8000-000000000001', background: 'From detail request' });
     expect(localStorage.getItem(otherKey)).toBe('untouched');
   });
 
@@ -84,14 +84,14 @@ describe.each(['player', 'npc'] as const)('%s roster', kind => {
   it('removes only the matching detail, list entry and draft after a successful delete', async () => {
     await openRoster();
     localStorage.setItem(draftKey, JSON.stringify(info));
-    client.setQueryData([plural, '42'], info);
+    client.setQueryData([plural, '00000000-0000-4000-8000-000000000001'], info);
     client.setQueryData([plural, '43'], { id: '43' });
     vi.mocked(api.delete).mockResolvedValueOnce({});
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.queryByText('Rook')).toBeNull());
-    expect(api.delete).toHaveBeenCalledWith(path + '/42');
+    expect(api.delete).toHaveBeenCalledWith(path + '/00000000-0000-4000-8000-000000000001');
     expect(client.getQueryData([plural])).toEqual([]);
-    expect(client.getQueryData([plural, '42'])).toBeUndefined();
+    expect(client.getQueryData([plural, '00000000-0000-4000-8000-000000000001'])).toBeUndefined();
     expect(client.getQueryData([plural, '43'])).toEqual({ id: '43' });
     expect(JSON.parse(localStorage.getItem(draftKey)!)).toEqual(npc ? createEmptyNpc() : createEmptyPlayer());
     expect(localStorage.getItem(otherKey)).toBe('untouched');
