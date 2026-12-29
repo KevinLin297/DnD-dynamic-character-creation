@@ -33,7 +33,7 @@ beforeAll(async () => {
   const dir = new URL('../../supabase/migrations/', import.meta.url);
   for (const file of (await readdir(dir)).filter(f => f.endsWith('.sql')).sort()) {
     try { await db.exec(await readFile(new URL(file,dir),'utf8')); }
-    catch (error) { throw new Error(file + ' ' + error.message + ' ' + error.position); }
+    catch (error) { throw new Error(file + ' ' + error.message + ' ' + error.position, { cause: error }); }
   }
   await query('insert into auth.users values ($1),($2)', user,dm);
   await db.exec('set role service_role');

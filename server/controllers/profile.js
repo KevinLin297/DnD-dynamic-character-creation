@@ -77,7 +77,7 @@ export async function submit_image(req, res) {
     });
     if (error) return res.status(500).json({ error: 'Failed to upload image' });
     return res.json({ imageUrl: await signedImage(filePath), imagePath: filePath });
-  } catch (error) {
+  } catch {
     console.error('Error uploading image:');
     return res.status(500).json({ error: 'An unexpected error occurred' });
   }

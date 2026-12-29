@@ -90,7 +90,7 @@ async function listInfo(req, res, kind) {
     const { data, error } = await supabase.from(config.table).select(kind === 'players' ? fields : fields + ',type').eq('user_id', req.user.id);
     if (error) throw error;
     return res.json({ [config.table]: await withImages((data || []).map(info => publicInfo(info, kind)), req.user.id) });
-  } catch (error) {
+  } catch {
     console.error(`Error listing ${config.table}:`);
     return res.status(500).json({ error: `Failed to fetch ${config.table}` });
   }
@@ -119,7 +119,7 @@ async function getLocations(req, res, kind) {
     const { data, error } = await fetchLocations(config, infoId);
     if (error) throw error;
     return res.json({ locations: data.map(publicChild) });
-  } catch (error) {
+  } catch {
     console.error(`Error fetching ${config.singular} locations:`);
     return res.status(500).json({ error: `Failed to fetch ${config.singular} locations` });
   }
@@ -134,7 +134,7 @@ async function deleteInfo(req, res, kind) {
     if (error) throw error;
     if (!data) return res.status(404).json({ error: 'Sheet not found' });
     return res.json({ message: `${config.singular} deleted successfully` });
-  } catch (error) {
+  } catch {
     console.error(`Error deleting ${config.singular}:`);
     return res.status(500).json({ error: `Failed to delete ${config.singular}` });
   }
@@ -153,7 +153,7 @@ export async function get_copy_item(req, res) {
       return res.status(404).json({ error: 'Item not found' });
     }
     return res.json({ item: { ...publicChild(item), id: itemId } });
-  } catch (error) {
+  } catch {
     console.error('Error fetching item copy source:');
     return res.status(500).json({ error: 'Failed to fetch item' });
   }
@@ -171,7 +171,7 @@ export async function get_copy_location(req, res) {
       return res.status(404).json({ error: 'Location not found' });
     }
     return res.json({ location: { ...publicChild(location), id: locationId } });
-  } catch (error) {
+  } catch {
     console.error('Error fetching location copy source:');
     return res.status(500).json({ error: 'Failed to fetch location' });
   }

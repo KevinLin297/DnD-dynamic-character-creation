@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "lint": "eslint .",
     "test": "vitest run",
     "test:vitest": "vitest run",
     "test:watch": "vitest",
@@ -34,6 +35,11 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@eslint/js": "^10.0.1",
+    "@typescript-eslint/parser": "^8.58.2",
+    "eslint": "^10.2.1",
+    "globals": "^17.5.0",
+    "typescript": "^5.9.3",
     "vitest": "^4.1.11"
   }
 }
