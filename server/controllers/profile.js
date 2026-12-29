@@ -1,4 +1,4 @@
-import { signedImage, ownsImage } from '../services/images.js';
+import { signedImage, ownsImage, reclaimPortraits } from '../services/images.js';
 import crypto from 'crypto';
 import { supabase } from '../supabaseAdmin.ts';
 
@@ -68,6 +68,9 @@ export async function submit_image(req, res) {
   try {
     const file = req.validated.file;
     const filePath = `${req.user.id}/${crypto.randomUUID()}.${file.extension}`;
+    void reclaimPortraits(req.user.id);
+    const staged = await supabase.rpc('stage_portrait', { p_user: req.user.id, p_path: filePath });
+    if (staged.error) throw staged.error;
     const { error } = await supabase.storage.from('char_images').upload(filePath, file.buffer, {
       contentType: file.mimeType,
       cacheControl: '0', upsert: false,

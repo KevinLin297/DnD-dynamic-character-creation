@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import React from "react";
 import CloseButton from './CloseButton';
 import "./popup_modal.css";
@@ -14,6 +15,7 @@ interface PopupModalProps {
 }
 
 const PopupModal: React.FC<PopupModalProps> = ({ isOpen, isSuccess, message, onClose, title, variant = "status", actions, footer }) => {
+	const dialog = useDialogFocus<HTMLDivElement>(isOpen, onClose);
 	if (!isOpen) return null;
 
 	return (
@@ -24,6 +26,7 @@ const PopupModal: React.FC<PopupModalProps> = ({ isOpen, isSuccess, message, onC
 		>
 			<div
 				className={`popup-modal ${variant === "roll" ? "popup-modal--roll" : isSuccess ? "popup-modal--success" : "popup-modal--failure"}`}
+				{...dialog}
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="popup-modal-title"

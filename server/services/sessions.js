@@ -1,5 +1,4 @@
 import { supabase } from '../supabaseAdmin.ts';
-import { sessionCache } from './sessionCache.js';
 
 export class SessionError extends Error {
     constructor(status, message) {
@@ -44,13 +43,9 @@ export const sessionServiceInstance = {
         return callSessionFunction('end_game_session', { p_session: sessionId, p_user: userId });
     },
     async getSnapshot(sessionId, userId) {
-        const cached = await sessionCache.read(sessionId);
-        const { revision, characterIds, ...snapshot } = await callSessionFunction('read_game_session', {
-            p_session: sessionId, p_user: userId, p_cached_revision: cached?.revision ?? null,
+        const { revision: _internal, ...snapshot } = await callSessionFunction('read_game_session', {
+            p_session: sessionId, p_user: userId, p_cached_revision: null,
         });
-        if (characterIds) {
-            await sessionCache.write(sessionId, { revision, characterIds });
-        }
-        return { ...snapshot, characterIds: characterIds ?? cached.characterIds };
+        return snapshot;
     },
 };

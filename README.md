@@ -14,10 +14,10 @@ Use [Game rules](GAME_RULES.md) as the implementation reference for character ge
 
 Use Node.js 24 and npm 11.6.2. You also need a compatible Supabase project and a Gemini API key. The server initializes the Gemini client at startup.
 
-**Database prerequisite.** The [first migration](supabase/migrations/202609190001_split_players_and_npcs.sql) expects existing `characters` and `locations` tables. The migrations alone cannot initialize an empty database. Back up a compatible database and apply pending [migrations](supabase/migrations) in order. Check that Auth, profiles and Realtime are configured. Portraits use public URLs from the `char_images` Storage bucket.
+**Database prerequisite.** The [first migration](supabase/migrations/202609190001_split_players_and_npcs.sql) expects existing `characters` and `locations` tables. The migrations alone cannot initialize an empty database. Back up a compatible database and apply pending [migrations](supabase/migrations) in order. Check that Auth, profiles and Realtime are configured. Configure the `char_images` Storage bucket as private. The API issues signed URLs valid for 30 minutes.
 
 1. Copy [client/.env.example](client/.env.example) to `client/.env`. Set the API origin to `http://localhost:3001` and provide the Supabase URL and publishable key.
-2. Copy [server/.env.example](server/.env.example) to `server/.env`. Set the matching Supabase URL, server secret and Gemini key. Omit `REDIS_URL` unless using Redis for session roster caching. Keep secrets out of browser variables and version control.
+2. Copy [server/.env.example](server/.env.example) to `server/.env`. Set the matching Supabase URL, server secret and Gemini key. Set `REDIS_URL` for shared request limits across replicas. Keep secrets out of browser variables and version control.
 3. Install dependencies and start the two processes from the repository root in separate terminals.
 
 ```sh
@@ -44,6 +44,16 @@ For a same-origin deployment leave `VITE_API_URL` empty. For separate hosts, bui
 
 Open a game session and check the browser Network panel for a WebSocket upgrade at `/socket.io/?EIO=4&transport=websocket`. A successful upgrade returns 101. For 400 or 403 check the backend origin warning. For 200 with HTML or 404 check proxy routing. If the upgrade succeeds but authentication fails, check the Supabase project and session. While disconnected the client requests an authenticated session snapshot every five seconds. This fallback still requires a working API and an allowed origin.
 
+## Sheet storage and request limits
+
+Coordinate the client and server upgrade with all four migrations from 2026-12-28. Apply them in filename order before starting the updated API. The [database tests](server/tests/sheetDatabase.test.js) apply the full chain against a disposable legacy schema and stub Auth and Realtime locally.
+
+- Full saves and section edits use one database transaction. Sheet writes and background generation accept up to 2 MiB of JSON. Create requests reuse a draft UUID. Reusing it with changed content returns HTTP 409.
+- Updates require the latest `sheet_revision`. After a conflict, reopen the current sheet or use **Keep as new draft** in the creation form. Copying clears equipment assignments. Older browser drafts without a revision also support this recovery path.
+- A new character portrait upload triggers cleanup of up to 20 eligible paths for that owner. Unattached uploads and detached images have a 24-hour grace period. Cleanup checks both sheet tables and excludes profile portraits. Failed removals become eligible again after an hour. Inactive accounts can retain unreferenced files longer.
+- Per minute, the API allows 600 requests per IP and 240 per authenticated account. Additional per-account limits cover uploads and username changes (12 each), generation and session joins (10 each), and image refreshes (30). Without Redis or while it is unavailable, each process enforces its own counters. Session reads go to PostgreSQL.
+- Leave `TRUSTED_PROXY` unset for direct connections. Behind a proxy, configure only verified ingress addresses or CIDRs and ensure the proxy sets the client address correctly. Otherwise callers behind that proxy can share one IP budget.
+
 ## Google sign-in
 
 1. Create a Google web OAuth client. Register the Supabase callback URL shown in the [Google provider settings](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) as the authorized redirect URI in Google Cloud.
@@ -56,6 +66,8 @@ Settings saves the landing page and reduced-motion preference per account in the
 ## Code and checks
 
 The React and TypeScript client uses reducers for editing and TanStack Query for server data. [Express routes](server/routes.js) handle authenticated requests under `/api` for players, NPCs, profiles, sessions and copying items or locations. The server validates requests and handles uploads.
+
+Run `npm test` at the root to run both test suites after installing dependencies in each project.
 
 | Directory | Checks |
 | --- | --- |

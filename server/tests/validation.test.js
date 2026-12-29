@@ -30,10 +30,10 @@ describe('central request contracts', () => {
   });
 
   it('sanitizes valid entity IDs and bodies onto req.validated', async () => {
-    const request = { params: { infoId: ' player-1 ' }, body: { ...player, current_hp: 80, max_hp: 120 } };
+    const request = { params: { infoId: ' 00000000-0000-4000-8000-000000000001 ' }, body: { ...player, sheet_revision: '00000000-0000-4000-8000-000000000001', current_hp: 80, max_hp: 120 } };
     const result = await run(validate(contracts.playerUpdate), request);
     expect(result.status).toBe(200);
-    expect(request.validated).toEqual({ params: { infoId: 'player-1' }, body: { ...player, current_hp: 80, max_hp: 120 } });
+    expect(request.validated).toEqual({ params: { infoId: '00000000-0000-4000-8000-000000000001' }, body: { ...player, sheet_revision: '00000000-0000-4000-8000-000000000001', current_hp: 80, max_hp: 120 } });
   });
 
   it('validates item IDs and unambiguous location copy references', async () => {
@@ -89,13 +89,13 @@ describe('central request contracts', () => {
   });
 
   it('accepts strict bounded play actions and rejects spoofed fields', async () => {
-    const valid = await run(validate(contracts.playAction), { params: { infoId: ' player-1 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' npc-1 ', attack: 'ember', slot: '1' } });
+    const valid = await run(validate(contracts.playAction), { params: { infoId: ' 00000000-0000-4000-8000-000000000001 ' }, body: { type: 'deal_damage', targetKind: 'npcs', targetId: ' 00000000-0000-4000-8000-000000000002 ', attack: 'ember', slot: '1' } });
     expect(valid.status).toBe(200);
-    expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', attack: 'ember', slot: '1' });
-    expect((await run(validate(contracts.playAction), { params: { infoId: 'player-1' }, body: { type: 'equip_item', slot: 'main_hand', itemId: '42' } })).status).toBe(200);
+    expect(valid.request.validated.body).toEqual({ type: 'deal_damage', targetKind: 'npcs', targetId: '00000000-0000-4000-8000-000000000002', attack: 'ember', slot: '1' });
+    expect((await run(validate(contracts.playAction), { params: { infoId: '00000000-0000-4000-8000-000000000001' }, body: { type: 'equip_item', slot: 'main_hand', itemId: '42' } })).status).toBe(200);
     for (const body of [
-      { type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', amount: 1, attack: 'bow' },
-      { type: 'deal_damage', targetKind: 'npcs', targetId: 'npc-1', attack: 'ember' },
+      { type: 'deal_damage', targetKind: 'npcs', targetId: '00000000-0000-4000-8000-000000000002', amount: 1, attack: 'bow' },
+      { type: 'deal_damage', targetKind: 'npcs', targetId: '00000000-0000-4000-8000-000000000002', attack: 'ember' },
       { type: 'damage', amount: 0 },
       { type: 'heal', amount: 501 },
       { type: 'add_status', status: ' ' },
@@ -103,7 +103,7 @@ describe('central request contracts', () => {
       { type: 'damage', amount: 2, user_id: 'other-user' },
       { type: 'unknown' },
     ]) {
-      expect((await run(validate(contracts.playAction), { params: { infoId: 'player-1' }, body })).status).toBe(400);
+      expect((await run(validate(contracts.playAction), { params: { infoId: '00000000-0000-4000-8000-000000000001' }, body })).status).toBe(400);
     }
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rollAbilities, rollCharacterHitPoints } from '../src/components/characterRolls';
+import { createEmptyPlayer } from '../src/domain/character';
+import { preparePlayerForSave, rollAbilities, rollCharacterHitPoints } from '../src/components/characterRolls';
 
 describe('character rolls', () => {
   it('rolls every ability with 4d6 and drops the lowest die', () => {
@@ -17,4 +18,10 @@ describe('character rolls', () => {
   it('promotes a level-zero draft to level one and never returns fewer than one hit point', () => {
     expect(rollCharacterHitPoints(['Wizard'], 0, 1, () => 0)).toEqual({ level: 1, maxHp: 1 });
   });
+});
+
+it('repairs a legacy 0/0 player on save without reviving a downed player', () => {
+  const legacy = {...createEmptyPlayer(),id:crypto.randomUUID()};
+  expect(preparePlayerForSave(legacy).max_hp).toBeGreaterThan(0);
+  expect(preparePlayerForSave({...legacy,max_hp:9}).current_hp).toBe(0);
 });

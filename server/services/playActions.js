@@ -48,6 +48,7 @@ function equipment(row) {
 export function publicPlayState(row) {
   return {
     id: String(row.id),
+    sheet_revision: row.sheet_revision,
     current_hp: row.current_hp,
     ...(row.death_saves && { death_saves: row.death_saves }),
     max_hp: row.max_hp,

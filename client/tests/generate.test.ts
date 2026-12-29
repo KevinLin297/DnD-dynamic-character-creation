@@ -100,6 +100,17 @@ describe('character generation', () => {
     expect(result.info.spell_slots).toMatchObject({ '1': 4, '2': 3, '3': 2, '4': 0 });
   });
 
+  it('does not allocate an already spent point or regenerate intentionally empty effects', async () => {
+    const partial = {...completePlayer(), level:4, str:19, dex:18, max_hp:0, current_hp:0};
+    const filled = await complete_character_generation(partial,'players');
+    expect(filled.info.dex).toBe(18);
+    expect(apiPostMock).not.toHaveBeenCalled();
+    apiPostMock.mockResolvedValueOnce({data:{statuses:[],skills:[],physical_description:'New'}});
+    const generated = await complete_character_generation({...filled.info,physical_description:'',statuses:[],skills:[]},'players');
+    await complete_character_generation(generated.info,'players');
+    expect(apiPostMock).toHaveBeenCalledOnce();
+  });
+
   it('applies generated gender and alignment to empty identity fields', async () => {
     apiPostMock.mockResolvedValueOnce({ data: { gender: 'Woman', alignment: 'Chaotic Evil' } });
     const result = await complete_character_generation({ ...completePlayer(), gender: '', alignment: '' }, 'players');

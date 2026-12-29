@@ -25,6 +25,8 @@ export function usePlayActionMutation(kind: PlayEntityKind, infoId: string) {
   const updateCache = (state: PlayState) => {
     const detailKey = [state.kind, state.id] as const;
     queryClient.setQueryData<EditableInfo>(detailKey, (existing) => existing ? mergeState(existing, state) : existing);
+    // A partial play response must never advance the revision of stale children.
+    void queryClient.invalidateQueries({ queryKey: detailKey });
     queryClient.setQueryData<EditableInfo[]>([state.kind], existing =>
       existing?.map(entry => String(entry.id) === state.id ? mergeState(entry, state) : entry),
     );
@@ -32,6 +34,7 @@ export function usePlayActionMutation(kind: PlayEntityKind, infoId: string) {
 
   return useMutation({
     mutationFn: (action: PlayAction) => sendPlayAction(kind, infoId, action),
+    onError: () => { void queryClient.invalidateQueries({ queryKey: [kind, infoId] }); },
     onSuccess: ({ actor, target }) => {
       updateCache(actor);
       if (target) updateCache(target);

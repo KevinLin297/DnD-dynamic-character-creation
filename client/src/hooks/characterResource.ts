@@ -52,6 +52,9 @@ export function createCharacterResource<T extends EditableInfo>(config: Characte
   }
 
   async function save(info: T, imageFile?: File | null) {
+    if (info.id && info.id !== '0' && !info.sheet_revision) {
+      throw new Error('This draft predates version tracking. Reopen the saved sheet before editing.');
+    }
     let payload = info;
     if (imageFile) {
       const error = imageFileError(imageFile);
@@ -62,6 +65,7 @@ export function createCharacterResource<T extends EditableInfo>(config: Characte
       payload = { ...payload, image_url: image.imageUrl, image_path: image.imagePath };
     }
     const body = config.serialize(payload);
+    if (new Blob([JSON.stringify(body)]).size > 2 * 1024 * 1024) throw new Error('Sheet exceeds the 2 MiB save limit.');
     const response = payload.id && String(payload.id) !== '0'
       ? await api.put(base + '/' + payload.id, body)
       : await api.post(base, body);

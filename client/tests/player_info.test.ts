@@ -34,12 +34,12 @@ describe('player and NPC models', () => {
   });
 
   it('normalizes editable locations with stable client ids', () => {
-    const player = entityResponse({ player: { locations: [
-      { id: 'location-1', name: 'Waterdeep', relation: 'Home', background: 'A harbor city.' },
-      { id: 'location-2', clientId: 'existing-client-id', name: 'Candlekeep', relation: 'Study', background: 'A library.' },
+    const player = entityResponse({ player: { ...createEmptyPlayer(), id: crypto.randomUUID(), sheet_revision: crypto.randomUUID(), locations: [
+      { id: '1', name: 'Waterdeep', relation: 'Home', background: 'A harbor city.' },
+      { id: '2', clientId: 'existing-client-id', name: 'Candlekeep', relation: 'Study', background: 'A library.' },
     ] } }, 'players');
     expect(player.locations[0].clientId).toMatch(/\S/);
-    expect(player.locations[1].clientId).toBe('existing-client-id');
+    expect(player.locations[1].clientId).toBe('location:2');
   });
 
   it('exposes all supported class options', () => {

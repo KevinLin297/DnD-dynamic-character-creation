@@ -12,13 +12,27 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
   },
 });
 
-export async function signOutAndClearDrafts() {
+const pending = new Map<string, Promise<boolean>>();
+
+export async function signOutAndClearDrafts(expectedToken?: string) {
   const { data: { session } } = await supabase.auth.getSession();
-  const drafts = draftStorage(session?.user?.id ?? null);
-  await supabase.auth.signOut();
+  if (expectedToken && expectedToken !== session?.access_token) return false;
+  const key = session?.access_token ?? '';
+  const current = pending.get(key);
+  if (current) return current;
+  const task = clearSession(session?.user?.id ?? null).finally(() => pending.delete(key));
+  pending.set(key, task);
+  return task;
+}
+
+async function clearSession(userId: string | null) {
+  const drafts = draftStorage(userId);
+  const result = await supabase.auth.signOut();
+  if (result?.error) throw result.error;
   drafts.removeItem('playerDraft');
   drafts.removeItem('npcDraft');
   for (const key of ['user', 'characters', 'playerDraft', 'npcDraft']) {
     localStorage.removeItem(key);
   }
+  return true;
 }

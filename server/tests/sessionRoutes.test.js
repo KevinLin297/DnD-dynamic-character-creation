@@ -2,7 +2,7 @@ import express from 'express';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import router from '../routes.js';
 import { sessionServiceInstance as sessions } from '../services/sessions.js';
 import { supabase } from '../supabaseAdmin.ts';
@@ -10,11 +10,6 @@ import { supabase } from '../supabaseAdmin.ts';
 const users = { dm: crypto.randomUUID(), player: crypto.randomUUID() };
 const characterId = crypto.randomUUID();
 const db = new PGlite();
-const redis = vi.hoisted(() => ({
-  isReady: true, on: vi.fn(), connect: vi.fn(async () => {}), get: vi.fn(), set: vi.fn(),
-}));
-vi.mock('redis', () => ({ createClient: () => redis }));
-
 vi.mock('../auth/authMiddleware.js', () => ({
   authMiddleware(req, _res, next) { req.user = { id: users[req.get('test-user')] }; next(); },
 }));
@@ -22,12 +17,9 @@ vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ rpc: vi.fn() })
 vi.mock('@google/genai', () => ({ GoogleGenAI: class {} }));
 
 beforeAll(async () => {
-  vi.stubEnv('REDIS_URL', 'redis://test');
-  const entries = new Map();
-  redis.get.mockImplementation(async key => entries.get(key));
-  redis.set.mockImplementation(async (key, value) => entries.set(key, value));
   await db.exec(`
     create role authenticated; create role anon; create role service_role;
+    create table profiles(id uuid primary key, username text);
     create schema auth; create table auth.users(id uuid primary key);
     create table public.players(id uuid primary key, user_id uuid references auth.users, name text default 'Player', current_hp integer default 10, max_hp integer default 10, classes text[] default '{Wizard}', spell_slots jsonb default '{"1":2}');
     create table public.npcs(id uuid primary key, user_id uuid, name text, current_hp integer, max_hp integer, type text default 'Non-Player Ally', classes text[] default '{Wizard}', spell_slots jsonb default '{"1":1}');
@@ -55,6 +47,9 @@ beforeAll(async () => {
   await db.exec(await readFile(new URL('../../supabase/migrations/202612240002_death_save_turns.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202612240003_session_terrain.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../../supabase/migrations/202612270001_biomes_and_spells.sql', import.meta.url), 'utf8'));
+  for (const file of ['202612280001_sheet_transactions.sql','202612280002_session_dispatch.sql','202612280004_sheet_lock_order.sql']) {
+    await db.exec(await readFile(new URL('../../supabase/migrations/' + file, import.meta.url),'utf8'));
+  }
   await db.query('insert into auth.users values ($1), ($2)', Object.values(users));
   await db.query('insert into public.players values ($1, $2)', [characterId, users.player]);
   await db.exec('set role service_role');
@@ -69,10 +64,6 @@ beforeAll(async () => {
   });
 }, 30000);
 
-beforeEach(() => {
-  redis.get.mockClear();
-  redis.set.mockClear();
-});
 
 afterAll(async () => {
   vi.unstubAllEnvs();
@@ -244,7 +235,6 @@ it('creates, joins, snapshots, leaves and ends through the session routes', asyn
     expect(playerView).toMatchObject({
       sessionId, viewer: { role: 'player', characterId }, characterIds: [characterId],
     });
-    expect(redis.set).toHaveBeenCalledTimes(1);
     const encounterPath = path + '/encounter';
     expect((await request('POST', encounterPath, 'dm', { type: 'spawn', token: playerView.encounter.token, name: 'Goblin', hp: -1 })).status).toBe(400);
     expect((await request('POST', encounterPath, 'player', { type: 'start', token: playerView.encounter.token })).status).toBe(403);
@@ -271,7 +261,6 @@ it('creates, joins, snapshots, leaves and ends through the session routes', asyn
     expect((await request('POST', encounterPath, 'player', enemyMove)).status).toBe(403);
     expect((await request('POST', encounterPath, 'dm', enemyMove)).status).toBe(204);
     expect((await (await request('GET', path, 'player')).json()).encounter.enemies[0].cell).toBe(0);
-    redis.get.mockRejectedValueOnce(new Error('Cache unavailable'));
     expect(await (await request('GET', path, 'dm')).json()).toMatchObject({ characterIds: [characterId] });
     expect((await request('DELETE', path, 'player')).status).toBe(403);
     expect((await request('DELETE', path + '/members/me', 'dm')).status).toBe(403);
@@ -296,13 +285,12 @@ it('creates, joins, snapshots, leaves and ends through the session routes', asyn
   }
 });
 
-it('invalidates a cached roster after direct membership and session deletions', async () => {
+it('refreshes the roster after direct membership and session deletions', async () => {
   const { sessionId, joinCode } = await sessions.createSession(users.dm);
   try {
     await sessions.joinSession(users.player, joinCode, characterId);
     expect((await sessions.getSnapshot(sessionId, users.dm)).characterIds).toEqual([characterId]);
     expect((await sessions.getSnapshot(sessionId, users.player)).characterIds).toEqual([characterId]);
-    expect(redis.set).toHaveBeenCalledOnce();
 
     await db.query('delete from game_sessions.members where session_id = $1 and character_id = $2',
       [sessionId, characterId]);

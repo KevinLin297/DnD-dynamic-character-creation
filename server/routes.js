@@ -50,15 +50,15 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { files: 1, fie
 
 router.get('/', validate(contracts.none), (_req, res) => res.send('hi'));
 router.use(authMiddleware);
-router.use(accountLimit(240));
-const uploads = accountLimit(12);
-const generation = accountLimit(10);
+router.use(accountLimit('account', 240));
+const uploads = accountLimit('upload', 12);
+const generation = accountLimit('generation', 10);
 router.get('/profile', validate(contracts.none), get_profile);
-router.put('/profile/username', accountLimit(12), validate(contracts.username), set_username);
+router.put('/profile/username', accountLimit('username', 12), validate(contracts.username), set_username);
 router.get('/profile/picture', validate(contracts.none), get_profile_picture);
 router.put('/profile/picture', uploads, upload.single('image'), validate(contracts.image), validateImage, put_profile_picture);
 
-router.post('/images/refresh', accountLimit(30), validate(contracts.refreshImage), refresh_image);
+router.post('/images/refresh', accountLimit('portrait', 30), validate(contracts.refreshImage), refresh_image);
 router.get('/copy/items/:itemId', validate(contracts.itemCopy), get_copy_item);
 router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.locationCopy), get_copy_location);
 
@@ -66,7 +66,7 @@ router.get('/copy/locations/:ownerKind/:locationId', validate(contracts.location
 router.get('/sessions', validate(contracts.none), list_sessions);
 router.post('/sessions', validate(contracts.none), create_session);
 router.post('/sessions/:sessionId/resume', validate(contracts.sessionId), resume_session);
-router.post('/sessions/join', accountLimit(10), validate(contracts.sessionJoin), join_session);
+router.post('/sessions/join', accountLimit('join', 10), validate(contracts.sessionJoin), join_session);
 router.get('/sessions/:sessionId', validate(contracts.sessionId), get_session_snapshot);
 router.delete('/sessions/:sessionId/members/me', validate(contracts.sessionId), leave_session);
 router.delete('/sessions/:sessionId', validate(contracts.sessionId), delete_session);
@@ -79,6 +79,7 @@ function registerInfoRoutes(path, handlers) {
   router.get(path, validate(contracts.none), handlers.list);
   router.post(path, validate(create), handlers.save);
   router.get(`${path}/:infoId`, validate(contracts.infoId), handlers.get);
+  router.patch(`${path}/:infoId`, validate(contracts.section), handlers.save);
   router.put(`${path}/:infoId`, validate(update), handlers.save);
   router.delete(`${path}/:infoId`, validate(contracts.infoId), handlers.remove);
   router.get(`${path}/:infoId/locations`, validate(contracts.infoId), handlers.locations);

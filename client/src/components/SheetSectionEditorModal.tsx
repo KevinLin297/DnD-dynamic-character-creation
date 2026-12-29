@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { abilities } from './player_info';
 import { useState } from 'react';
 import axios from 'axios';
@@ -18,6 +19,7 @@ type Props = {
 const sectionTitle: Record<SheetEditorSection, string> = { background: 'Edit Background', locations: 'Add or Edit Location', inventory: 'Add or Edit Item' };
 
 export default function SheetSectionEditorModal({ info, kind, section, onClose }: Props) {
+  const [revision] = useState(info.sheet_revision);
   const [background, setBackground] = useState(info.background);
   const [selectedRecordId, setSelectedRecordId] = useState('new');
   const [locationDraft, setLocationDraft] = useState<InfoLocation>(() => normalizeLocation());
@@ -25,11 +27,17 @@ export default function SheetSectionEditorModal({ info, kind, section, onClose }
   const [error, setError] = useState('');
   const saveMutation = useSaveCharacter(kind);
   const pending = saveMutation.isPending;
+  const dialog = useDialogFocus<HTMLElement>(true, onClose, pending);
 
   const persist = async (updatedInfo: EditableInfo) => {
+    if (revision !== info.sheet_revision || (selectedRecordId !== 'new' && section !== 'background'
+      && !info[section].some(entry => entry.clientId === selectedRecordId))) {
+      setError('This sheet changed. Copy your edits and reopen the editor.');
+      return;
+    }
     setError('');
     try {
-      await saveMutation.mutateAsync({ info: updatedInfo });
+      await saveMutation.mutateAsync({ info: updatedInfo, section });
       onClose();
     } catch (saveError) {
       setError(axios.isAxiosError(saveError) && typeof saveError.response?.data?.error === 'string'
@@ -111,7 +119,7 @@ export default function SheetSectionEditorModal({ info, kind, section, onClose }
 
   return (
     <div className="popup-overlay" role="presentation" onClick={() => { if (!pending) onClose(); }}>
-      <section className="popup-modal sheet-editor-modal" role="dialog" aria-modal="true" aria-labelledby="sheet-editor-title" onClick={(event) => event.stopPropagation()}>
+      <section {...dialog} className="popup-modal sheet-editor-modal" role="dialog" aria-modal="true" aria-labelledby="sheet-editor-title" onClick={(event) => event.stopPropagation()}>
         <CloseButton className="popup-modal__close" disabled={pending} label={`Close ${sectionTitle[section]}`} onClick={onClose} />
         <div className="sheet-editor-heading"><p className="play-eyebrow">In-place editing</p><h3 id="sheet-editor-title">{sectionTitle[section]}</h3></div>
         {error && <p className="play-action-error" role="alert">{error}</p>}

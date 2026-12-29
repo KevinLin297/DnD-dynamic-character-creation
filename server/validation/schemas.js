@@ -30,7 +30,8 @@ export const ITEM_TYPES = [
 export const EQUIPMENT_SLOTS = ['main_hand', 'off_hand', 'chestplate', 'head', 'gauntlets', 'leggings', 'feet', 'accessory'];
 
 const string = (max = LIMITS.shortText) => z.string().trim().max(max);
-const id = string(LIMITS.id).min(1);
+const id = z.string().trim().pipe(z.uuid());
+const itemId = z.string().regex(/^[1-9]\d{0,18}$/).refine(value => value.length < 19 || (value.length === 19 && value <= '9223372036854775807'));
 const score = z.number().int().min(0).max(20);
 const hitPoints = z.number().int().min(0).max(LIMITS.hp);
 const list = z.array(string()).max(LIMITS.listItems);
@@ -50,13 +51,12 @@ const spellSlots = z.object(Object.fromEntries(
 )).strict();
 
 const location = z.object({
-  id: id.optional(),
+  id: itemId.optional(),
   name: string(),
   relation: string(LIMITS.locationText),
   background: string(LIMITS.locationText),
 }).strict();
 
-const itemId = z.string().regex(/^\d+$/).max(LIMITS.id);
 const item = z.object({
   id: itemId.optional(),
   name: string().min(1),
@@ -105,15 +105,27 @@ const sharedInfo = {
   skills: z.array(skill).max(LIMITS.skills),
 };
 
-const validHp = (value, context) => {
+function checkIds(value, context) {
+  for (const field of ['inventory','skills','locations']) {
+    const ids = (value[field] ?? []).flatMap(entry => entry.id ? [entry.id] : []);
+    if (new Set(ids).size !== ids.length) context.addIssue({code:'custom',path:[field],message:'Duplicate record ID.'});
+  }
+}
+const checkSheet = (value, context) => {
+  checkIds(value, context);
   const caps = recommendedSpellSlots(value);
   for (const [level, count] of Object.entries(value.spell_slots)) {
     if (count > caps[level]) context.addIssue({ code: 'custom', path: ['spell_slots', level], message: 'Spell slots exceed class and level capacity.' });
   }
   if (value.current_hp > value.max_hp) context.addIssue({ code: 'custom', path: ['current_hp'], message: 'Current HP cannot exceed Max HP' });
 };
-const writableInfo = z.object(sharedInfo).strict().superRefine(validHp);
-const writableNpcInfo = z.object({ ...sharedInfo, type: z.enum(NPC_TYPES) }).strict().superRefine(validHp);
+function sheetContract(npc, update) {
+  return z.strictObject({
+    ...sharedInfo,
+    ...(npc && { type: z.enum(NPC_TYPES) }),
+    ...(update ? { sheet_revision: z.uuid() } : { request_id: z.uuid().optional() }),
+  }).superRefine(checkSheet);
+}
 const generationInfo = z.object({
   name: sharedInfo.name.optional(),
   gender: sharedInfo.gender.optional(),
@@ -193,10 +205,19 @@ export const contracts = {
   itemCopy: { params: itemCopyParams, body: noInput },
   locationCopy: { params: locationCopyParams, body: noInput },
   playAction: { params: infoParams, body: playAction },
-  playerCreate: { params: noInput, body: writableInfo },
-  playerUpdate: { params: infoParams, body: writableInfo },
-  npcCreate: { params: noInput, body: writableNpcInfo },
-  npcUpdate: { params: infoParams, body: writableNpcInfo },
+  section: {
+    params: infoParams,
+    body: z.discriminatedUnion('section', ['background','inventory','locations','statuses','skills'].map(field =>
+      z.strictObject({
+        section: z.literal(field), sheet_revision: z.uuid(), [field]: sharedInfo[field],
+        ...(field === 'inventory' && { equipped_items: equippedItems }),
+      })
+    )).superRefine(checkIds),
+  },
+  playerCreate: { params: noInput, body: sheetContract(false,false) },
+  playerUpdate: { params: infoParams, body: sheetContract(false,true) },
+  npcCreate: { params: noInput, body: sheetContract(true,false) },
+  npcUpdate: { params: infoParams, body: sheetContract(true,true) },
   playerBackground: { params: noInput, body: generationInfo },
   npcBackground: { params: noInput, body: generationInfo.extend({ type: z.enum(NPC_TYPES).optional() }).strict() },
   stats: { params: noInput, body: statsBody },

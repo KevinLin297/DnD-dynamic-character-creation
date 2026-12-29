@@ -86,7 +86,7 @@ body {
   box-sizing: border-box;
 }
 
-.sidebar:hover, .sidebar:has(a:focus-visible) {
+.sidebar:hover, .sidebar:has(:focus-visible) {
   width: 260px;
 }
 
@@ -107,7 +107,7 @@ body {
   transition: opacity 0.25s ease;
 }
 
-.sidebar:hover .linktext, .sidebar:has(a:focus-visible) .linktext {
+.sidebar:hover .linktext, .sidebar:has(:focus-visible) .linktext {
   opacity: 1;
 }
 
@@ -265,7 +265,8 @@ body {
   min-height: 32px;
 }
 
-.sidebar a {
+.sidebar button.tabdisplay { background: transparent; border: 0; font-weight: inherit; }
+.sidebar :is(a, button.tabdisplay) {
   color: var(--text);
   text-decoration: none;
   margin: 0;
@@ -304,8 +305,8 @@ body {
   justify-content: center;
 }
 
-.sidebar a:not(.active):hover { background: var(--surface-raised); }
-.sidebar a > span:first-child { display: flex; font-size: 1.25rem; }
+.sidebar :is(a, button.tabdisplay):not(.active):hover { background: var(--surface-raised); }
+.sidebar :is(a, button.tabdisplay) > span:first-child { display: flex; font-size: 1.25rem; }
 a { color: var(--accent); text-underline-offset: .2em; }
 :where(button, input, textarea, select) {
   border: 1px solid var(--border-strong);

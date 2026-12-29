@@ -67,7 +67,7 @@ export default function Session() {
           value={joinCode} onChange={event => setJoinCode(event.target.value.trim().toUpperCase())} /></label>
         {!!players.data?.length && <label>Character<select required value={characterId} onChange={event => setCharacterId(event.target.value)}>
           <option value="">Choose a character</option>
-          {players.data?.map(player => <option key={player.id} value={player.id}>{player.name || 'Unnamed player'}</option>)}
+          {players.data?.map(player => <option key={player.id} value={player.id} disabled={player.max_hp <= 0}>{player.name || 'Unnamed player'}{player.max_hp <= 0 && ' (set maximum HP first)'}</option>)}
         </select></label>}
         {players.isLoading && <p role="status">Loading characters…</p>}
         {players.isError && <p role="alert">Couldn’t load characters. <button type="button" onClick={() => players.refetch()}>Retry</button></p>}

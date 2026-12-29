@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { supabaseMock } = vi.hoisted(() => ({ supabaseMock: { from: vi.fn() } }));
+const { supabaseMock } = vi.hoisted(() => ({ supabaseMock: { from: vi.fn(), rpc: vi.fn() } }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: vi.fn(() => supabaseMock) }));
 vi.mock('@google/genai', () => ({ GoogleGenAI: vi.fn(function GoogleGenAI() {}) }));
 
@@ -13,36 +13,36 @@ function fetchQuery(result) {
   return query;
 }
 
-function updateQuery(result) {
-  const query = { update: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn().mockResolvedValue(result) };
-  query.update.mockReturnValue(query);
-  query.eq.mockReturnValue(query);
-  query.select.mockReturnValue(query);
-  return query;
-}
-
 function response() {
   const res = { status: vi.fn(), json: vi.fn() };
   res.status.mockReturnValue(res);
   return res;
 }
 
-const player = { id: 'player-1', current_hp: 8, max_hp: 10, statuses: [], spell_slots: { '1': 1 } };
+const player = { id: 'player-1', sheet_revision: 'before', current_hp: 8, max_hp: 10, statuses: [], spell_slots: { '1': 1 } };
 
 describe('play action controller ownership', () => {
   beforeEach(() => supabaseMock.from.mockReset());
 
   it('updates only play fields for an owned actor and scopes the update by user', async () => {
-    const update = updateQuery({ data: { ...player, current_hp: 5 }, error: null });
-    supabaseMock.from.mockReturnValueOnce(fetchQuery({ data: player, error: null })).mockReturnValueOnce(update);
+    supabaseMock.rpc.mockResolvedValueOnce({data:{...player,current_hp:5}});
+    supabaseMock.from.mockReturnValueOnce(fetchQuery({data:player}));
     const res = response();
 
     await play_player_action({ user: { id: 'user-1' }, validated: { params: { infoId: 'player-1' }, body: { type: 'damage', amount: 3 } } }, res);
 
-    expect(update.update).toHaveBeenCalledWith({ current_hp: 5 });
-    expect(update.eq).toHaveBeenNthCalledWith(1, 'id', 'player-1');
-    expect(update.eq).toHaveBeenNthCalledWith(2, 'user_id', 'user-1');
+    expect(supabaseMock.rpc).toHaveBeenCalledWith('update_play_state', {
+      p_user:'user-1', p_kind:'players', p_id:player.id, p_revision:'before', p_patch:{current_hp:5},
+    });
     expect(res.json).toHaveBeenCalledWith({ actor: expect.objectContaining({ kind: 'players', current_hp: 5 }) });
+  });
+
+  it('returns conflict on a lost compare-and-set', async () => {
+    supabaseMock.from.mockReturnValueOnce(fetchQuery({ data: player }));
+    supabaseMock.rpc.mockResolvedValueOnce({error:{code:'PT409',message:'Sheet changed'}});
+    const res = response();
+    await play_player_action({ user:{id:'user-1'}, validated:{params:{infoId:player.id},body:{type:'damage',amount:3}} }, res);
+    expect(res.status).toHaveBeenCalledWith(409);
   });
 
   it('rejects an unowned damage target without issuing an update', async () => {

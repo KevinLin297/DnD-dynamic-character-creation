@@ -1,3 +1,4 @@
+import { jsonBody } from '../validation/jsonBody.js';
 import express from 'express';
 import { once } from 'node:events';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -37,7 +38,7 @@ it('authenticates and validates username setup', async () => {
 let server;
 let base;
 beforeAll(async () => {
-  server = express().use(express.json(), router).listen(0, '127.0.0.1');
+  server = express().use(jsonBody, router).listen(0, '127.0.0.1');
   await once(server, 'listening');
   base = 'http://127.0.0.1:' + server.address().port;
 });
@@ -54,16 +55,17 @@ const stats = { stats: { str: 12, dex: 12, con: 12, int: 12, wis: 12, cha: 12 },
 describe.each(['player', 'npc'])('%s routes', kind => {
   const prefix = '/' + kind + 's';
   const sheet = kind === 'npc' ? { ...player, type: 'Non-Player Ally' } : player;
-  const id = { infoId: '42' };
+  const id = { infoId: '00000000-0000-4000-8000-000000000001' };
 
   it.each([
     ['GET', '', 'list_' + kind + 's', undefined, {}],
     ['POST', '', 'save_' + kind, sheet, {}],
-    ['GET', '/42', 'get_' + kind, undefined, id],
-    ['PUT', '/42', 'save_' + kind, sheet, id],
-    ['DELETE', '/42', 'delete_' + kind, undefined, id],
-    ['GET', '/42/locations', 'get_' + kind + '_locations', undefined, id],
-    ['POST', '/42/actions', 'play_' + kind + '_action', { type: 'damage', amount: 2 }, id],
+    ['GET', '/00000000-0000-4000-8000-000000000001', 'get_' + kind, undefined, id],
+    ['PUT', '/00000000-0000-4000-8000-000000000001', 'save_' + kind, { ...sheet, sheet_revision: id.infoId }, id],
+    ['PATCH', '/' + id.infoId, 'save_' + kind, {section:'background',background:'New',sheet_revision:id.infoId}, id],
+    ['DELETE', '/00000000-0000-4000-8000-000000000001', 'delete_' + kind, undefined, id],
+    ['GET', '/00000000-0000-4000-8000-000000000001/locations', 'get_' + kind + '_locations', undefined, id],
+    ['POST', '/00000000-0000-4000-8000-000000000001/actions', 'play_' + kind + '_action', { type: 'damage', amount: 2 }, id],
     ['POST', '/generation/background', 'generate_' + kind + '_background', {}, {}],
     ['POST', '/generation/stats', 'generate_' + kind + '_stats', stats, {}],
   ])('%s %s reaches %s only after authentication', async (method, path, name, body, params) => {
@@ -75,10 +77,19 @@ describe.each(['player', 'npc'])('%s routes', kind => {
 
   it('rejects invalid tokens, spoofed fields, the wrong sheet type and retired routes', async () => {
     expect((await request('GET', prefix, undefined, 'expired')).status).toBe(401);
-    expect((await request('PUT', prefix + '/42', { ...sheet, user_id: 'other' })).status).toBe(400);
+    expect((await request('PUT', prefix + '/00000000-0000-4000-8000-000000000001', { ...sheet, user_id: 'other' })).status).toBe(400);
     const wrong = kind === 'npc' ? player : { ...player, type: 'Non-Player Ally' };
     expect((await request('POST', prefix, wrong)).status).toBe(400);
     expect((await request('POST', prefix + '/generation/appearance', {})).status).toBe(404);
+  });
+
+  it('admits full collections but rejects oversized commands and duplicate child IDs', async () => {
+    const skill = {name:'Test',description:'x'.repeat(500),str_modifier:0,con_modifier:0,dex_modifier:0,int_modifier:0,wis_modifier:0,cha_modifier:0};
+    const body = {...sheet,skills:Array(100).fill(skill),inventory:Array(100).fill({...skill,quantity:1,item_type:'Weapon',effectiveness:1})};
+    expect((await request('POST',prefix,body)).status).toBe(200);
+    expect((await request('POST',prefix+'/'+id.infoId+'/actions',body)).status).toBe(413);
+    expect((await request('PUT',prefix+'/0',{...sheet,sheet_revision:id.infoId})).status).toBe(400);
+    expect((await request('PUT',prefix+'/'+id.infoId,{...sheet,sheet_revision:id.infoId,skills:Array(2).fill({...skill,id:'1'})})).status).toBe(400);
   });
 
   it('accepts a multipart portrait and rejects a mismatched MIME type', async () => {

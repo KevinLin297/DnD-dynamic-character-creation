@@ -42,12 +42,13 @@ export default function SessionGame() {
   const turnAction = useEncounterCommand(game ?? undefined)
   const seat = game?.encounter.players.find(entry => entry.id === game.viewer.characterId)
   const seatId = seat?.id
-  const seatHp = seat?.hp
-  const seatName = seat?.name
-  const { refetch } = player
+  const sheetRevision = game?.sheetRevision
   useEffect(() => {
-    if (seatId) void refetch()
-  }, [seatId, seatHp, seatName, seat?.saveAttempts, refetch, game?.encounter.actionUsed, game?.encounter.token])
+    if (!seatId || !sheetRevision) return
+    const key = ['players', seatId]
+    const cached = client.getQueryData<{ sheet_revision?: string }>(key)
+    if (cached && cached.sheet_revision !== sheetRevision) void client.invalidateQueries({ queryKey: key })
+  }, [client, seatId, sheetRevision])
   const exit = useSessionExit()
   useEffect(() => {
     if (state.sessionId !== sessionId || !state.ended) return

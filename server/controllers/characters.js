@@ -5,10 +5,7 @@ import { supabase } from '../supabaseAdmin.ts';
 import { checkInfoAccess } from '../services/infoAccess.js';
 import { prepareInfoInsert, publicInfo } from '../services/infoData.js';
 import { applyPlayAction, itemFitsSlot, PlayActionError, publicPlayState } from '../services/playActions.js';
-import {
-  assertOwnedChildren, fetchLocations, hasPersistedIds, isMissingSkillsSchemaError,
-  loadChildren, publicChild, syncChildren,
-} from '../services/characterChildren.js';
+import { fetchLocations, publicChild } from '../services/characterChildren.js';
 
 const configs = {
   players: {
@@ -42,76 +39,55 @@ function validateEquipmentAssignments(equippedItems, inventory) {
   }
 }
 
-async function saveInfo(req, res, kind) {
-  const config = configs[kind];
-  const userId = req.user.id;
-  const { body, params } = req.validated;
-  const infoId = params.infoId;
-  let createdInfoId = null;
-  try {
-    const { infoRow, locations, inventory, skills } = prepareInfoInsert({ ...body, id: infoId }, userId, kind);
-    if (infoRow.image_path && !ownsImage(userId, infoRow.image_path)) {
-      return res.status(400).json({ error: 'Invalid image path' });
-    }
-    // Persist only the object path. Never trust or store a submitted URL.
-    infoRow.image_url = '';
-    clearMissingEquipment(infoRow, inventory);
-    if (infoId && infoId !== '0' && infoId !== 0) {
-      if (!await checkInfoAccess(supabase, config.table, infoId, userId)) {
-        return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
-      }
-      await assertOwnedChildren(config.locationTable, config.foreignKey, infoId, locations, 'locations');
-      await assertOwnedChildren('items', config.foreignKey, infoId, inventory, 'items');
-      await assertOwnedChildren('skills', config.foreignKey, infoId, skills, 'skills');
-      validateEquipmentAssignments(infoRow.equipped_items, inventory);
-      const { data, error } = await supabase.from(config.table).update(infoRow)
-        .eq('id', infoId).eq('user_id', userId).select('id');
-      if (error) throw error;
-      if (!data?.length) return res.status(404).json({ error: `${config.singular} not found` });
-      const skillsAvailable = await syncChildren(config, infoId, locations, inventory, skills);
-      const { data: savedInfo, error: savedError } = await supabase.from(config.table).select()
-        .eq('id', infoId).eq('user_id', userId).single();
-      if (savedError) throw savedError;
-      return res.json({
-        message: `${config.singular} updated successfully`,
-        [`${config.singular}_id`]: infoId,
-        [config.singular]: { ...(await withImages([publicInfo(savedInfo, kind)], req.user.id))[0], ...await loadChildren(config, infoId, skillsAvailable) },
-      });
-    }
+async function presentSheet(data, kind, owner) {
+  const [sheet] = await withImages([publicInfo(data, kind)], owner);
+  for (const field of ['locations', 'inventory', 'skills']) sheet[field] = data[field].map(publicChild);
+  return sheet;
+}
 
-    if (hasPersistedIds(locations) || hasPersistedIds(inventory) || hasPersistedIds(skills)) {
-      return res.status(400).json({ error: 'New characters cannot reference existing locations, items, or skills.' });
+function sheetError(res, error, fallback) {
+  if (error instanceof InputError) return res.status(400).json({ error: error.message });
+  if (['PT404','PT409'].includes(error.code)) return res.status(Number(error.code.slice(2))).json({ error: error.message });
+  return res.status(500).json({ error: fallback });
+}
+
+async function saveInfo(req, res, kind) {
+  const { singular } = configs[kind];
+  const { sheet_revision, request_id, ...body } = req.validated.body;
+  const id = req.validated.params.infoId ?? null;
+  const owner = req.user.id;
+  try {
+    const { infoRow, locations, inventory, skills } = body.section
+      ? { infoRow: body, inventory: body.inventory ?? [], locations: body.locations, skills: body.skills }
+      : prepareInfoInsert(body, owner, kind);
+    if (infoRow.image_path && !ownsImage(owner, infoRow.image_path)) throw new InputError('Invalid image path');
+    if (!id && [...locations,...inventory,...skills].some(entry => entry.id)) {
+      throw new InputError('New characters cannot reference existing locations, items, or skills.');
     }
-    const { data: inserted, error } = await supabase.from(config.table).insert(infoRow).select().single();
+    if (!body.section) infoRow.image_url = '';
+    if (!body.section || body.section === 'inventory') {
+      clearMissingEquipment(infoRow, inventory);
+      validateEquipmentAssignments(infoRow.equipped_items, inventory);
+    }
+    const { data, error } = await supabase.rpc('save_sheet', {
+      p_user: owner, p_kind: kind, p_id: id, p_revision: sheet_revision ?? null,
+      p_request: id ? null : request_id ?? crypto.randomUUID(),
+      p_body: body.section ? infoRow : { ...infoRow, locations, inventory, skills },
+    });
     if (error) throw error;
-    createdInfoId = inserted.id;
-    const skillsAvailable = await syncChildren(config, inserted.id, locations, inventory, skills);
-    return res.status(201).json({
-      message: `${config.singular} created successfully`,
-      [`${config.singular}_id`]: inserted.id,
-      [config.singular]: { ...(await withImages([publicInfo(inserted, kind)], req.user.id))[0], ...await loadChildren(config, inserted.id, skillsAvailable) },
+    return res.status(id ? 200 : 201).json({
+      [singular + '_id']: data.id, [singular]: await presentSheet(data, kind, owner),
     });
   } catch (error) {
-    if (createdInfoId) {
-      try {
-        const { error: cleanupError } = await supabase.from(config.table).delete().eq('id', createdInfoId).eq('user_id', userId);
-        if (cleanupError) console.error(`Failed to roll back incomplete ${config.singular} creation:`);
-      } catch (cleanupError) {
-        console.error(`Failed to roll back incomplete ${config.singular} creation:`);
-      }
-    }
-    if (error instanceof InputError) return res.status(400).json({ error: error.message });
-    if (error.code === 'PT409') return res.status(409).json({ error: error.message });
-    if (isMissingSkillsSchemaError(error)) return res.status(503).json({ error: 'Skills storage is not ready. Apply the pending database migration and try again.' });
-    console.error(`Error saving ${config.singular}:`);
-    return res.status(500).json({ error: `Failed to save ${config.singular}` });
+    return sheetError(res, error, 'Failed to save ' + singular);
   }
 }
 
 async function listInfo(req, res, kind) {
   const config = configs[kind];
   try {
-    const { data, error } = await supabase.from(config.table).select().eq('user_id', req.user.id);
+    const fields = 'id,name,gender,level,classes,titles,races,alignment,background,str,dex,con,int,wis,cha,current_hp,max_hp,image_path';
+    const { data, error } = await supabase.from(config.table).select(kind === 'players' ? fields : fields + ',type').eq('user_id', req.user.id);
     if (error) throw error;
     return res.json({ [config.table]: await withImages((data || []).map(info => publicInfo(info, kind)), req.user.id) });
   } catch (error) {
@@ -121,19 +97,15 @@ async function listInfo(req, res, kind) {
 }
 
 async function getInfo(req, res, kind) {
-  const config = configs[kind];
-  const infoId = req.validated.params.infoId;
+  const { singular } = configs[kind];
   try {
-    if (!await checkInfoAccess(supabase, config.table, infoId, req.user.id)) {
-      return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
-    }
-    const { data, error } = await supabase.from(config.table).select()
-      .eq('id', infoId).eq('user_id', req.user.id).single();
+    const { data, error } = await supabase.rpc('read_sheet', {
+      p_user: req.user.id, p_kind: kind, p_id: req.validated.params.infoId,
+    });
     if (error) throw error;
-    return res.json({ [config.singular]: { ...(await withImages([publicInfo(data, kind)], req.user.id))[0], ...await loadChildren(config, infoId) } });
+    return res.json({ [singular]: await presentSheet(data, kind, req.user.id) });
   } catch (error) {
-    console.error(`Error fetching ${config.singular}:`);
-    return res.status(500).json({ error: `Failed to fetch ${config.singular}` });
+    return sheetError(res, error, 'Failed to fetch ' + singular);
   }
 }
 
@@ -146,7 +118,7 @@ async function getLocations(req, res, kind) {
     }
     const { data, error } = await fetchLocations(config, infoId);
     if (error) throw error;
-    return res.json({ locations: data });
+    return res.json({ locations: data.map(publicChild) });
   } catch (error) {
     console.error(`Error fetching ${config.singular} locations:`);
     return res.status(500).json({ error: `Failed to fetch ${config.singular} locations` });
@@ -157,17 +129,10 @@ async function deleteInfo(req, res, kind) {
   const config = configs[kind];
   const infoId = req.validated.params.infoId;
   try {
-    if (!await checkInfoAccess(supabase, config.table, infoId, req.user.id)) {
-      return res.status(404).json({ error: `User does not have access to this ${config.singular}` });
-    }
-    const { error: locationError } = await supabase.from(config.locationTable).delete().eq(config.foreignKey, infoId);
-    if (locationError) throw locationError;
-    const { error: itemError } = await supabase.from('items').delete().eq(config.foreignKey, infoId);
-    if (itemError) throw itemError;
-    const { error: skillError } = await supabase.from('skills').delete().eq(config.foreignKey, infoId);
-    if (skillError) throw skillError;
-    const { error } = await supabase.from(config.table).delete().eq('id', infoId).eq('user_id', req.user.id);
+    const { data, error } = await supabase.from(config.table).delete()
+      .eq('id', infoId).eq('user_id', req.user.id).select('id').maybeSingle();
     if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Sheet not found' });
     return res.json({ message: `${config.singular} deleted successfully` });
   } catch (error) {
     console.error(`Error deleting ${config.singular}:`);
@@ -187,7 +152,7 @@ export async function get_copy_item(req, res) {
     if (!ownerId || !await checkInfoAccess(supabase, config.table, ownerId, req.user.id)) {
       return res.status(404).json({ error: 'Item not found' });
     }
-    return res.json({ item: publicChild(item) });
+    return res.json({ item: { ...publicChild(item), id: itemId } });
   } catch (error) {
     console.error('Error fetching item copy source:');
     return res.status(500).json({ error: 'Failed to fetch item' });
@@ -205,7 +170,7 @@ export async function get_copy_location(req, res) {
     if (!ownerId || !await checkInfoAccess(supabase, config.table, ownerId, req.user.id)) {
       return res.status(404).json({ error: 'Location not found' });
     }
-    return res.json({ location: publicChild(location) });
+    return res.json({ location: { ...publicChild(location), id: locationId } });
   } catch (error) {
     console.error('Error fetching location copy source:');
     return res.status(500).json({ error: 'Failed to fetch location' });
@@ -213,13 +178,8 @@ export async function get_copy_location(req, res) {
 }
 
 async function fetchOwnedPlayRow(config, infoId, userId) {
-  return supabase.from(config.table).select('id,classes,level,current_hp,max_hp,statuses,spell_slots,equipped_items')
+  return supabase.from(config.table).select('id,sheet_revision,classes,level,current_hp,max_hp,statuses,spell_slots,equipped_items')
     .eq('id', infoId).eq('user_id', userId).maybeSingle();
-}
-
-async function updatePlayRow(config, infoId, userId, values) {
-  return supabase.from(config.table).update(values).eq('id', infoId).eq('user_id', userId)
-    .select('id,current_hp,max_hp,statuses,spell_slots,equipped_items').single();
 }
 
 async function playAction(req, res, kind) {
@@ -274,14 +234,12 @@ async function playAction(req, res, kind) {
       if (!itemFitsSlot(item.item_type, action.slot)) return res.status(400).json({ error: `${item.item_type} items cannot be equipped in that slot.` });
     }
 
-    const { data: updatedActor, error: updateError } = await updatePlayRow(
-      config,
-      actorId,
-      userId,
-      applyPlayAction(actor, action),
-    );
-    if (updateError) throw updateError;
-    return res.json({ actor: { kind, ...publicPlayState(updatedActor) } });
+    const { data, error } = await supabase.rpc('update_play_state', {
+      p_user: userId, p_kind: kind, p_id: actorId, p_revision: actor.sheet_revision,
+      p_patch: applyPlayAction(actor, action),
+    });
+    if (error) throw error;
+    return res.json({ actor: { kind, ...publicPlayState(data) } });
   } catch (error) {
     if (error instanceof PlayActionError) return res.status(error.status).json({ error: error.message });
     if (['PT409','PT404'].includes(error.code)) return res.status(Number(error.code.slice(2))).json({ error: error.message });

@@ -38,6 +38,7 @@ export function attachSessionUpdates(io) {
             let active = true;
             let loading = false;
             let dirty = false;
+            let failures = 0;
             async function refresh() {
                 dirty = true;
                 if (loading) return;
@@ -48,12 +49,15 @@ export function attachSessionUpdates(io) {
                     try {
                         const snapshot = await sessionServiceInstance.getSnapshot(sessionId, socket.data.userId);
                         if (Date.now() >= socket.data.expiresAt) return socket.disconnect(true);
+                        failures = 0;
                         if (active) socket.emit('session:snapshot', snapshot);
                     } catch (error) {
                         if (active) {
                             const status = error instanceof SessionError ? error.status : 500;
                             socket.emit('session:error', sessionId, error instanceof SessionError ? error.message : 'Session unavailable', status);
-                            stopWatching();
+                            // The existing poll retries transient failures without spinning.
+                            dirty = false;
+                            if (status === 403 || status === 404 || ++failures >= 3) stopWatching();
                         }
                     }
                 }

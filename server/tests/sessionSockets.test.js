@@ -75,10 +75,14 @@ it('uses one polling schedule per viewer and stops it on unwatch', async () => {
         io.emit('connection', socket);
         const sessionId = crypto.randomUUID();
         const read = vi.spyOn(sessionServiceInstance, 'getSnapshot').mockClear()
+            .mockRejectedValueOnce(new SessionError(500,'Temporary failure'))
             .mockResolvedValue({ sessionId, characterIds: [] });
+        const received = vi.fn();
+        socket.on('session:snapshot', received);
         socket.emit('session:watch', sessionId);
         await vi.advanceTimersByTimeAsync(5000);
         expect(read).toHaveBeenCalledTimes(2);
+        expect(received).toHaveBeenCalledOnce();
         feed.subscribe.mock.calls[0][0]('SUBSCRIBED');
         await vi.advanceTimersByTimeAsync(5000);
         expect(read).toHaveBeenCalledTimes(3);

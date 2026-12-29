@@ -39,6 +39,7 @@ export type SessionSnapshot = {
   sessionId: string
   viewer: { role: 'dm' | 'player'; characterId: string | null }
   characterIds: string[]
+  sheetRevision?: string
   joinCode?: string
 }
 

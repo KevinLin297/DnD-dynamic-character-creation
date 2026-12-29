@@ -15,7 +15,7 @@ const hitDice: Record<string, number> = {
 };
 
 export function hitDieForClasses(classes: string[], fallback = 6) {
-  const dice = classes.map(name => hitDice[name.toLowerCase()]).filter(Number.isInteger);
+  const dice = classes.map(name => hitDice[name.trim().toLowerCase()]).filter(Number.isInteger);
   return dice.length ? Math.max(...dice) : fallback;
 }
 
@@ -46,7 +46,7 @@ export function rollAbilities(random: () => number = Math.random): Record<Abilit
 
 // Manual entry can skip both generation and "Roll all abilities".
 export function preparePlayerForSave(info: EditableInfo): EditableInfo {
-  if (info.max_hp > 0 || (info.id && info.id !== '0')) return info;
+  if (info.max_hp > 0) return info;
   const { maxHp } = rollCharacterHitPoints(info.classes, info.level, info.con);
   return { ...info, current_hp: maxHp, max_hp: maxHp };
 }
